@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171a20" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PrimoChart">
+  <meta name="description" content="Log strength and cardio workouts and track your progress offline.">
+  <meta name="color-scheme" content="light dark">
+  <title>PrimoChart</title>
+  <link rel="manifest" id="app-manifest">
+  <script>
+    if (location.protocol !== 'file:') {
+      document.querySelector('#app-manifest').href = './manifest.webmanifest';
+    }
+  </script>
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand sidebar-brand"><img src="./icons/icon-192.png" alt="" width="32" height="32">PrimoChart</div>
+      <nav id="side-nav" class="side-nav" aria-label="Main"></nav>
+      <div class="sidebar-footer"><span class="status" data-offline-status>Opening workout log</span></div>
+    </aside>
+    <div class="main-shell">
+      <header class="masthead">
+        <div class="brand"><img src="./icons/icon-192.png" alt="" width="32" height="32">PrimoChart</div>
+        <span class="desktop-caption">Training log</span>
+        <div class="header-actions">
+          <span class="status" data-offline-status>Opening workout log</span>
+          <button type="button" id="settings-button" class="icon-button" data-action="settings" aria-label="Settings">⚙</button>
+        </div>
+      </header>
+      <main id="content" tabindex="-1" aria-busy="true">
+        <h1>Opening PrimoChart…</h1>
+        <noscript>Enable JavaScript to open your workout log.</noscript>
+      </main>
+    </div>
+    <nav id="tab-nav" class="tab-nav" aria-label="Main"></nav>
+  </div>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <input type="file" id="backup-file" accept=".json,application/json" hidden>
+  <template id="local-launch">
+    <h1>Open the PrimoChart preview</h1>
+    <div class="card fields">
+      <p>This page was opened as a file. Use the local preview address to open your workout log and prepare it for offline use.</p>
+      <div><a class="button primary" href="http://127.0.0.1:8765/">Open local preview</a></div>
+    </div>
+  </template>
+  <script>
+    const content = document.querySelector('#content');
+    function showStartupStatus(status) {
+      content.removeAttribute('aria-busy');
+      for (const node of document.querySelectorAll('[data-offline-status]')) {
+        node.textContent = status;
+      }
+    }
+    if (location.protocol === 'file:') {
+      content.replaceChildren(document.querySelector('#local-launch').content.cloneNode(true));
+      showStartupStatus('Local preview');
+    } else {
+      import('./app.js').catch(() => {
+        content.innerHTML = '<h1>PrimoChart couldn’t open</h1><p class="card error" role="alert">Reconnect to PrimoChart and reload this page.</p>';
+        showStartupStatus('App files unavailable');
+      });
+    }
+  </script>
+</body>
+</html>
