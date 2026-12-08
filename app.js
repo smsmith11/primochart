@@ -24,6 +24,13 @@ const glyphs = {
   next: '<path d="m9 6 6 6-6 6"/>'
 };
 const nav = [['Home', 'home', 'home'], ['Exercises', 'library', 'exercises'], ['History', 'history', 'history']];
+const chromeOnIOS = /\bCriOS\//.test(navigator.userAgent);
+const iosDevice = chromeOnIOS || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installURL = new URL('./?install=home-screen', import.meta.url);
+const openedForInstall = new URL(location.href).searchParams.get('install') === 'home-screen';
+const installDismissalKey = 'primochart-ios-install-dismissed';
+let installHelpDismissed = false;
 let state;
 let persisted;
 let queue = Promise.resolve();
@@ -51,6 +58,11 @@ let offlineStarted = false;
 let storageFailure = '';
 let dialogBusy = false;
 let recoveries = [];
+
+if (chromeOnIOS) {
+  try { installHelpDismissed = localStorage.getItem(installDismissalKey) === '1'; }
+  catch { /* The banner can still be dismissed for the current page. */ }
+}
 
 const e = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -188,11 +200,56 @@ function render(focus = false) {
 function recentRows(limit) {
   return historyData('all').slice(0, limit).map(renderHistoryRow).join('');
 }
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+function installHelp(showOnHome) {
+  if (!iosDevice || isStandalone() || installURL.protocol !== 'https:') return '';
+  if (!chromeOnIOS && !openedForInstall) return '';
+  if (showOnHome && installHelpDismissed) return '';
+  const dismiss = showOnHome ? button('Dismiss', 'dismiss-install-help', {kind:'quiet', aria:'Dismiss install help'}) : '';
+  const safariLink = installURL.href.replace(/^https:/, 'x-safari-https:');
+  return `<section class="card fields${showOnHome ? ' install-help' : ''}" aria-labelledby="install-help-title">
+    <h2 id="install-help-title">Add PrimoChart to your Home Screen</h2>
+    ${chromeOnIOS ? `
+      <div class="actions">
+        <a class="button primary" href="${e(safariLink)}">Open in Safari</a>
+        ${button('Copy link', 'copy-install-link')}${dismiss}
+      </div>
+      <small>If Safari doesn’t open, paste the copied link there or use <strong>Share → Add to Home Screen</strong> in Chrome.</small>
+      <label id="install-link-fallback" hidden>Copy this link and open it in Safari<input type="url" readonly value="${e(installURL.href)}"></label>
+    ` : `
+      <p>Tap <strong>Share → Add to Home Screen</strong>, turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</p>
+      ${dismiss ? `<div class="actions">${dismiss}</div>` : ''}
+    `}
+  </section>`;
+}
+function dismissInstallHelp() {
+  installHelpDismissed = true;
+  if (chromeOnIOS) {
+    try { localStorage.setItem(installDismissalKey, '1'); }
+    catch { /* Keep the dismissal in memory when storage is restricted. */ }
+  }
+  render(true);
+}
+async function copyInstallLink() {
+  try {
+    await navigator.clipboard.writeText(installURL.href);
+    flash('Link copied. Paste it into Safari.');
+  } catch {
+    const fallback = content.querySelector('#install-link-fallback');
+    if (!fallback) return;
+    fallback.hidden = false;
+    const input = fallback.querySelector('input');
+    input.focus();
+    input.select();
+  }
+}
 function home() {
   const categories = [['Strength', 'strength', 'planner'], ['Cardio', 'heart', 'cardio']];
   const saved = state.routines.map(item => row(item.name, words(item.exerciseIds.length, 'exercise'), 'view-routine', item.id, 'library')).join('');
   const recent = recentRows(3);
-  return heading('Home', 'Log your workouts. See your progress.') + `<div class="columns home-layout">
+  return heading('Home', 'Log your workouts. See your progress.') + installHelp(true) + `<div class="columns home-layout">
       <section class="card hero"><h2>${state.draft ? 'Workout in progress' : 'Ready for your next workout?'}</h2>
       <p>${state.draft ? 'Your draft is saved on this device as you go.' : 'Build a workout or pick up a saved routine.'}</p>
       <div class="actions">${button(state.draft ? 'Resume workout' : 'Start workout', 'planner', {kind:'primary', glyph:'plus'})}
@@ -550,6 +607,7 @@ function cardioProgress() {
 }
 function settingsScreen() {
   return heading('Settings', 'Manage device preferences and backups.') + `<div class="stack">
+    ${installHelp(false)}
     ${section('Offline access', `<div class="card fields"><p id="offline-settings-status" role="status"></p><div><button id="retry-offline" class="button" data-action="retry-offline" type="button" hidden>Retry offline setup</button></div></div>`)}
     ${section('Preferences', `<div class="card fields"><label>Default weight unit<select id="default-unit">${option('lb','Pounds (lb)',state.settings.weightUnit)}${option('kg','Kilograms (kg)',state.settings.weightUnit)}</select></label><small>Applies to new exercises.</small></div>`)}
     ${section('Backup and restore', `<div class="card fields"><p>PrimoChart saves your log on this device. Export a JSON backup to keep a copy or transfer it to another device.</p><div class="actions">${button('Export backup','export-backup',{kind:'primary'})}${button('Import backup','import-backup')}</div>${problem()}</div>`)}
@@ -768,6 +826,8 @@ const actions = {
     render();
   },
   'close-dialog': closeDialog,
+  'dismiss-install-help': dismissInstallHelp,
+  'copy-install-link': copyInstallLink,
   'retry-offline': () => { void prepareOffline(); },
   'export-backup': downloadSnapshot,
   'import-backup': () => { backupFile.value = ''; backupFile.click(); },
@@ -969,7 +1029,7 @@ async function start() {
   }
   if (state) {
     await prepareOffline();
-    if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) void requestStoragePersistence();
+    if (isStandalone()) void requestStoragePersistence();
   }
 }
 window.addEventListener('online', () => {

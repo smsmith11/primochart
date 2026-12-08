@@ -20,7 +20,9 @@ PrimoChart is a static site. The Pages source is the root of the `main` branch. 
 
 ## Install on iPhone
 
-Open the approved HTTPS address in Safari. Tap **Share → Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**. Open PrimoChart from its new icon while connected and wait for **Offline ready**. Installation uses Safari and requires no Apple Developer Program membership. [Apple’s iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+Open the HTTPS address in Safari. Tap **Share → Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**. Open PrimoChart from its new icon while connected and wait for **Offline ready**. [Apple’s iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+
+If you start in Chrome on iPhone, choose **Open in Safari**. If the browser blocks the switch, use **Copy link** and paste it into Safari. You can also use **Share → Add to Home Screen** in Chrome. [Google’s iPhone instructions](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DiOS&hl=en)
 
 ## Check the installed app offline
 

@@ -1,6 +1,6 @@
 const CACHE_PREFIX = `primochart:${self.registration.scope}:`;
 // Bump this version when releasing changes to the cached app shell.
-const CACHE_NAME = `${CACHE_PREFIX}4`;
+const CACHE_NAME = `${CACHE_PREFIX}5`;
 const launchURL = new URL(self.registration.scope);
 const shell = new URL("index.html", launchURL);
 const assets = new Set([

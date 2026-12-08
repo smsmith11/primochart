@@ -78,6 +78,7 @@ svg { vertical-align: middle; }
 .hero { display: grid; justify-items: start; gap: .6rem; padding: 1.15rem; background: linear-gradient(125deg, var(--tint), var(--panel) 95%); }
 .hero h2 { font-size: 1.28rem; }
 .hero p { color: var(--muted); }
+.install-help { margin-bottom: .9rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: .4rem; min-height: 44px; padding: .4rem .76rem; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); color: var(--ink); font-size: .9375rem; font-weight: 650; text-align: center; text-decoration: none; }
 .button .icon { width: 17px; height: 17px; }
