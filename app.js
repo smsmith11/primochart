@@ -5,7 +5,7 @@ import {
   exportBackup, importBackup, newId, today, needsRepresentative, cardioDistance, cardioProgressFor,
   updateExercise, preserveDraftUnits, hasValidDraftEffort
 } from './domain.js';
-import { loadState, updateState, listRecoveries, loadRecovery, saveRecovery, registerOffline, requestStoragePersistence } from './storage.js';
+import { loadState, updateState, listRecoveries, loadRecovery, saveRecovery, requestStoragePersistence } from './storage.js';
 import { accountErrorMessage, connectAccount, firebaseIsConfigured } from './firebase-auth.js';
 
 const content = document.querySelector('#content');
@@ -53,10 +53,6 @@ let graphStyle = 'line';
 let formError = '';
 let noticeTimer;
 let modalAction;
-let offlineReady = false;
-let offlinePreparing = false;
-let offlineStarted = false;
-let storageFailure = '';
 let dialogBusy = false;
 let recoveries = [];
 let accountClient;
@@ -122,35 +118,6 @@ function showError(error) {
   } else flash(formError);
 }
 
-function showOffline() {
-  const label = storageFailure ? 'Storage unavailable' : offlineReady ? 'Offline ready' :
-    offlinePreparing ? 'Preparing offline access' : offlineStarted ? 'Offline setup unavailable' : 'Opening workout log';
-  for (const node of document.querySelectorAll('[data-offline-status]')) {
-    node.dataset.ready = String(offlineReady);
-    node.textContent = label;
-  }
-  const retry = Boolean(state && offlineStarted && !offlineReady && !offlinePreparing);
-  const settingsStatus = document.querySelector('#offline-settings-status');
-  if (settingsStatus) {
-    settingsStatus.textContent = retry ?
-      'Offline setup could not finish. Reconnect to PrimoChart and retry. For the local preview, keep the preview server running during setup.' : label;
-  }
-  const retryButton = document.querySelector('#retry-offline');
-  if (retryButton) retryButton.hidden = !retry;
-}
-async function prepareOffline() {
-  if (offlinePreparing) return;
-  offlineStarted = true;
-  offlinePreparing = true;
-  showOffline();
-  try { offlineReady = await registerOffline(); }
-  catch { offlineReady = false; }
-  finally {
-    offlinePreparing = false;
-    showOffline();
-  }
-}
-
 // Serialize edits and reject a stale page's write when another window changes the log.
 function persist(next = state, options) {
   const snapshot = structuredClone(next);
@@ -200,7 +167,6 @@ function render(focus = false) {
   if (current === 'settings') settingsButton.setAttribute('aria-current', 'page');
   else settingsButton.removeAttribute('aria-current');
   content.innerHTML = screens[route]();
-  showOffline();
   if (focus) {
     content.focus({preventScroll: true});
     window.scrollTo(0, 0);
@@ -740,7 +706,6 @@ function settingsScreen() {
   return heading('Settings', 'Manage device preferences and backups.') + `<div class="stack">
     ${installHelp(false)}
     ${section('Account', list(row('Manage account', firebaseIsConfigured ? 'Sign-in and email settings' : 'Account setup pending', 'account')))}
-    ${section('Offline access', `<div class="card fields"><p id="offline-settings-status" role="status"></p><div><button id="retry-offline" class="button" data-action="retry-offline" type="button" hidden>Retry offline setup</button></div></div>`)}
     ${section('Preferences', `<div class="card fields"><label>Default weight unit<select id="default-unit">${option('lb','Pounds (lb)',state.settings.weightUnit)}${option('kg','Kilograms (kg)',state.settings.weightUnit)}</select></label><small>Applies to new exercises.</small></div>`)}
     ${section('Backup and restore', `<div class="card fields"><p>PrimoChart saves your log on this device. Export a JSON backup to keep a copy or transfer it to another device.</p><div class="actions">${button('Export backup','export-backup',{kind:'primary'})}${button('Import backup','import-backup')}</div>${problem()}</div>`)}
     <div id="recovery-list">${recoverySection()}</div>
@@ -966,7 +931,6 @@ const actions = {
   'close-dialog': closeDialog,
   'dismiss-install-help': dismissInstallHelp,
   'copy-install-link': copyInstallLink,
-  'retry-offline': () => { void prepareOffline(); },
   'export-backup': downloadSnapshot,
   'import-backup': () => { backupFile.value = ''; backupFile.click(); },
   'review-recovery': async id => {
@@ -1162,20 +1126,15 @@ async function start() {
     if (!persisted) await commit(state);
     render();
   } catch {
-    storageFailure = 'PrimoChart couldn’t open your workout log. Reload to try again.';
+    const storageFailure = 'PrimoChart couldn’t open your workout log. Reload to try again.';
     content.innerHTML = `<h1>Storage unavailable</h1><div class="card fields"><p role="alert">${e(storageFailure)}</p><div><a class="button" href="./">Reload PrimoChart</a></div></div>`;
     state = null;
-    showOffline();
   } finally {
     content.removeAttribute('aria-busy');
   }
-  if (state) {
-    await prepareOffline();
-    if (isStandalone()) void requestStoragePersistence();
-  }
+  if (state && isStandalone()) void requestStoragePersistence();
 }
 window.addEventListener('online', () => {
-  if (state && !offlineReady) void prepareOffline();
   if (route === 'account') void openAccountClient();
 });
 void start();
