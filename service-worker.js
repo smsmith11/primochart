@@ -1,6 +1,6 @@
 const CACHE_PREFIX = `primochart:${self.registration.scope}:`;
 // Bump this version when releasing changes to the cached app shell.
-const CACHE_NAME = `${CACHE_PREFIX}5`;
+const CACHE_NAME = `${CACHE_PREFIX}7`;
 const launchURL = new URL(self.registration.scope);
 const shell = new URL("index.html", launchURL);
 const assets = new Set([
@@ -9,6 +9,8 @@ const assets = new Set([
   "./app.js",
   "./domain.js",
   "./storage.js",
+  "./firebase-auth.js",
+  "./firebase-config.js",
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",

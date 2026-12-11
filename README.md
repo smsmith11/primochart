@@ -18,6 +18,15 @@ Keep the preview server running until the app says **Offline ready**. If setup f
 
 PrimoChart is a static site. The Pages source is the root of the `main` branch. The manifest and service worker use relative URLs so the app can run under a project path such as `/primochart/`.
 
+## Firebase Authentication
+
+1. The public web app configuration for `primochart-7e085` is in `firebase-config.js`. To use a different project, copy its web app configuration from **Firebase Console → Project settings → Your apps** into that file. Keep service-account keys and other server credentials private.
+2. In **Authentication → Sign-in method**, enable **Email/Password** and save it.
+3. In **Authentication → Settings → Authorized domains**, add `smsmith11.github.io` for the GitHub Pages site.
+4. Open **Settings → Account → Manage account** in PrimoChart to create an account, sign in, verify an email address, reset a password, or sign out. When releasing a changed configuration, increment the cache version in `service-worker.js` so installed copies receive the update.
+
+Opening Account loads the Firebase SDK. Workouts stay in the browser's shared local log across sign-ins and sign-outs. You can log workouts offline as a guest and use JSON backups to move them between devices. [Firebase email and password setup](https://firebase.google.com/docs/auth/web/password-auth)
+
 ## Install on iPhone
 
 Open the HTTPS address in Safari. Tap **Share → Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**. Open PrimoChart from its new icon while connected and wait for **Offline ready**. [Apple’s iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)

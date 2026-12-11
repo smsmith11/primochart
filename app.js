@@ -6,6 +6,7 @@ import {
   updateExercise, preserveDraftUnits, hasValidDraftEffort
 } from './domain.js';
 import { loadState, updateState, listRecoveries, loadRecovery, saveRecovery, registerOffline, requestStoragePersistence } from './storage.js';
+import { accountErrorMessage, connectAccount, firebaseIsConfigured } from './firebase-auth.js';
 
 const content = document.querySelector('#content');
 const dialog = document.querySelector('#dialog');
@@ -58,6 +59,14 @@ let offlineStarted = false;
 let storageFailure = '';
 let dialogBusy = false;
 let recoveries = [];
+let accountClient;
+let accountUser;
+let accountMode = 'signin';
+let accountEmail = '';
+let accountLoading = false;
+let accountBusy = false;
+let accountMessage = '';
+let accountFailed = false;
 
 if (chromeOnIOS) {
   try { installHelpDismissed = localStorage.getItem(installDismissalKey) === '1'; }
@@ -177,7 +186,8 @@ function activeNav() {
   if (['history', 'workout-detail', 'cardio-detail'].includes(route)) return 'history';
   if (['exercise-progress', 'cardio-progress'].includes(route)) return origin === 'history' ? 'history' : route === 'exercise-progress' ? 'exercises' : 'cardio';
   if (['exercises', 'exercise-editor', 'exercise-settings'].includes(route)) return 'exercises';
-  if (route === 'settings' || route.startsWith('cardio')) return route === 'settings' ? 'settings' : 'cardio';
+  if (route === 'settings' || route === 'account') return 'settings';
+  if (route.startsWith('cardio')) return 'cardio';
   return 'home';
 }
 function render(focus = false) {
@@ -249,7 +259,7 @@ function home() {
   const categories = [['Strength', 'strength', 'planner'], ['Cardio', 'heart', 'cardio']];
   const saved = state.routines.map(item => row(item.name, words(item.exerciseIds.length, 'exercise'), 'view-routine', item.id, 'library')).join('');
   const recent = recentRows(3);
-  return heading('Home', 'Log your workouts. See your progress.') + installHelp(true) + `<div class="columns home-layout">
+  return heading('Home', 'Log your workouts. See your progress.', firebaseIsConfigured ? button('Account', 'account') : '') + installHelp(true) + `<div class="columns home-layout">
       <section class="card hero"><h2>${state.draft ? 'Workout in progress' : 'Ready for your next workout?'}</h2>
       <p>${state.draft ? 'Your draft is saved on this device as you go.' : 'Build a workout or pick up a saved routine.'}</p>
       <div class="actions">${button(state.draft ? 'Resume workout' : 'Start workout', 'planner', {kind:'primary', glyph:'plus'})}
@@ -605,9 +615,131 @@ function cardioProgress() {
       ${points.length ? chartSvg(points,{unit,time:asTime}) + legendFor(metricKey) + chartDetails(points) : '<p class="muted">No cardio entries in this view.</p>'}</section>
   </div>`;
 }
+const accountFormLabels = { signin: 'Sign in', create: 'Create account', reset: 'Send reset email' };
+
+function accountScreen() {
+  const title = heading('Account', 'Anyone using this browser can open its local workout log, even after you sign out.', back('Back to Settings', 'settings'));
+  if (!firebaseIsConfigured) return title + empty('Account sign-in is still being set up. You can keep logging workouts.');
+  const message = accountMessage ? `<p role="${accountFailed ? 'alert' : 'status'}"${accountFailed ? ' class="input-error"' : ''}>${e(accountMessage)}</p>` : '';
+  if (!accountClient) {
+    return title + `<div class="card fields">${message || '<p role="status">Opening sign-in…</p>'}
+      ${accountFailed ? '<div>' + button('Retry sign-in setup', 'account-retry') + '</div>' : ''}</div>`;
+  }
+  if (accountUser) {
+    return title + `<section class="card fields"><h2>Signed in</h2><p>${e(accountUser.email)}</p>
+      <p>${accountUser.emailVerified ? 'Email verified' : 'Email verification pending'}</p>
+      <div class="actions">${accountUser.emailVerified ? '' : button('Send verification email', 'account-verify', {disabled:accountBusy}) + button('Check verification', 'account-refresh', {disabled:accountBusy})}
+        ${button('Sign out', 'account-signout', {disabled:accountBusy})}</div>${message}</section>`;
+  }
+  const isReset = accountMode === 'reset';
+  const isCreate = accountMode === 'create';
+  const disabled = accountBusy ? ' disabled' : '';
+  return title + `<form id="account-form" class="card fields" method="post">
+    <h2>${isReset ? 'Reset your password' : isCreate ? 'Create an account' : 'Sign in'}</h2>
+    <label>Email address<input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${e(accountEmail)}"${disabled}></label>
+    ${isReset ? '' : `<label>Password<input name="password" type="password" autocomplete="${isCreate ? 'new-password' : 'current-password'}" required${disabled}></label>`}
+    <div class="actions"><button type="submit" class="button primary"${disabled}>${accountFormLabels[accountMode]}</button>
+      ${accountMode === 'signin' ? button('Create an account', 'account-mode', {id:'create',disabled:accountBusy}) + button('Forgot password?', 'account-mode', {id:'reset',kind:'quiet',disabled:accountBusy})
+        : button('Back to sign in', 'account-mode', {id:'signin',kind:'quiet',disabled:accountBusy})}</div>${message}
+  </form>`;
+}
+
+function renderAccount() {
+  if (route === 'account') render();
+}
+
+async function openAccountClient() {
+  if (accountClient || accountLoading || !firebaseIsConfigured) return;
+  accountLoading = true;
+  accountFailed = false;
+  accountMessage = '';
+  renderAccount();
+  try {
+    if (!navigator.onLine) throw {code:'auth/network-request-failed'};
+    accountClient = await connectAccount();
+    accountUser = accountClient.getUser();
+    accountClient.observeUser(user => {
+      if (user?.email === accountUser?.email && user?.emailVerified === accountUser?.emailVerified) return;
+      accountUser = user;
+      if (!accountBusy) {
+        accountMode = 'signin';
+        accountEmail = '';
+        accountMessage = '';
+        accountFailed = false;
+        renderAccount();
+      }
+    });
+  } catch (error) {
+    accountMessage = accountErrorMessage(error);
+    accountFailed = true;
+  } finally {
+    accountLoading = false;
+    renderAccount();
+  }
+}
+
+function changeAccountMode(mode) {
+  if (accountBusy) return;
+  accountEmail = content.querySelector('#account-form [name="email"]')?.value ?? '';
+  accountMode = mode;
+  accountMessage = '';
+  accountFailed = false;
+  renderAccount();
+  content.querySelector('#account-form input')?.focus();
+}
+
+async function runAccountAction(operation, form) {
+  if (!accountClient || accountBusy) return;
+  const data = form ? new FormData(form) : null;
+  if (data) accountEmail = String(data.get('email')).trim();
+  accountBusy = true;
+  accountFailed = false;
+  accountMessage = 'Please wait…';
+  renderAccount();
+  try {
+    if (operation !== 'signout' && !navigator.onLine) throw {code:'auth/network-request-failed'};
+    switch (operation) {
+      case 'signin':
+        await accountClient.signIn(accountEmail, data.get('password'));
+        accountMessage = '';
+        break;
+      case 'create':
+        await accountClient.createAccount(accountEmail, data.get('password'));
+        accountMessage = 'Account created.';
+        break;
+      case 'reset':
+        await accountClient.resetPassword(accountEmail);
+        accountMessage = 'If an account exists for this address, a password reset email is on its way.';
+        accountMode = 'signin';
+        break;
+      case 'verify':
+        await accountClient.sendVerification();
+        accountMessage = 'Verification email sent. Open the link in your email, then choose Check verification.';
+        break;
+      case 'refresh':
+        accountMessage = (await accountClient.refreshUser())?.emailVerified ? 'Your email is verified.' : 'Verification is still pending. Open the link in your verification email.';
+        break;
+      case 'signout':
+        await accountClient.signOut();
+        accountMode = 'signin';
+        accountEmail = '';
+        accountMessage = 'Signed out.';
+        break;
+    }
+  } catch (error) {
+    accountMessage = accountErrorMessage(error);
+    accountFailed = true;
+  } finally {
+    accountUser = accountClient.getUser();
+    accountBusy = false;
+    renderAccount();
+  }
+}
+
 function settingsScreen() {
   return heading('Settings', 'Manage device preferences and backups.') + `<div class="stack">
     ${installHelp(false)}
+    ${section('Account', list(row('Manage account', firebaseIsConfigured ? 'Sign-in and email settings' : 'Account setup pending', 'account')))}
     ${section('Offline access', `<div class="card fields"><p id="offline-settings-status" role="status"></p><div><button id="retry-offline" class="button" data-action="retry-offline" type="button" hidden>Retry offline setup</button></div></div>`)}
     ${section('Preferences', `<div class="card fields"><label>Default weight unit<select id="default-unit">${option('lb','Pounds (lb)',state.settings.weightUnit)}${option('kg','Kilograms (kg)',state.settings.weightUnit)}</select></label><small>Applies to new exercises.</small></div>`)}
     ${section('Backup and restore', `<div class="card fields"><p>PrimoChart saves your log on this device. Export a JSON backup to keep a copy or transfer it to another device.</p><div class="actions">${button('Export backup','export-backup',{kind:'primary'})}${button('Import backup','import-backup')}</div>${problem()}</div>`)}
@@ -624,7 +756,7 @@ const screens = {
   home, planner, 'pick-exercises': pickerScreen, routine: routineScreen,
   exercises: exercisesScreen, 'exercise-editor': editorScreen, 'exercise-progress': exerciseProgress, 'exercise-settings': exerciseSettings,
   cardio: cardioCatalog, 'cardio-editor': cardioEditor, 'cardio-detail': cardioDetail, 'cardio-progress': cardioProgress,
-  history: historyScreen, 'workout-detail': workoutDetail, settings: settingsScreen
+  history: historyScreen, 'workout-detail': workoutDetail, settings: settingsScreen, account: accountScreen
 };
 
 function openDialog(title, body, action, label = 'Save', {danger = false} = {}) {
@@ -728,6 +860,12 @@ async function finishWorkout() {
 }
 const actions = {
   home: () => go('home'),
+  account: () => { go('account'); void openAccountClient(); },
+  'account-retry': () => { void openAccountClient(); },
+  'account-mode': changeAccountMode,
+  'account-verify': () => { void runAccountAction('verify'); },
+  'account-refresh': () => { void runAccountAction('refresh'); },
+  'account-signout': () => { void runAccountAction('signout'); },
   history: () => go('history'),
   exercises: () => go('exercises'),
   settings: () => {
@@ -918,6 +1056,10 @@ function elapsedSeconds(rawTime) {
 }
 content.addEventListener('submit', async event => {
   event.preventDefault();
+  if (event.target.id === 'account-form') {
+    void runAccountAction(accountMode, event.target);
+    return;
+  }
   if (actionPending) return;
   actionPending = true;
   const form = event.target;
@@ -1034,5 +1176,6 @@ async function start() {
 }
 window.addEventListener('online', () => {
   if (state && !offlineReady) void prepareOffline();
+  if (route === 'account') void openAccountClient();
 });
 void start();
