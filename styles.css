@@ -60,8 +60,6 @@ svg { vertical-align: middle; }
 .brand { display: flex; align-items: center; gap: .52rem; font-weight: 750; letter-spacing: -.025em; white-space: nowrap; }
 .brand img { border-radius: 9px; flex: none; }
 .header-actions { display: flex; align-items: center; gap: .3rem; }
-.status { display: inline-flex; align-items: center; gap: .38rem; color: var(--muted); font-weight: 600; font-size: .75rem; }
-.status[data-ready="true"]::before { content: ""; width: .38rem; height: .38rem; border-radius: 50%; background: var(--improved); }
 .icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 #content { max-width: 970px; margin-inline: auto; padding: 1rem max(1rem, env(safe-area-inset-right)) calc(5.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 #content:focus { outline: none; }
@@ -149,12 +147,11 @@ dialog ul, dialog ol { margin-block: 0; padding-inline-start: 1.4rem; }
   .app { display: grid; grid-template-columns: 212px minmax(0, 1fr); }
   .sidebar { min-height: 100vh; height: 100dvh; position: sticky; top: 0; padding: 1.1rem .82rem 1rem; display: flex; flex-direction: column; gap: 1.05rem; border-right: 1px solid var(--border); background: var(--nav); }
   .sidebar-brand { padding-inline: .37rem; }
-  .sidebar-footer { margin-top: auto; padding-inline: .38rem; }
   .side-nav { display: grid; gap: .3rem; }
   .side-nav button { display: flex; align-items: center; gap: .56rem; min-height: 44px; text-align: left; padding: .45rem .67rem; font-size: .9375rem; }
   .side-divider { height: 1px; background: var(--border); margin: .42rem .33rem; }
   .masthead { padding: .55rem 1.6rem; min-height: 62px; }
-  .masthead .brand, .masthead .status, .tab-nav { display: none; }
+  .masthead .brand, .tab-nav { display: none; }
   .desktop-caption { display: block; color: var(--muted); font-weight: 620; font-size: .875rem; }
   #content { padding: 1.5rem clamp(1.5rem, 3vw, 2.4rem) 3rem; }
   .columns { grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); }
