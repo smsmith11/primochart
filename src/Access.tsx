@@ -9,11 +9,11 @@ import { LegalLinks } from './Help'
 import icon from '../icons/icon-192.png'
 
 export function Brand() {
-  return <span className="brand"><img alt="" src={icon} width="40" height="40" />PrimoChart</span>
+  return <span className="brand"><img alt="" src={icon} width="40" height="40" />Liftfolio</span>
 }
 
 export function Launch({children}: {children?: ReactNode}) {
-  return <main className="launch"><img src={icon} width="72" height="72" alt="" /><strong>PrimoChart</strong>
+  return <main className="launch"><img src={icon} width="72" height="72" alt="" /><strong>Liftfolio</strong>
     {children || <span role="status">Opening your account…</span>}</main>
 }
 
@@ -44,7 +44,7 @@ export function PasswordField({name='password', label='Password', create=false}:
 }
 
 const accessModes = {
-  signin: ['Welcome back', 'Sign in to your PrimoChart account.', 'Sign in'],
+  signin: ['Welcome back', 'Sign in to your Liftfolio account.', 'Sign in'],
   register: ['Create an account', 'Start tracking your workouts and progress.', 'Create account'],
   reset: ['Reset your password', 'Enter your email and we’ll send you a reset link.', 'Send reset email']
 } as const
@@ -115,7 +115,7 @@ export function SignIn({deliveryFailed}:{deliveryFailed:(email:string)=>void}) {
       <div className="or-rule">or</div>
       <button className="button google-button" onClick={google} disabled={busy}><KeyRound size={19}/>Continue with Google</button>
     </>}
-    <div className="access-switch">{mode === 'signin' ? <>New to PrimoChart? <button className="text-link" disabled={busy} onClick={()=>switchMode('register')}>Create an account</button></> :
+    <div className="access-switch">{mode === 'signin' ? <>New to Liftfolio? <button className="text-link" disabled={busy} onClick={()=>switchMode('register')}>Create an account</button></> :
       <button className="text-link" disabled={busy} onClick={()=>switchMode('signin')}><ArrowLeft size={16}/>Back to sign in</button>}</div>
   </AccessFrame>
 }
@@ -146,7 +146,7 @@ export function Verify({account,onChange,deliveryFailed}:{account:Account,onChan
   return <AccessFrame>
     <MailCheck className="access-symbol" size={36}/>
     <header><h1>Check your email</h1>
-      <p>Use the verification link for <strong>{account.email}</strong> to finish setting up PrimoChart.</p></header>
+      <p>Use the verification link for <strong>{account.email}</strong> to finish setting up Liftfolio.</p></header>
     <div className="access-form">
       {deliveryFailed && !message && <p role="alert" className="problem">We couldn’t send the verification email. Try sending it again.</p>}
       {message && <p role="status">{message}</p>}

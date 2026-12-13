@@ -74,11 +74,11 @@ function Reminder() {
     if(start<=now) start.setDate(start.getDate()+7)
     const date=(d:Date)=>d.toISOString().replace(/[-:]/g,'').slice(0,15)
     const localStart = date(new Date(start.getTime()-start.getTimezoneOffset()*60000))
-    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PrimoChart//Workouts//EN','BEGIN:VEVENT',
-      'UID:'+crypto.randomUUID()+'@primochart','DTSTAMP:'+date(now)+'Z','DTSTART:'+localStart,
-      'DURATION:PT1H','RRULE:FREQ=WEEKLY','SUMMARY:PrimoChart workout','URL:'+new URL('./',location.href).href,
+    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Liftfolio//Workouts//EN','BEGIN:VEVENT',
+      'UID:'+crypto.randomUUID()+'@liftfolio','DTSTAMP:'+date(now)+'Z','DTSTART:'+localStart,
+      'DURATION:PT1H','RRULE:FREQ=WEEKLY','SUMMARY:Liftfolio workout','URL:'+new URL('./',location.href).href,
       'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Time for your workout','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR','']
-    download('PrimoChart-workout.ics',lines.join('\r\n'),'text/calendar;charset=utf-8')
+    download('Liftfolio-workout.ics',lines.join('\r\n'),'text/calendar;charset=utf-8')
   }
   return <form onSubmit={add} className="stack">
     <p>Add a weekly reminder with an alert to your calendar. Open the downloaded event to confirm it. Edit or remove it in Calendar.</p>
@@ -132,7 +132,7 @@ export function Settings(props:Props) {
       {item('delete')}
     </section>
     <Data {...props}/>
-    <section className="card"><h2>About PrimoChart</h2>{item('help')}
+    <section className="card"><h2>About Liftfolio</h2>{item('help')}
       <details><summary>Version 2.0 · What’s new</summary><p>Private workout sync, editable history, workout and rest timers, routine folders, and progress reports.</p></details>
     </section>
     <LegalLinks/>

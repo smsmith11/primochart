@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
+import { CardioTracker } from './CardioTracker'
 
 export const activities = CARDIO_ACTIVITIES as Array<{
   id: string, name: string, environments: string[], description: string
@@ -130,11 +131,17 @@ type CardioProps = {
   onSave: (item: any) => Promise<void> | void
 }
 
+const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
+const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
+
 export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? activity.environments[0])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [tracking, setTracking] = useState(false)
+  const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
+  const [details, setDetails] = useState(!!item)
   const attach = linked || !!item?.workoutId
   const km = distanceUnit === 'km'
   const initialDistance = item?.fields.distance
@@ -144,6 +151,8 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   }))
   const fields = cardioFields(activityId, environment)
   const splits = ['walking', 'jogging', 'running'].includes(activityId)
+  const gps = !item && outdoorTracking.has(activityId) && environment === 'Outdoor'
+  const motion = !item && stepTracking.has(activityId)
   function input(key: string) {
     const field = CARDIO_FIELDS[key]
     const unit = key === 'distance' && km ? 'km' : field.unit
@@ -154,7 +163,7 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || tracking) return
     setBusy(true)
     try {
       const form = new FormData(event.currentTarget)
@@ -178,21 +187,30 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   return <form onSubmit={submit} className="stack train-form">
     {activityId === 'custom' && <label>Activity name<input maxLength={100} name="name" defaultValue={item?.name} required /></label>}
     <div className="train-columns">
-      {activity.environments.length > 1 && <label>Environment<select value={environment} onChange={event => setEnvironment(event.target.value)}>
+      {activity.environments.length > 1 && <label>Environment<select disabled={tracking} value={environment} onChange={event => setEnvironment(event.target.value)}>
         {activity.environments.map(option => <option key={option}>{option}</option>)}
       </select></label>}
       {!attach && <label>Date<input type="date" name="date" defaultValue={item?.date || today()} required /></label>}
-      <label>Duration<input required name="duration" defaultValue={item ? formatDuration(item.duration) : ''} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
+      <label>Duration<input required name="duration" value={duration} onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
       {primary.map(input)}
     </div>
-    <details open={!!item}><summary>Activity details</summary>
+    <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} setPending={setTracking} apply={totals => {
+      setDuration(formatDuration(totals.duration))
+      setValues(values => ({
+        ...values,
+        ...(totals.distance === undefined ? {} : { distance: totals.distance }),
+        ...(totals.steps === undefined ? {} : { steps: String(totals.steps) }),
+      }))
+      if (totals.steps !== undefined) setDetails(true)
+    }} />
+    <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
       {splits && <label>Mile splits<textarea rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
     </details>
     <label>Notes<textarea name="notes" rows={2} maxLength={3000} defaultValue={item?.notes} /></label>
     {error && <p className="train-error" role="alert">{error}</p>}
     <div className="actions">
-      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Saving…' : item ? 'Save changes' : attach ? 'Add to workout' : 'Save cardio'}</button>
+      <button className="button primary" type="submit" disabled={busy || tracking}>{busy ? 'Saving…' : item ? 'Save changes' : attach ? 'Add to workout' : 'Save cardio'}</button>
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>

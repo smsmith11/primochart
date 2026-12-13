@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#0c111b" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="PrimoChart">
+  <meta name="apple-mobile-web-app-title" content="Liftfolio">
   <meta name="description" content="Record strength and cardio workouts, reuse routines and follow your progress on all your devices.">
   <meta name="color-scheme" content="light dark">
-  <title>PrimoChart · Workout Tracker</title>
+  <title>Liftfolio · Workout Tracker</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icons/icon-192.png">
@@ -24,9 +24,9 @@
 <body>
   <div id="root"><div class="launch" role="status">
     <img src="./icons/icon-192.png" width="72" height="72" alt="">
-    <strong>PrimoChart</strong>
+    <strong>Liftfolio</strong>
     <span id="startup">Opening your account…</span>
-    <noscript>Enable JavaScript to use PrimoChart.</noscript>
+    <noscript>Enable JavaScript to use Liftfolio.</noscript>
   </div></div>
   <script>
     function showRetry() {
@@ -34,7 +34,7 @@
       if (status) status.innerHTML = 'Check your connection. <a href="./">Try again</a>'
     }
     if (location.protocol === 'file:') {
-      document.getElementById('startup').innerHTML = 'Use the <a href="https://smsmith11.github.io/primochart/">PrimoChart website</a> to sign in.'
+      document.getElementById('startup').innerHTML = 'Use the <a href="https://smsmith11.github.io/primochart/">Liftfolio website</a> to sign in.'
     } else {
       window.setTimeout(showRetry, 15000)
     }

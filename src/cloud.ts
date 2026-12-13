@@ -293,7 +293,7 @@ export function errorMessage(error: unknown): string {
     case 'auth/password-does-not-meet-requirements': return 'Choose a stronger password with at least six characters.'
     case 'auth/too-many-requests': return 'Too many attempts. Wait a moment and try again.'
     case 'auth/verification-delivery': return 'Account created. Please request another verification email.'
-    case 'auth/popup-blocked': return 'Allow pop-ups for PrimoChart to continue with Google.'
+    case 'auth/popup-blocked': return 'Allow pop-ups for Liftfolio to continue with Google.'
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request': return 'Google sign-in was canceled.'
     case 'auth/account-exists-with-different-credential': return 'Use the sign-in method you originally chose.'

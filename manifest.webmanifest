@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "PrimoChart",
-  "short_name": "PrimoChart",
+  "name": "Liftfolio",
+  "short_name": "Liftfolio",
   "description": "Log strength workouts and cardio, save routines, and follow your progress.",
   "start_url": "./",
   "scope": "./",

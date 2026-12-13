@@ -90,7 +90,7 @@ test('log a run, view its chart and restore the JSON backup after an edit', asyn
   const download = page.waitForEvent('download')
   await button(page, 'Export backup').click()
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^PrimoChart-.*\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^Liftfolio-.*\.json$/)
   const buffer = await readFile(await file.path())
   expect(JSON.parse(buffer.toString()).data.cardio).toMatchObject([
     { activityId: 'running', duration: 1230, fields: { distance: 2 }, notes: 'River path' }

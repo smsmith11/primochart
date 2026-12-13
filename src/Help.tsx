@@ -23,15 +23,16 @@ export function LegalLinks() {
     <button onClick={()=>setPage('Help')}>Help</button>
     {page && <Modal title={page} close={()=>setPage('')}>
       {page==='Privacy' && <>
-        <p>PrimoChart uses Google Firebase Authentication for your sign-in and email verification. It stores your profile, workout log, routines and settings in Cloud Firestore under your account. Your log syncs to devices signed in to that account.</p>
+        <p>Liftfolio uses Google Firebase Authentication for your sign-in and email verification. It stores your profile, workout log, routines and settings in Cloud Firestore under your account. Your log syncs to devices signed in to that account.</p>
+        <p>Liftfolio accesses location or motion only when you choose live cardio tracking and grant permission. It processes coordinates and motion readings on your device. Of that sensor data, only the totals you review are saved with your workout.</p>
         <p>This browser remembers your session and keeps recent recovery copies. Sign out on shared devices. Downloaded files and device recovery copies may remain after you sign out.</p>
         <p>Use Settings to export your data or delete your account. Deletion removes your online log, sign-in and recovery copies on this device. A closed-account marker prevents old sessions from restoring your log. Backups you exported and copies on other devices are separate.</p>
         <p>GitHub Pages hosts the app. This tab keeps the time and type of up to ten recent errors for troubleshooting. A support report is shared only if you submit it. Keep personal information out of public reports.</p>
         <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noreferrer">Firebase privacy information</a>
       </>}
       {page==='Terms of use' && <>
-        <p>Use PrimoChart to record your own training. Keep your login private, use only accounts and data you control, and respect the availability of the service for others.</p>
-        <p>You retain your workout records. PrimoChart processes them to save your log, show your progress, and synchronize your devices. Charts describe the information you enter.</p>
+        <p>Use Liftfolio to record your own training. Keep your login private, use only accounts and data you control, and respect the availability of the service for others.</p>
+        <p>You retain your workout records. Liftfolio processes them to save your log, show your progress, and synchronize your devices. Charts describe the information you enter.</p>
         <p>Availability depends on your internet connection and service limits. You can keep independent copies with Export backup and stop using the service by deleting your account.</p>
       </>}
       {page==='Help' && <Help/>}
@@ -49,7 +50,7 @@ export function InstallHelp({compact=false}:{compact?:boolean}) {
   const [copy,setCopy]=useState('')
   if(standalone || closed || (compact && (!iphone || (!chrome && !requested)))) return null
   return <section className="card stack install">
-    <div className="row"><h2><Share size={17}/> {iphone?'Add to Home Screen':'Install PrimoChart'}</h2>
+    <div className="row"><h2><Share size={17}/> {iphone?'Add to Home Screen':'Install Liftfolio'}</h2>
       {compact && <button className="icon-button" aria-label="Dismiss install help" onClick={()=>setClosed(true)}><X/></button>}</div>
     <p>{iphone ? 'Open Share, choose Add to Home Screen, then tap Add.' : 'In Safari on Mac, choose File → Add to Dock. On iPhone, use Share → Add to Home Screen.'}</p>
     {chrome && location.protocol==='https:' && <div className="actions">
@@ -67,7 +68,7 @@ export function Diagnostics() {
   const [status,setStatus]=useState('')
   const items=diagnostics()
   if(!items.length)return null
-  const report=['PrimoChart 2.0',...items].join('\n')
+  const report=['Liftfolio 2.0',...items].join('\n')
   return <details><summary>Recent errors on this tab</summary>
     <p>This report stays on this device. It contains the app version, times in UTC and types of errors.</p>
     <pre className="diagnostics">{report}</pre>
@@ -83,6 +84,7 @@ export function Help() {
   return <>
     <details><summary>Sign-in and verification</summary><p>Sign in with the email you registered. Check spam for the verification link, or resend it from the verification screen. Choose Forgot password to reset access.</p></details>
     <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Enter each set you completed, review the session and finish. Use Save routine to reuse its exercise order.</p></details>
+    <details><summary>Track cardio on your phone</summary><p>Open Log cardio and choose an activity. Select <strong>Track outdoors</strong> for GPS distance and time or <strong>Count steps</strong> for an estimate from your phone’s motion sensors. Keep Liftfolio visible during tracking. Locking your screen or switching apps pauses sensor updates. Choose <strong>Use tracked totals</strong>, review the entry, then save.</p></details>
     <details><summary>Understand your charts</summary><p>Progress compares a representative effort across matching conditions. A change of load starts a new reps comparison. A training break starts a new phase. You can still find older sessions in History.</p></details>
     <details><summary>Find my previous workouts</summary><p>On the device that saved your workouts, use Settings → Data and backups to review an existing device log or a JSON backup. Sign in to the same account on your other devices.</p></details>
     <InstallHelp/>
