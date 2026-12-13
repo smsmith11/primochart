@@ -14,7 +14,7 @@ export function download(name:string, data:string, type:string) {
   window.setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 export function exportLog(log:Log) {
-  download('PrimoChart-'+today()+'.json',exportBackup(log),'application/json')
+  download('Liftfolio-'+today()+'.json',exportBackup(log),'application/json')
 }
 function summary(log:Log) {
   const fields = ['Date','Workout','Exercises','Sets','Cardio seconds','Notes']
@@ -28,7 +28,7 @@ function summary(log:Log) {
     const text=String(value??'')
     return '"' + (/^\s*[=+@-]/.test(text)?"'":'') + text.replaceAll('"','""') + '"'
   }
-  download('PrimoChart-'+today()+'.csv',[fields,...rows].map(row=>row.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8')
+  download('Liftfolio-'+today()+'.csv',[fields,...rows].map(row=>row.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8')
 }
 
 type DataProps=ScreenProps & {account:Account, promptOnly?:boolean}
@@ -56,7 +56,7 @@ export function Data({state,save,account,notify,promptOnly=false}:DataProps) {
       if(!data) throw new Error()
       const verified=importBackup(exportBackup(data))
       setReview({data:verified,legacy:isLegacy})
-    } catch {setProblem('Unable to open that log. Choose a valid PrimoChart backup or recovery copy.')}
+    } catch {setProblem('Unable to open that log. Choose a valid Liftfolio backup or recovery copy.')}
     finally {setClaim(false);setBusy(false)}
   }
   async function restore() {

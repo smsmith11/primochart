@@ -1,6 +1,6 @@
-# PrimoChart
+# Liftfolio
 
-PrimoChart is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
+Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
 ## Run a local test project
 
@@ -17,7 +17,7 @@ Keep this terminal open. In a second terminal, start Vite with the emulator flag
 VITE_USE_EMULATORS=true pnpm dev --host 127.0.0.1 --port 5186 --strictPort
 ```
 
-Open [the local app](http://127.0.0.1:5186/), register a test account and open the verification link printed in the emulator terminal. Return to PrimoChart and choose **I verified my email**. The demo project uses Authentication at `127.0.0.1:9099` and Firestore at `127.0.0.1:8080`. The emulator flag works on localhost only. Without it the app uses the Firebase project registered in `firebase-config.js`.
+Open [the local app](http://127.0.0.1:5186/), register a test account and open the verification link printed in the emulator terminal. Return to Liftfolio and choose **I verified my email**. The demo project uses Authentication at `127.0.0.1:9099` and Firestore at `127.0.0.1:8080`. The emulator flag works on localhost only. Without it the app uses the Firebase project registered in `firebase-config.js`.
 
 ## Test and build
 
@@ -38,7 +38,7 @@ The build type-checks the app and produces `dist/`. Run `pnpm preview` to serve 
 
 ## Prepare Firebase on the no-card Spark plan
 
-1. In the [PrimoChart Firebase project](https://console.firebase.google.com/project/primochart-7e085/overview), confirm the **Spark** plan. Keep billing disabled. The web app uses the public configuration in `firebase-config.js`. Keep private keys and service-account credentials outside the app.
+1. In the [Liftfolio Firebase project](https://console.firebase.google.com/project/primochart-7e085/overview), confirm the **Spark** plan. Keep billing disabled. The web app uses the public configuration in `firebase-config.js`. Keep private keys and service-account credentials outside the app.
 2. In **Authentication → Sign-in method**, enable **Email/Password**. Add `smsmith11.github.io` under **Authentication → Settings → Authorized domains**. Optional Google sign-in also requires enabling Google as a provider and choosing a support email.
 3. Open **Firestore Database → Create database**. Select **Standard edition**, keep the database ID `(default)`, choose the region for the data, and start in **Production mode**. Spark includes one free database subject to [Firestore quotas](https://firebase.google.com/docs/firestore/quotas). If prompted for billing details, return to the project and check the plan and database selection.
 4. Review the rules in `firestore.rules` alongside any existing rules. These rules restrict each log to the verified account that owns it. Before releasing the app, publish the reviewed rules under **Firestore Database → Rules** or use the commands below. The CLI replaces the database's active rules with the local file.
@@ -52,20 +52,26 @@ The Pages workflow deploys the web app separately. It uses a demo Firebase proje
 
 ## Publish an approved release
 
-1. Configure **GitHub repository → Settings → Pages → Build and deployment → Source → GitHub Actions** before merging the first Vite release. The previous branch-root publishing mode serves source files. GitHub Actions publishes the compiled `dist/` folder.
+1. Confirm **GitHub repository → Settings → Pages → Build and deployment → Source → GitHub Actions**. The workflow publishes the compiled `dist/` folder.
 2. For Google sign-in, after configuring the provider, set the Actions repository variable `VITE_GOOGLE_SIGN_IN` to `true`. Leave it unset for email and password only. Vite reads this value at build time.
 3. Open a pull request targeting `main`. The workflow runs unit tests, the Firestore access tests, browser checks, TypeScript and the production build. A pull request runs checks only. After approval, merging to `main` triggers publication. The manual workflow also allows a rebuild from `main`.
-4. Check the Pages deployment and open [PrimoChart](https://smsmith11.github.io/primochart/). In a signed-out browser, verify that sign-in appears first. Sign in on a second device to confirm your own records appear. A browser with the earlier app cache may need one reload while connected.
+4. Check the Pages deployment and open [Liftfolio](https://smsmith11.github.io/primochart/). In a signed-out browser, verify that sign-in appears first. Sign in on a second device to confirm your own records appear. A browser with the earlier app cache may need one reload while connected.
 
 ## Migrate an existing workout log
 
-Open PrimoChart in the **same browser or installed web app on the same device and website** where you recorded your workouts. Sign in to the intended account and complete setup.
+Open Liftfolio in the **same browser or installed web app on the same device and website** where you recorded your workouts. Sign in to the intended account and complete setup.
 
 1. Choose **Review device log**. Read the account email carefully. **Claim and review** links that browser's previous log and recovery copies to this account.
 2. Check the incoming and current counts. Use **Export current backup** first if you already have records in your account.
 3. **Replace workout log** makes the incoming log active across your devices. Cancel to keep the current cloud log. If you have separate histories on two devices, keep a JSON export of each before deciding which one to use.
 
-In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Device recovery copies are specific to the browser and account.
+In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Existing backups are still compatible. Device recovery copies are specific to the browser and account.
+
+## Track cardio on your phone
+
+In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligible activities. Choose **Count steps** for an estimate from your phone’s motion sensors on a walk, jog, run or hike. Grant location or motion permission when prompted. Keep Liftfolio visible while tracking. A locked screen or a switch to another app interrupts sensor readings. When you finish, select **Use tracked totals** and review or adjust the entry before saving. You can also enter cardio results manually.
+
+Liftfolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry.
 
 ## Install and use reminders
 

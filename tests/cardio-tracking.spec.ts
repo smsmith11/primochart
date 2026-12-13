@@ -1,0 +1,195 @@
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+
+type MockSensors = {
+  gpsActive: () => boolean
+  locate: (latitude: number, accuracy?: number) => void
+  denyLocation: () => void
+  setHidden: (hidden: boolean) => void
+  motionPermissionRequests: () => number
+  sendAcceleration: (acceleration: number) => void
+}
+
+declare global {
+  interface Window {
+    cardioSensors: MockSensors
+  }
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+function installSensors() {
+  let watchId = 0
+  const watchers = new Map<number, { locate: PositionCallback; error?: PositionErrorCallback | null }>()
+  let hidden = false
+  let motionRequests = 0
+
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      watchPosition(locate: PositionCallback, error?: PositionErrorCallback | null) {
+        watchers.set(++watchId, { locate, error })
+        return watchId
+      },
+      clearWatch(id: number) {
+        watchers.delete(id)
+      }
+    }
+  })
+  Object.defineProperties(document, {
+    hidden: { configurable: true, get: () => hidden },
+    visibilityState: { configurable: true, get: () => hidden ? 'hidden' : 'visible' }
+  })
+  Object.defineProperty(window, 'DeviceMotionEvent', {
+    configurable: true,
+    value: class extends Event {
+      static async requestPermission() {
+        motionRequests++
+        return 'granted'
+      }
+    }
+  })
+
+  window.cardioSensors = {
+    gpsActive: () => watchers.size > 0,
+    locate(latitude, accuracy = 5) {
+      const position = {
+        timestamp: Date.now(),
+        coords: { latitude, longitude: -87.955821, accuracy, altitude: null, altitudeAccuracy: null, heading: null, speed: null }
+      } as GeolocationPosition
+      for (const watcher of watchers.values()) watcher.locate(position)
+    },
+    denyLocation() {
+      for (const watcher of watchers.values()) {
+        watcher.error?.({ code: 1, message: 'Location access denied.', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 })
+      }
+    },
+    setHidden(value) {
+      hidden = value
+      document.dispatchEvent(new Event('visibilitychange'))
+    },
+    motionPermissionRequests: () => motionRequests,
+    sendAcceleration(z) {
+      const event = new Event('devicemotion')
+      Object.defineProperties(event, {
+        acceleration: { value: { x: 0, y: 0, z } },
+        accelerationIncludingGravity: { value: { x: 0, y: 0, z: z + 9.81 } },
+        interval: { value: 25 }
+      })
+      window.dispatchEvent(event)
+    }
+  }
+}
+
+test.beforeEach(async ({ page, request }) => {
+  const email = randomUUID() + '@example.test'
+  const password = randomUUID()
+  // This endpoint and every browser network request are confined to the demo project.
+  const user = await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-primochart/accounts', {
+    headers: { Authorization: 'Bearer owner' },
+    data: { email, password, emailVerified: true }
+  })
+  expect(user.ok(), await user.text()).toBe(true)
+  await page.context().route('**/*', route =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort())
+  await page.addInitScript(installSensors)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByLabel('Email address', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await button(page, 'Sign in').click()
+  await page.getByLabel('Display name').fill('Ella')
+  await button(page, 'Continue').click()
+  await expect(page.getByRole('heading', { name: /, Ella$/ })).toBeVisible()
+})
+
+async function openCardio(page: Page, name: string) {
+  await button(page, 'Log cardio').click()
+  await page.getByRole('button', { name: new RegExp('^' + name) }).click()
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+}
+
+async function downloadBackup(page: Page) {
+  await button(page, 'Profile and settings').click()
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Export backup').click()
+  ])
+  return await readFile(await file.path(), 'utf8')
+}
+
+test('GPS tracks distance and elapsed time across visible segments and saves only reviewed totals', async ({ page }) => {
+  await openCardio(page, 'Running')
+  await page.clock.install()
+  await button(page, 'Track outdoors').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.evaluate(() => window.cardioSensors.locate(42.931456))
+  await page.clock.fastForward(5000)
+  await page.evaluate(() => window.cardioSensors.locate(42.951456, 180))
+  await page.clock.fastForward(5000)
+  await page.evaluate(() => window.cardioSensors.locate(42.931756))
+
+  await page.evaluate(() => window.cardioSensors.setHidden(true))
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  await page.clock.fastForward(120000)
+  await page.evaluate(() => window.cardioSensors.setHidden(false))
+  await button(page, 'Resume tracking').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.evaluate(() => window.cardioSensors.locate(42.934756))
+  await page.clock.fastForward(10000)
+  await page.evaluate(() => window.cardioSensors.locate(42.935056))
+  await button(page, 'Use tracked totals').click()
+
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  const distance = Number(await page.getByLabel('Distance (mi)', { exact: true }).inputValue())
+  expect(distance).toBeGreaterThan(0.038)
+  expect(distance).toBeLessThan(0.045)
+  await button(page, 'Save cardio').click()
+  await expect(page.getByText('Average pace')).toBeVisible()
+  await expect(page.getByText('Average speed')).toBeVisible()
+  const backup = await downloadBackup(page)
+  const entries = JSON.parse(backup).data.cardio
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({ activityId: 'running', environment: 'Outdoor', fields: { distance } })
+  expect(entries[0].duration).toBeGreaterThanOrEqual(20)
+  expect(entries[0].duration).toBeLessThan(40)
+  expect(backup).not.toMatch(/42\.93[145]|87\.955821|"latitude"|"longitude"|"coordinates"/)
+})
+
+test('denying location still allows a manual outdoor entry', async ({ page }) => {
+  await openCardio(page, 'Running')
+  await button(page, 'Track outdoors').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.evaluate(() => window.cardioSensors.denyLocation())
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  await expect(page.getByText('Tracking interrupted', { exact: true })).toBeVisible()
+  await button(page, 'Enter manually').click()
+  await page.getByLabel('Duration').fill('12:00')
+  await page.getByLabel('Distance (mi)', { exact: true }).fill('1.2')
+  await button(page, 'Save cardio').click()
+  await expect(page.getByText('Average pace')).toBeVisible()
+})
+
+test('motion permission supports a treadmill step estimate without requesting location', async ({ page }) => {
+  await openCardio(page, 'Walking')
+  await page.getByLabel('Environment').selectOption('Treadmill')
+  await page.clock.install()
+  await button(page, 'Count steps').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.motionPermissionRequests())).toBe(1)
+  for (let step = 0; step < 4; step++) {
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(0))
+    await page.clock.fastForward(480)
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(5))
+  }
+  await page.clock.fastForward(3000)
+  await button(page, 'Use tracked totals').click()
+  await button(page, 'Save cardio').click()
+  await expect(button(page, 'Repeat activity')).toBeVisible()
+  const backup = await downloadBackup(page)
+  const entries = JSON.parse(backup).data.cardio
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({ activityId: 'walking', environment: 'Treadmill', fields: { steps: 4 } })
+  expect(entries[0].fields.distance).toBeUndefined()
+  expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+})

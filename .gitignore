@@ -1,5 +1,6 @@
 .DS_Store
 PrimoChart-*.json
+Liftfolio-*.json
 node_modules/
 dist/
 test-results/

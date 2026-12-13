@@ -33,9 +33,12 @@ test('the release opens at the Pages subdirectory and installs with the correct 
     })
     await page.goto(site.href)
     await page.getByRole('heading', {name: 'Welcome back'}).waitFor({timeout: 8000})
+    assert.match(await page.title(), /Liftfolio/)
     const manifestUrl = new URL(await page.locator('[rel=manifest]').getAttribute('href'), site)
     assert.equal(manifestUrl.href, new URL('manifest.webmanifest', site).href)
     const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'))
+    assert.equal(manifest.name, 'Liftfolio')
+    assert.equal(manifest.short_name, 'Liftfolio')
     for (const key of ['scope','id','start_url']) assert.equal(new URL(manifest[key], manifestUrl).href, site.href)
     assert.equal(manifest.display,'standalone')
     for (const {src, sizes} of manifest.icons) {

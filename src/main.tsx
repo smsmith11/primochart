@@ -58,7 +58,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   useEffect(()=>{
     window.scrollTo(0,0)
     content.current?.focus({preventScroll:true})
-    document.title=([...primary,...other].find(([value])=>value===tab)?.[1] || 'Home')+' · PrimoChart'
+    document.title=([...primary,...other].find(([value])=>value===tab)?.[1] || 'Home')+' · Liftfolio'
   },[tab,id])
   useEffect(()=>{
     if(remoteVersion)notify('Workout log updated from another device.')
@@ -82,13 +82,13 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to content</a>
     <aside className="sidebar">
-      <button className="brand-link" onClick={()=>go('home')} aria-label="PrimoChart home"><Brand/></button>
+      <button className="brand-link" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
       <nav aria-label="Main">{primary.map(nav)}<hr/>{other.map(nav)}</nav>
       <div className="side-status">{saving?<LoaderCircle className="spin"/>:<Cloud/>}{saving?'Saving…':'Saved to account'}</div>
     </aside>
     <div className="app-body">
       <header className="toolbar">
-        <button className="mobile-logo" onClick={()=>go('home')} aria-label="PrimoChart home"><Brand/></button>
+        <button className="mobile-logo" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
         <div className="toolbar-end">
           {saving && <span className="saving" role="status"><LoaderCircle className="spin" size={15}/> Saving…</span>}
           {draft && tab!=='workout' && tab!=='home' && <button className="resume" onClick={()=>go('workout')}>Resume workout</button>}
@@ -145,7 +145,7 @@ function App() {
     const timer=window.setTimeout(()=>setSlow(true),12000)
     return ()=>{stop();window.clearTimeout(timer)}
   },[])
-  useEffect(()=>{if(!account)document.title='Sign in · PrimoChart'},[account])
+  useEffect(()=>{if(!account)document.title='Sign in · Liftfolio'},[account])
   if(account===undefined)return slow?<Launch><button className="button" onClick={()=>location.reload()}>Retry connection</button></Launch>:<Launch/>
   if(!account)return <SignIn deliveryFailed={setFailedAddress}/>
   if(!account.emailVerified)return <Verify key={account.uid} account={account} onChange={setAccount}
@@ -159,7 +159,7 @@ class AppBoundary extends Component<{children:ReactNode}> {
   componentDidCatch() { recordFailure('screen'); this.forceUpdate() }
   render() {
     if(!this.state.failed)return this.props.children
-    return <Launch><span role="alert">PrimoChart couldn’t display this screen.</span>
+    return <Launch><span role="alert">Liftfolio couldn’t display this screen.</span>
       <button className="button" onClick={()=>location.reload()}>Reload</button>
       <Diagnostics/>
       <a href="https://github.com/smsmith11/primochart/issues/new" target="_blank" rel="noreferrer">Report a problem</a></Launch>

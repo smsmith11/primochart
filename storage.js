@@ -18,7 +18,7 @@ export function database() {
         };
         resolve(db);
       };
-      request.onblocked = () => reject(new Error("Close another PrimoChart window and reload to open the workout log."));
+      request.onblocked = () => reject(new Error("Close another Liftfolio window and reload to open the workout log."));
       request.onerror = () => reject(request.error);
     }).catch(error => {
       databasePromise = undefined;

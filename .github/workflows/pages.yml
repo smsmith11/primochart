@@ -1,4 +1,4 @@
-name: Test and deploy PrimoChart
+name: Test and deploy Liftfolio
 
 on:
   pull_request:

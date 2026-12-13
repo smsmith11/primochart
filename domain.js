@@ -963,14 +963,14 @@ export function importBackup(input) {
   try {
     archive = typeof input === 'string' ? JSON.parse(input) : copy(input);
   } catch {
-    throw new Error('Choose a valid PrimoChart JSON backup.');
+    throw new Error('Choose a valid Liftfolio JSON backup.');
   }
-  requireBackup(record(archive), 'Choose a valid PrimoChart JSON backup.');
+  requireBackup(record(archive), 'Choose a valid Liftfolio JSON backup.');
   if (['exercise-progression-preview', 'strength-progression-preview'].includes(archive.format)) {
     requireBackup(Number.isInteger(archive.version) && archive.version >= 1 && archive.version <= 6,
-      'This PrimoChart preview backup version is unsupported.');
+      'This older preview backup version is unsupported.');
     return importPreview(archive);
   }
-  requireBackup(archive.format === FORMAT && archive.version === VERSION, 'This PrimoChart backup format is unsupported.');
+  requireBackup(archive.format === FORMAT && archive.version === VERSION, 'This Liftfolio backup format is unsupported.');
   return validateState(archive.data);
 }
