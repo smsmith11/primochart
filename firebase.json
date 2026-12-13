@@ -1,5 +1,8 @@
 {
   "firestore": {
+    "database": "(default)",
+    "location": "us-central1",
+    "edition": "standard",
     "rules": "firestore.rules"
   },
   "emulators": {
