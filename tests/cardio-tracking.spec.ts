@@ -112,9 +112,10 @@ async function openCardio(page: Page, name: string) {
 
 async function downloadBackup(page: Page) {
   await button(page, 'Profile and settings').click()
-  const download = page.waitForEvent('download')
-  await button(page, 'Export backup').click()
-  const file = await download
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Export backup').click()
+  ])
   return await readFile(await file.path(), 'utf8')
 }
 
@@ -184,6 +185,7 @@ test('motion permission supports a treadmill step estimate without requesting lo
   await page.clock.fastForward(3000)
   await button(page, 'Use tracked totals').click()
   await button(page, 'Save cardio').click()
+  await expect(button(page, 'Repeat activity')).toBeVisible()
   const backup = await downloadBackup(page)
   const entries = JSON.parse(backup).data.cardio
   expect(entries).toHaveLength(1)
