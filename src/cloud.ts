@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import {
   GoogleAuthProvider, EmailAuthProvider, browserLocalPersistence, browserPopupRedirectResolver,
-  connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, getIdToken, indexedDBLocalPersistence,
+  connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, getIdTokenResult, indexedDBLocalPersistence,
   initializeAuth, onIdTokenChanged, reauthenticateWithCredential, reauthenticateWithPopup, reload,
   sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup,
   signOut as firebaseSignOut, updatePassword, verifyBeforeUpdateEmail, type User,
@@ -58,12 +58,23 @@ function active(uid?: string) {
 }
 
 export function observeAccount(callback: (user: Account | null) => void) {
-  return onIdTokenChanged(auth, user => {
+  let version=0
+  const stop=onIdTokenChanged(auth, async user => {
+    const current=++version
     for (const uid of confirmed.keys()) {
       if (uid !== user?.uid) confirmed.delete(uid)
     }
-    callback(account(user))
+    const identity=account(user)
+    if(user && identity?.emailVerified) {
+      // reload() can announce a verified profile while the old token still
+      // says unverified. Only the claim on the token grants Firestore access.
+      const token=await getIdTokenResult(user).catch(()=>null)
+      if(current!==version || user!==auth.currentUser)return
+      identity.emailVerified=token?.claims.email_verified===true
+    }
+    callback(identity)
   })
+  return ()=>{version++;stop()}
 }
 
 export async function signIn(email: string, password: string) {
@@ -100,9 +111,11 @@ export async function refreshAccount() {
   const user = auth.currentUser
   if (!user) return null
   await reload(user)
-  // Refresh the verified-email claim before the app opens its first private query.
-  await getIdToken(user, true)
-  return account(auth.currentUser)
+  const token = await getIdTokenResult(user, true)
+  if (auth.currentUser !== user) throw failure('auth/no-current-user')
+  const identity = account(user)!
+  identity.emailVerified = user.emailVerified && token.claims.email_verified === true
+  return identity
 }
 
 async function reauthenticate(password: string) {

@@ -48,6 +48,7 @@ async function register(page: Page, request: APIRequestContext, email: string, n
   })
   expect(response.ok()).toBe(true)
   await button(page, 'I verified my email').click()
+  await expect(page.getByRole('heading', {name:'Make it yours'})).toBeVisible()
   await page.getByLabel('Display name').fill(name)
   await button(page, 'Continue').click()
   await expect(page.getByRole('heading', { name: new RegExp(', ' + name + '$') })).toBeVisible()
@@ -104,6 +105,26 @@ test('sign-in comes first, workouts follow the account and switching accounts hi
   await button(page, 'History').click()
   await expect(page.getByRole('heading', { name: 'Your first workout starts here' })).toBeVisible()
   await expect(page.getByText(workoutName)).toHaveCount(0)
+})
+
+test('verification waits for a refreshed token before a private Firestore request', async ({page,request}) => {
+  await openApp(page)
+  let refreshed = false
+  let queriedBeforeRefresh = false
+  page.on('request', request => {
+    if (new URL(request.url()).port === '8080' && !refreshed) queriedBeforeRefresh = true
+  })
+  await page.route('http://127.0.0.1:9099/securetoken.googleapis.com/**', async route => {
+    const response = await route.fetch()
+    // Simulate a fast account refresh on a slow mobile token connection.
+    await new Promise(resolve=>setTimeout(resolve,400))
+    refreshed = true
+    await route.fulfill({response})
+  })
+  await register(page,request,address(),'Emery')
+  await expect(page.getByText('Saved to account')).toBeVisible()
+  expect(refreshed).toBe(true)
+  expect(queriedBeforeRefresh).toBe(false)
 })
 
 test('reset requests give the same confirmation for a registered and an unknown address', async ({ page, request }) => {
