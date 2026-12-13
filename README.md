@@ -1,38 +1,74 @@
 # PrimoChart
 
-PrimoChart is a static Home Screen web app for logging strength and cardio, reusing saved workouts, and tracking progress. It stores workouts, routines, and drafts in IndexedDB on the device. JSON backups let you transfer the log between devices.
+PrimoChart is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
-## Preview on your Mac
+## Run a local test project
 
-Run this command from the folder containing `index.html`.
+Use Node.js 24, pnpm 11.25.0 and a Java runtime for the Firestore emulator. CI uses Temurin 25. Run these commands from the folder containing `package.json`.
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm exec firebase emulators:start --only auth,firestore --project demo-primochart
 ```
 
-Open [PrimoChart on localhost](http://127.0.0.1:8765/) in Safari. Keep the same address and port when reopening a local log. On macOS Sonoma 14 or later, use **File → Add to Dock** to open it as its own app. [Apple’s Mac instructions](https://support.apple.com/en-us/104996)
+Keep this terminal open. In a second terminal, start Vite with the emulator flag.
 
-Keep the server running while using the local preview.
+```sh
+VITE_USE_EMULATORS=true pnpm dev --host 127.0.0.1 --port 5186 --strictPort
+```
 
-## GitHub Pages
+Open [the local app](http://127.0.0.1:5186/), register a test account and open the verification link printed in the emulator terminal. Return to PrimoChart and choose **I verified my email**. The demo project uses Authentication at `127.0.0.1:9099` and Firestore at `127.0.0.1:8080`. The emulator flag works on localhost only. Without it the app uses the Firebase project registered in `firebase-config.js`.
 
-PrimoChart is a static site. The Pages source is the root of the `main` branch. The manifest and app assets use relative URLs so the app can run under a project path such as `/primochart/`.
+## Test and build
 
-## Firebase Authentication
+With the emulators running, use the following checks. Playwright starts or reuses the local emulator preview.
 
-1. The public web app configuration for `primochart-7e085` is in `firebase-config.js`. To use a different project, copy its web app configuration from **Firebase Console → Project settings → Your apps** into that file. Keep service-account keys and other server credentials private.
-2. In **Authentication → Sign-in method**, enable **Email/Password** and save it.
-3. In **Authentication → Settings → Authorized domains**, add `smsmith11.github.io` for the GitHub Pages site.
-4. Open **Settings → Account → Manage account** in PrimoChart to create an account, sign in, verify an email address, reset a password, or sign out.
+```sh
+pnpm test
+node --test tests/firestore.rules.mjs
+pnpm exec playwright install chromium
+pnpm test:browser
+pnpm build
+node --test tests/site-build.mjs
+```
 
-Opening Account loads the Firebase SDK. Workouts stay in the browser's shared local log across sign-ins and sign-outs. Use JSON backups to move workouts between devices. [Firebase email and password setup](https://firebase.google.com/docs/auth/web/password-auth)
+Playwright also runs the suite in WebKit when available. Install it with `pnpm exec playwright install webkit` for additional Safari engine coverage.
 
-## Install on iPhone
+The build type-checks the app and produces `dist/`. Run `pnpm preview` to serve that build. For a test build connected to the emulators, use `VITE_USE_EMULATORS=true pnpm build` first. Keep that build local.
 
-Open the HTTPS address in Safari. Tap **Share → Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**. Launch PrimoChart from its new icon while connected to the internet. [Apple’s iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+## Prepare Firebase on the no-card Spark plan
 
-If you start in Chrome on iPhone, choose **Open in Safari**. If the browser blocks the switch, use **Copy link** and paste it into Safari. You can also use **Share → Add to Home Screen** in Chrome. [Google’s iPhone instructions](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DiOS&hl=en)
+1. In the [PrimoChart Firebase project](https://console.firebase.google.com/project/primochart-7e085/overview), confirm the **Spark** plan. Keep billing disabled. The web app uses the public configuration in `firebase-config.js`. Keep private keys and service-account credentials outside the app.
+2. In **Authentication → Sign-in method**, enable **Email/Password**. Add `smsmith11.github.io` under **Authentication → Settings → Authorized domains**. Optional Google sign-in also requires enabling Google as a provider and choosing a support email.
+3. Open **Firestore Database → Create database**. Select **Standard edition**, keep the database ID `(default)`, choose the region for the data, and start in **Production mode**. Spark includes one free database subject to [Firestore quotas](https://firebase.google.com/docs/firestore/quotas). If prompted for billing details, return to the project and check the plan and database selection.
+4. Review the rules in `firestore.rules` alongside any existing rules. These rules restrict each log to the verified account that owns it. Before releasing the app, publish the reviewed rules under **Firestore Database → Rules** or use the commands below. The CLI replaces the database's active rules with the local file.
 
-## Backups
+```sh
+pnpm exec firebase login
+pnpm exec firebase deploy --only firestore:rules --project primochart-7e085
+```
 
-Use **Settings → Export backup** and save the JSON in Files or another location you can access from both devices. Use **Import backup** on the other device, review the counts, and restore. Restore makes the imported log active and keeps the previous local log under **Local recovery copies**. Browser and installed-app storage are device-specific, so move any data already logged through a backup.
+The Pages workflow deploys the web app separately. It uses a demo Firebase project for tests and has no access to publish Firebase rules.
+
+## Publish an approved release
+
+1. Configure **GitHub repository → Settings → Pages → Build and deployment → Source → GitHub Actions** before merging the first Vite release. The previous branch-root publishing mode serves source files. GitHub Actions publishes the compiled `dist/` folder.
+2. For Google sign-in, after configuring the provider, set the Actions repository variable `VITE_GOOGLE_SIGN_IN` to `true`. Leave it unset for email and password only. Vite reads this value at build time.
+3. Open a pull request targeting `main`. The workflow runs unit tests, the Firestore access tests, browser checks, TypeScript and the production build. A pull request runs checks only. After approval, merging to `main` triggers publication. The manual workflow also allows a rebuild from `main`.
+4. Check the Pages deployment and open [PrimoChart](https://smsmith11.github.io/primochart/). In a signed-out browser, verify that sign-in appears first. Sign in on a second device to confirm your own records appear. A browser with the earlier app cache may need one reload while connected.
+
+## Migrate an existing workout log
+
+Open PrimoChart in the **same browser or installed web app on the same device and website** where you recorded your workouts. Sign in to the intended account and complete setup.
+
+1. Choose **Review device log**. Read the account email carefully. **Claim and review** links that browser's previous log and recovery copies to this account.
+2. Check the incoming and current counts. Use **Export current backup** first if you already have records in your account.
+3. **Replace workout log** makes the incoming log active across your devices. Cancel to keep the current cloud log. If you have separate histories on two devices, keep a JSON export of each before deciding which one to use.
+
+In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Device recovery copies are specific to the browser and account.
+
+## Install and use reminders
+
+On iPhone, open the site in Safari and use **Share → Add to Home Screen → Add**. Enable **Open as Web App** if prompted. In Chrome on iPhone, use **Open in Safari** when offered or copy the link to Safari. On Mac, use **File → Add to Dock** in Safari. [iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) · [Mac instructions](https://support.apple.com/en-us/104996)
+
+To schedule a weekly workout reminder, choose **Settings → Workout reminder**, pick a day and time, and select **Download reminder**. Open the `.ics` file in your calendar, confirm the event and manage its alerts there.

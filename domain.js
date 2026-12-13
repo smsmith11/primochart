@@ -83,6 +83,7 @@ const hasText = value => value !== undefined && value !== null && String(value).
 const copy = value => JSON.parse(JSON.stringify(value));
 
 export const newId = () => crypto.randomUUID();
+export { sameQuantity, compareChronology, comparisonContext, direction, metric, compareRatio };
 export function today(date = new Date()) {
   const parts = Object.fromEntries(DATE_FORMAT.formatToParts(date).map(({ type, value }) => [type, value]));
   return [parts.year, parts.month, parts.day].join('-');
@@ -642,6 +643,23 @@ function checkedIds(items) {
   return ids;
 }
 
+// The first local releases predate profiles, folders and timers. Accept
+// missing fields but validate their shapes before replacing a working log.
+const optionalFlag = value => value == null || typeof value === 'boolean';
+const optionalTimestamp = value => value == null || (text(value) && Number.isFinite(Date.parse(value)));
+const inputValue = value => text(value) || Number.isFinite(value);
+
+function validateSettings(settings) {
+  requireBackup(record(settings) && MASS_UNITS.includes(settings.weightUnit)
+    && (settings.distanceUnit == null || ['mi', 'km'].includes(settings.distanceUnit))
+    && (settings.appearance == null || ['system', 'light', 'dark'].includes(settings.appearance))
+    && (settings.name == null || text(settings.name))
+    && (settings.avatar == null || text(settings.avatar))
+    && (settings.restSeconds == null || (Number.isSafeInteger(settings.restSeconds)
+      && settings.restSeconds >= 5 && settings.restSeconds <= 3600))
+    && [settings.autoRest, settings.sound, settings.onboarded].every(optionalFlag));
+}
+
 function validateSavedEntry(entry, exerciseIds) {
   requireBackup(exerciseIds.includes(entry.exerciseId) && validMeasures(entry.measures)
     && typeof entry.tracking === 'boolean' && TIME_GOALS.includes(entry.timeGoal) && isId(entry.configurationId)
@@ -667,21 +685,32 @@ function validateSavedEntry(entry, exerciseIds) {
 
 function validateDraft(draft, exerciseIds, routineIds) {
   requireBackup(record(draft) && isId(draft.id) && text(draft.name) && text(draft.notes)
-    && (!draft.date || validDate(draft.date)) && (draft.routineId == null || routineIds.includes(draft.routineId)));
+    && (!draft.date || validDate(draft.date)) && (draft.routineId == null || routineIds.includes(draft.routineId))
+    && optionalTimestamp(draft.startedAt) && optionalFlag(draft.dateExplicit)
+    && (draft.restUntil == null || Number.isSafeInteger(draft.restUntil))
+    && (draft.plannedCardioIds == null || listed(draft.plannedCardioIds, CARDIO_ACTIVITIES.map(item => item.id))));
   checkedIds(draft.entries);
   requireBackup(distinct(draft.entries.map(entry => entry.exerciseId)));
   for (const entry of draft.entries) {
-    requireBackup(exerciseIds.includes(entry.exerciseId) && text(entry.notes));
+    requireBackup(exerciseIds.includes(entry.exerciseId) && text(entry.notes) && optionalFlag(entry.review));
     const effortIds = checkedIds(entry.efforts);
     requireBackup(entry.selectedEffortId == null || effortIds.includes(entry.selectedEffortId));
     for (const effort of entry.efforts) {
-      requireBackup(record(effort.values) && Object.entries(effort.values).every(([key, value]) =>
-        MEASURE_KEYS.includes(key) && (text(value) || typeof value === 'number'
-          || (record(value) && text(value.quantity) && Object.hasOwn(value, 'unit')))
-      ));
+      requireBackup(optionalFlag(effort.done) && (effort.count == null || inputValue(effort.count))
+        && (effort.timeParts == null || (Array.isArray(effort.timeParts)
+          && effort.timeParts.length === 3 && effort.timeParts.every(inputValue))));
+      requireBackup(record(effort.values));
+      for (const [key, value] of Object.entries(effort.values)) {
+        requireBackup(MEASURE_KEYS.includes(key));
+        // Raw inputs can still be incomplete. Preserved prior results carry
+        // units and must be convertible before the draft can be displayed.
+        if (inputValue(value)) continue;
+        requireBackup(record(value) && text(value.quantity) && Object.hasOwn(value, 'unit'));
+        typedValue(key, value, {});
+      }
     }
   }
-  validateCardio(draft.cardioEntries || [], [draft.id]);
+  validateCardio(draft.cardioEntries ?? [], [draft.id]);
 }
 
 function validateCardio(entries, workoutIds) {
@@ -692,6 +721,7 @@ function validateCardio(entries, workoutIds) {
       && record(item.fields) && Array.isArray(item.splits)
       && (item.workoutId == null || workoutIds.includes(item.workoutId)));
     const checked = makeCardio(item);
+    requireBackup(item.duration === checked.duration);
     requireBackup(JSON.stringify(item.fields) === JSON.stringify(Object.fromEntries(
       Object.keys(item.fields).map(key => [key, checked.fields[key]])
     )), 'The backup contains an invalid cardio measurement.');
@@ -701,19 +731,22 @@ function validateCardio(entries, workoutIds) {
 }
 
 function validateState(state) {
-  requireBackup(record(state) && state.version === VERSION && isId(state.datasetId)
-    && record(state.settings) && MASS_UNITS.includes(state.settings.weightUnit));
+  requireBackup(record(state) && state.version === VERSION && isId(state.datasetId));
+  validateSettings(state.settings);
   const groupIds = checkedIds(state.groups);
   requireBackup(state.groups.every(group => text(group.name) && hasText(group.name)));
   const exerciseIds = checkedIds(state.exercises);
   for (const exercise of state.exercises) {
     requireBackup(text(exercise.name) && hasText(exercise.name) && text(exercise.category)
+      && optionalFlag(exercise.favorite) && optionalFlag(exercise.archived)
+      && (exercise.convention == null || text(exercise.convention))
       && validMeasures(exercise.measures) && isId(exercise.configurationId) && typeof exercise.tracking === 'boolean'
       && MASS_UNITS.includes(exercise.unit) && DISTANCE_UNITS.includes(exercise.distanceUnit)
       && TIME_GOALS.includes(exercise.timeGoal) && listed(exercise.groupIds, groupIds) && distinct(exercise.groupIds));
   }
   const routineIds = checkedIds(state.routines);
   requireBackup(state.routines.every(routine => text(routine.name) && hasText(routine.name)
+    && (routine.folder == null || text(routine.folder))
     && listed(routine.exerciseIds, exerciseIds) && distinct(routine.exerciseIds)));
   requireBackup(distinct(state.routines.map(routine => routine.name.trim().toLocaleLowerCase())));
   const workoutIds = checkedIds(state.workouts);
@@ -721,14 +754,16 @@ function validateState(state) {
   const linkedWorkoutIds = new Set(state.cardio.map(item => item.workoutId));
   for (const workout of state.workouts) {
     requireBackup(validDate(workout.date) && text(workout.name) && hasText(workout.name) && text(workout.notes));
-    requireBackup(workout.recordedAt == null || (text(workout.recordedAt) && Number.isFinite(Date.parse(workout.recordedAt))));
+    requireBackup(optionalTimestamp(workout.recordedAt)
+      && (workout.order == null || (Number.isSafeInteger(workout.order) && workout.order >= 0))
+      && (workout.duration == null || (Number.isSafeInteger(workout.duration) && workout.duration >= 0)));
     checkedIds(workout.entries);
     requireBackup(distinct(workout.entries.map(entry => entry.exerciseId))
       && (workout.entries.length > 0 || linkedWorkoutIds.has(workout.id)));
     workout.entries.forEach(entry => validateSavedEntry(entry, exerciseIds));
   }
   checkedIds(state.breaks);
-  requireBackup(state.breaks.every(event => validDate(event.date)
+  requireBackup(state.breaks.every(event => validDate(event.date) && optionalTimestamp(event.recordedAt)
     && (event.exerciseId == null || exerciseIds.includes(event.exerciseId))));
   if (state.draft != null) {
     requireBackup(!workoutIds.includes(state.draft.id));

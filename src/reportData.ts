@@ -1,0 +1,252 @@
+import {
+  CARDIO_FIELDS, MEASUREMENTS, cardioDistance, cardioProgressFor, compareChronology,
+  compareRatio, comparisonContext, direction, formatDuration, formatMeasurement,
+  makeWorkout, metric, progressFor, sameQuantity, today,
+} from '../domain.js';
+import type {Log} from './types';
+
+export type Achievement = {
+  exerciseId: string;
+  exerciseName: string;
+  measure: string;
+  formatted: string;
+  date: string;
+  workoutId: string;
+  context: string;
+  kind: 'first' | 'best' | 'matched' | 'below';
+};
+export type Point = {
+  workoutId: string;
+  date: string;
+  formatted: string;
+  value: number;
+  changeLabel: string;
+  status: 'improved' | 'declined' | 'first' | 'changed' | 'equal';
+  context?: string;
+  comparisonOutsideRange?: boolean;
+};
+export type Series = {
+  key: string;
+  name: string;
+  unit: string;
+  points: Point[];
+  lowerIsBetter?: boolean;
+};
+export type HistoryRow = {
+  id: string;
+  date: string;
+  name: string;
+  notes: string;
+  workout?: any;
+  exercise?: any;
+  entry?: any;
+  cardio?: any;
+};
+
+const calendarDay = 86400000;
+export const shortDate = (date: string, options: Intl.DateTimeFormatOptions = {month:'short',day:'numeric',year:'numeric'}) =>
+  new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {...options, timeZone:'UTC'});
+export const offsetDay = (day: string, delta: number) =>
+  new Date(Date.parse(day + 'T12:00:00Z') + delta * calendarDay).toISOString().slice(0, 10);
+export const weekdayIndex = (day: string) => (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7;
+export const weekStart = (day: string) => offsetDay(day, -weekdayIndex(day));
+export const numberOfDays = (start: string, end: string) =>
+  Math.round((Date.parse(end) - Date.parse(start)) / calendarDay) + 1;
+export const latestFirst = (a: any, b: any) => compareChronology(b, a);
+export const measurementLabel = (key: string) =>
+  ({pace:'Pace', speed:'Speed', duration:'Duration'}[key] ?? MEASUREMENTS[key]?.label ?? CARDIO_FIELDS[key]?.label ?? key);
+
+export function showEffort(values: any, exercise: any, excluded?: string) {
+  return Object.keys(values).filter(key => key !== excluded).map(key =>
+    formatMeasurement(key, values[key], exercise) + (key === 'assistance' ? ' assisted' : '')
+  ).join(' · ');
+}
+
+export function cardioStats(cardio: any, unit = 'mi') {
+  const recorded = cardioDistance(cardio);
+  const miles = recorded ? Number(recorded.quantity) / (recorded.unit === 'm' ? 1609.344 : 1) : 0;
+  const distance = unit === 'km' ? miles * 1.609344 : miles;
+  return {
+    distance,
+    formatted: distance > 0 ? distance.toLocaleString('en-US',{maximumFractionDigits:3}) + ' ' + unit : '',
+    pace: distance > 0 ? formatDuration(cardio.duration / distance) + '/' + unit : '',
+    speed: distance > 0 ? (distance * 3600 / cardio.duration).toFixed(2) + ' ' + unit + '/h' : '',
+  };
+}
+
+export function historyRows(state: Log) {
+  const catalog = new Map<string,any>(state.exercises.map((exercise: any) => [exercise.id, exercise]));
+  const rows: HistoryRow[] = [];
+  for (const workout of state.workouts) {
+    for (const entry of workout.entries) {
+      const exercise = catalog.get(entry.exerciseId);
+      if (!exercise) continue;
+      rows.push({id:entry.id, date:workout.date, name:exercise.name, notes:entry.notes, workout, entry, exercise});
+    }
+  }
+  const parents = new Map<string,any>(state.workouts.map((workout: any) => [workout.id, workout]));
+  for (const cardio of state.cardio) {
+    rows.push({id:cardio.id, date:cardio.date, name:cardio.name, notes:cardio.notes, workout:parents.get(cardio.workoutId), cardio});
+  }
+  return rows.sort((a,b) => latestFirst(a.workout || a.cardio,b.workout || b.cardio));
+}
+
+export function getAchievements(state: Log): Achievement[] {
+  const records: Achievement[] = [];
+  const byExercise = new Map<string,any[]>();
+  for (const workout of state.workouts) {
+    for (const entry of workout.entries) {
+      if (!entry.tracking) continue;
+      if (!byExercise.has(entry.exerciseId)) byExercise.set(entry.exerciseId, []);
+      byExercise.get(entry.exerciseId)!.push({workout,entry});
+    }
+  }
+  for (const exercise of state.exercises) {
+    if (!exercise.tracking) continue;
+    const history = (byExercise.get(exercise.id) || []).filter(({entry}) =>
+      entry.measures.length === exercise.measures.length &&
+      exercise.measures.every((key: string) => entry.measures.includes(key)) &&
+      (!entry.measures.includes('time') || entry.timeGoal === exercise.timeGoal)
+    ).sort((a,b) => latestFirst(a.workout,b.workout));
+    const recent = history[0];
+    if (!recent) continue;
+    for (const key of exercise.measures) {
+      const {values} = recent.entry;
+      const compare = (a: any,b: any) => direction(key,exercise.timeGoal) *
+        compareRatio(metric(a.entry.values, key), metric(b.entry.values,key));
+      const past = history.slice(1).filter(item => comparisonContext(values,item.entry.values,exercise.measures,key));
+      const priorBest = past.reduce((best,item) => !best || compare(item,best) >= 0 ? item : best,null);
+      const rank = priorBest ? compare(recent,priorBest) : 0;
+      const best = !priorBest || rank > 0 ? recent : priorBest;
+      records.push({
+        exerciseId:exercise.id, exerciseName:exercise.name, measure:key,
+        formatted:formatMeasurement(key,best.entry.values[key],exercise),
+        date:best.workout.date, workoutId:best.workout.id,
+        context:showEffort(values,exercise,key),
+        kind:!priorBest ? 'first' : rank > 0 ? 'best' : rank === 0 ? 'matched' : 'below',
+      });
+    }
+  }
+  return records.sort((a,b) => b.date.localeCompare(a.date));
+}
+
+export function eligibleMeasurements(exercise: any) {
+  const keys = [...exercise.measures];
+  if (keys.includes('time') && keys.includes('distance')) keys.push('pace','speed');
+  return keys;
+}
+
+export function exerciseSeries(state: Log, exercise: any, key: string, combined: boolean): Series {
+  const result = progressFor(state,exercise.id,key);
+  // In a paired chart, reps belong to the same top sets as the phase's weight series.
+  // The individual reps graph continues to follow the uninterrupted current load.
+  if (key === 'reps' && combined && result.scope === 'load') {
+    const mass = exercise.measures.find((measure: string) => measure !== 'reps');
+    const phase = progressFor(state,exercise.id,mass).points;
+    const points = phase.map((point: any,index: number) => {
+      const previous = phase[index - 1];
+      const value = Number(point.values.reps.quantity);
+      const changedLoad = previous && !sameQuantity(point.values[mass], previous.values[mass]);
+      const delta = previous ? value - Number(previous.values.reps.quantity) : 0;
+      const difference = delta ? (delta > 0 ? '+' : '−') + Math.abs(delta) + ' reps' : '';
+      return {
+        ...point, value, formatted:formatMeasurement('reps',point.values.reps,exercise),
+        context:showEffort(point.values,exercise),
+        status:!previous ? 'first' : changedLoad ? 'changed' : delta > 0 ? 'improved' : delta < 0 ? 'declined' : 'equal',
+        changeLabel:!previous ? 'First entry' : changedLoad ? [difference,'Load changed'].filter(Boolean).join(' · ') : difference || 'No change',
+      };
+    });
+    return {key, name:'Reps', unit:'reps', points};
+  }
+  const points = result.points.map((point: any) => ({...point, context:showEffort(point.values,exercise)}));
+  return {key, name:measurementLabel(key), unit:result.unit || '', points, lowerIsBetter:direction(key,exercise.timeGoal) < 0};
+}
+
+export function cardioSeries(state: Log, activityId: string, key: string, environment = ''): Series {
+  const rows = state.cardio.filter((entry: any) => entry.activityId === activityId &&
+    (!environment || entry.environment === environment)).sort(compareChronology);
+  const activityById = new Map<string,any>(rows.map((row: any) => [row.id,row]));
+  const measure = key === 'duration' ? 'time' : key;
+  const useRates = ['distance','time','pace','speed'].includes(measure);
+  const distanceUnit = state.settings.distanceUnit === 'km' ? 'km' : 'mi';
+  const unit = ({distance:distanceUnit, duration:'min:sec', pace:'min:sec/' + distanceUnit, speed:distanceUnit + '/h'})[key] ??
+    CARDIO_FIELDS[key]?.unit ?? '';
+  const source = useRates ? cardioProgressFor({...state,cardio:rows},activityId,measure).points :
+    rows.filter((entry: any) => Number.isFinite(entry.fields[key])).map((entry: any) => ({
+      date:entry.date, workoutId:entry.id, value:entry.fields[key],
+    }));
+  const points: Point[] = [];
+  for (const point of source) {
+    const row = activityById.get(point.workoutId);
+    const previous = points.at(-1);
+    const priorRow = previous && activityById.get(previous.workoutId);
+    const {distance} = cardioStats(row,distanceUnit);
+    const value = ({distance, pace:row.duration / distance, speed:distance * 3600 / row.duration})[key] ?? point.value;
+    const delta = previous ? value - previous.value : 0;
+    const time = key === 'duration' || key === 'pace';
+    const format = (n: number) => time ? formatDuration(n) : n.toLocaleString('en-US',{maximumFractionDigits:3});
+    const changed = previous && (priorRow.environment !== row.environment || priorRow.name !== row.name ||
+      (key === 'duration' && priorRow.fields.floors !== row.fields.floors) || point.status === 'changed');
+    const status = !previous ? 'first' : changed ? 'changed' : !delta ? 'equal' :
+      (key === 'pace' ? delta < 0 : delta > 0) ? 'improved' : 'declined';
+    const changeLabel = status === 'first' ? 'First entry' : changed ? 'Conditions changed' : !delta ? 'No change' :
+      (delta > 0 ? '+' : '−') + format(Math.abs(delta));
+    const suffix = key === 'pace' ? '/' + distanceUnit : unit && !time ? ' ' + unit : '';
+    points.push({date:row.date, workoutId:row.id, value, formatted:format(value) + suffix, changeLabel, status,
+      context:[row.name,row.environment].join(' · ')});
+  }
+  return {key, name:measurementLabel(key), unit, points, lowerIsBetter:key === 'pace'};
+}
+
+export function filterSeries(series: Series, window: string, from: string, to: string): Series {
+  if (window === 'all') return series;
+  const first = window === 'custom' ? from : offsetDay(today(), 1 - Number(window));
+  const last = window === 'custom' ? to : today();
+  return {...series, points:series.points
+    .filter(point => (!first || point.date >= first) && (!last || point.date <= last))
+    .map((point,index) => ({...point, comparisonOutsideRange:index === 0 && point !== series.points[0]}))};
+}
+
+export function periodSummary(state:Log, start:string, end:string) {
+  const within = (row: any) => row.date >= start && row.date <= end;
+  const workouts = state.workouts.filter(within);
+  const cardio = state.cardio.filter(within);
+  const visits = [...workouts, ...cardio.filter((item:any) => !item.workoutId)];
+  return {
+    start, end,
+    sessions:visits.length,
+    activeDays:new Set(visits.map(item => item.date)).size,
+    sets:workouts.reduce((total:number,workout:any) => total + workout.entries.reduce((sum:number,entry:any) =>
+      sum + entry.efforts.reduce((count:number,effort:any) => count + (effort.count || 1),0),0),0),
+    cardioDuration:cardio.reduce((total:number,item:any) => total + item.duration,0),
+    distance:cardio.reduce((total:number,item:any) => total + cardioStats(item,state.settings.distanceUnit).distance,0),
+  };
+}
+
+export function correctEntry(workout:any, input:any, definition:any) {
+  // Retain the historical units, tracking mode and comparison phase during corrections.
+  const exercise = {...definition, measures:input.measures, configurationId:input.configurationId,
+    timeGoal:input.timeGoal, tracking:input.tracking};
+  if (!input.efforts.length) throw new Error('Add a completed effort or delete this entry.');
+  const corrected = makeWorkout({...workout,entries:[input]},[exercise]).entries[0];
+  if (corrected.efforts.length !== input.efforts.length) throw new Error('Complete or remove each blank effort.');
+  const efforts = corrected.efforts.map((effort:any) => ({...input.efforts.find((item:any) => item.id === effort.id),...effort}));
+  const result = {...input,...corrected,efforts};
+  if (input.cardio) {
+    const representative = efforts.find((effort:any) => effort.id === corrected.selectedEffortId);
+    if (representative.cardio) result.cardio = representative.cardio;
+    else delete result.cardio;
+  }
+  return result;
+}
+
+export function removePerformance(state: Log, row: HistoryRow): Log {
+  const cardio = row.cardio ? state.cardio.filter((item:any) => item.id !== row.cardio.id) : state.cardio;
+  if (!row.workout) return {...state,cardio};
+  const workouts = state.workouts.flatMap((workout:any) => {
+    if (workout.id !== row.workout.id) return [workout];
+    const entries = workout.entries.filter((entry:any) => entry.id !== row.entry?.id);
+    return entries.length || cardio.some((item:any) => item.workoutId === workout.id) ? [{...workout,entries}] : [];
+  });
+  return {...state,workouts,cardio};
+}
