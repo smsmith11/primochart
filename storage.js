@@ -1,11 +1,10 @@
 const DATABASE = "primochart";
 const STORE = "data";
 const STATE_KEY = "state";
-const RECOVERY_PREFIX = "recovery:";
-const RECOVERY_LIMIT = 30;
 let databasePromise;
 
-function database() {
+// Keep the original database and store for users migrating their local log.
+export function database() {
   if (!databasePromise) {
     databasePromise = new Promise((resolve, reject) => {
       const request = indexedDB.open(DATABASE, 1);
@@ -48,22 +47,7 @@ export async function loadState() {
   });
 }
 
-function writeRecovery(store, data, reason) {
-  const savedAt = new Date().toISOString();
-  const key = RECOVERY_PREFIX + savedAt + ":" + crypto.randomUUID();
-  store.put({ savedAt, reason, data }, key);
-  const range = IDBKeyRange.bound(RECOVERY_PREFIX, RECOVERY_PREFIX + "\uffff");
-  const cursor = store.openKeyCursor(range, "prev");
-  let kept = 0;
-  cursor.onsuccess = () => {
-    const entry = cursor.result;
-    if (!entry) return;
-    if (++kept > RECOVERY_LIMIT) store.delete(entry.primaryKey);
-    entry.continue();
-  };
-}
-
-export async function updateState(mutate, { recover = false } = {}) {
+export async function updateState(mutate) {
   const db = await database();
   return new Promise((resolve, reject) => {
     const transaction = writeTransaction(db);
@@ -75,7 +59,6 @@ export async function updateState(mutate, { recover = false } = {}) {
       try {
         const previous = request.result ?? null;
         nextState = mutate(previous);
-        if (recover && previous) writeRecovery(store, previous, "Before restore or replacement");
         store.put(nextState, STATE_KEY);
       } catch (error) {
         reject(error);
@@ -87,54 +70,6 @@ export async function updateState(mutate, { recover = false } = {}) {
   });
 }
 
-export async function saveRecovery(data) {
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const transaction = writeTransaction(db);
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error ?? new Error("Could not save a local recovery copy."));
-    writeRecovery(transaction.objectStore(STORE), data, "Completed workout");
-  });
-}
-
-export async function listRecoveries() {
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const results = [];
-    const transaction = db.transaction(STORE);
-    const range = IDBKeyRange.bound(RECOVERY_PREFIX, RECOVERY_PREFIX + "\uffff");
-    const request = transaction.objectStore(STORE).openCursor(range, "prev");
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      const { savedAt, reason, data } = cursor.value;
-      results.push({ id:cursor.key, savedAt, reason, workouts:data.workouts.length, cardio:data.cardio.length, routines:data.routines.length });
-      cursor.continue();
-    };
-    transaction.oncomplete = () => resolve(results);
-    transaction.onabort = () => reject(transaction.error ?? new Error("Could not read recovery copies."));
-  });
-}
-
-export async function loadRecovery(id) {
-  if (!String(id).startsWith(RECOVERY_PREFIX)) return null;
-  const db = await database();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE);
-    const request = transaction.objectStore(STORE).get(id);
-    transaction.oncomplete = () => resolve(request.result?.data ?? null);
-    transaction.onabort = () => reject(transaction.error ?? new Error("Could not read the recovery copy."));
-  });
-}
-
 export function saveState(state) {
   return updateState(() => state);
-}
-
-export async function requestStoragePersistence() {
-  try {
-    return await navigator.storage?.persist?.() ?? false;
-  } catch {
-    return false;
-  }
 }

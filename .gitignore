@@ -1,2 +1,10 @@
 .DS_Store
 PrimoChart-*.json
+node_modules/
+dist/
+test-results/
+playwright-report/
+.firebase/
+.env*
+*-debug.log
+.pnpm-store/

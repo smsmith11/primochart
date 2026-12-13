@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+             && request.auth.token.email_verified == true;
+    }
+    match /users/{uid} {
+      // A closing marker prevents already-issued sessions on other devices
+      // from recreating the user's data during or after account deletion.
+      allow get: if owner(uid);
+      allow create: if owner(uid)
+                    && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300
+                    && request.resource.data == { 'closed': true };
+
+      match /log/{part} {
+        function active() {
+          return owner(uid) && !exists(/databases/$(database)/documents/users/$(uid));
+        }
+        function validPart() {
+          let value = request.resource.data;
+          return (part == 'manifest' && value.keys().hasOnly(['revision', 'hashes'])
+                  && value.revision is string && value.revision.size() == 36
+                  && value.hashes is map && value.hashes.size() <= 450
+                  && value.hashes.keys().hasAll(['current-0', 'workouts-0', 'cardio-0']))
+              || (part.matches('^(current|workouts|cardio)-[0-9]+$')
+                  && value.keys().hasOnly(['payload']) && value.payload is string
+                  && value.payload.size() <= 240000);
+        }
+        allow read, delete: if active();
+        allow create, update: if active() && validPart();
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+import { existsSync } from 'node:fs'
+import { defineConfig, webkit } from '@playwright/test'
+
+const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const executablePath = process.env.PLAYWRIGHT_CHROME_EXECUTABLE ||
+  (existsSync(macChrome) ? macChrome : undefined)
+const url = 'http://127.0.0.1:5186'
+
+export default defineConfig({
+  testDir: './tests',
+  testMatch: '**/*.spec.ts',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  use: { baseURL: url, serviceWorkers: 'block' },
+  projects: [
+    { name: 'Chromium', use: { browserName: 'chromium', launchOptions: { executablePath } } },
+    ...(existsSync(webkit.executablePath())
+      ? [{ name: 'WebKit', use: { browserName: 'webkit' as const } }]
+      : [])
+  ],
+  webServer: {
+    command: 'pnpm run dev --host 127.0.0.1 --port 5186 --strictPort',
+    url,
+    env: { VITE_USE_EMULATORS: 'true' },
+    reuseExistingServer: !process.env.CI,
+  }
+})

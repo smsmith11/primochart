@@ -1,0 +1,93 @@
+import {useRef, useState, type ReactNode, useEffect} from 'react'
+import {CircleHelp, Copy, ExternalLink, Share, X} from 'lucide-react'
+import {diagnostics} from './diagnostics'
+
+export function Modal({title,close,children}:{title:string,close:()=>void,children:ReactNode}) {
+  const ref=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const node=ref.current!
+    node.showModal()
+    return ()=>node.close()
+  },[])
+  return <dialog ref={ref} aria-label={title} className="modal" onCancel={event=>{event.preventDefault();close()}}>
+    <header className="row"><h2>{title}</h2><button type="button" className="icon-button" onClick={close} aria-label="Close"><X/></button></header>
+    <div className="stack">{children}</div>
+  </dialog>
+}
+
+export function LegalLinks() {
+  const [page,setPage] = useState('')
+  return <div className="legal">
+    <button onClick={()=>setPage('Privacy')}>Privacy</button>
+    <button onClick={()=>setPage('Terms of use')}>Terms of use</button>
+    <button onClick={()=>setPage('Help')}>Help</button>
+    {page && <Modal title={page} close={()=>setPage('')}>
+      {page==='Privacy' && <>
+        <p>PrimoChart uses Google Firebase Authentication for your sign-in and email verification. It stores your profile, workout log, routines and settings in Cloud Firestore under your account. Your log syncs to devices signed in to that account.</p>
+        <p>This browser remembers your session and keeps recent recovery copies. Sign out on shared devices. Downloaded files and device recovery copies may remain after you sign out.</p>
+        <p>Use Settings to export your data or delete your account. Deletion removes your online log, sign-in and recovery copies on this device. A closed-account marker prevents old sessions from restoring your log. Backups you exported and copies on other devices are separate.</p>
+        <p>GitHub Pages hosts the app. This tab keeps the time and type of up to ten recent errors for troubleshooting. A support report is shared only if you submit it. Keep personal information out of public reports.</p>
+        <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noreferrer">Firebase privacy information</a>
+      </>}
+      {page==='Terms of use' && <>
+        <p>Use PrimoChart to record your own training. Keep your login private, use only accounts and data you control, and respect the availability of the service for others.</p>
+        <p>You retain your workout records. PrimoChart processes them to save your log, show your progress, and synchronize your devices. Charts describe the information you enter.</p>
+        <p>Availability depends on your internet connection and service limits. You can keep independent copies with Export backup and stop using the service by deleting your account.</p>
+      </>}
+      {page==='Help' && <Help/>}
+    </Modal>}
+  </div>
+}
+
+export function InstallHelp({compact=false}:{compact?:boolean}) {
+  const chrome = /CriOS\//.test(navigator.userAgent)
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
+  const install = new URL('./?install=home-screen',location.href)
+  const requested = new URL(location.href).searchParams.get('install')==='home-screen'
+  const [closed,setClosed]=useState(false)
+  const [copy,setCopy]=useState('')
+  if(standalone || closed || (compact && (!iphone || (!chrome && !requested)))) return null
+  return <section className="card stack install">
+    <div className="row"><h2><Share size={17}/> {iphone?'Add to Home Screen':'Install PrimoChart'}</h2>
+      {compact && <button className="icon-button" aria-label="Dismiss install help" onClick={()=>setClosed(true)}><X/></button>}</div>
+    <p>{iphone ? 'Open Share, choose Add to Home Screen, then tap Add.' : 'In Safari on Mac, choose File → Add to Dock. On iPhone, use Share → Add to Home Screen.'}</p>
+    {chrome && location.protocol==='https:' && <div className="actions">
+      <a className="button primary" href={install.href.replace(/^https:/,'x-safari-https:')}>Open in Safari</a>
+      <button className="button" onClick={async()=>{
+        try { await navigator.clipboard.writeText(install.href); setCopy('Link copied. Paste it in Safari.') }
+        catch { setCopy(install.href) }
+      }}><Copy size={16}/>Copy link</button>
+      {copy && <span role="status">{copy}</span>}
+    </div>}
+  </section>
+}
+
+export function Diagnostics() {
+  const [status,setStatus]=useState('')
+  const items=diagnostics()
+  if(!items.length)return null
+  const report=['PrimoChart 2.0',...items].join('\n')
+  return <details><summary>Recent errors on this tab</summary>
+    <p>This report stays on this device. It contains the app version, times in UTC and types of errors.</p>
+    <pre className="diagnostics">{report}</pre>
+    <button className="button" onClick={async()=>{
+      try {await navigator.clipboard.writeText(report);setStatus('Report copied.')}
+      catch {setStatus('Select and copy the text above.')}
+    }}><Copy/>Copy report</button>
+    {status && <p role="status">{status}</p>}
+  </details>
+}
+
+export function Help() {
+  return <>
+    <details><summary>Sign-in and verification</summary><p>Sign in with the email you registered. Check spam for the verification link, or resend it from the verification screen. Choose Forgot password to reset access.</p></details>
+    <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Enter each set you completed, review the session and finish. Use Save routine to reuse its exercise order.</p></details>
+    <details><summary>Understand your charts</summary><p>Progress compares a representative effort across matching conditions. A change of load starts a new reps comparison. A training break starts a new phase. You can still find older sessions in History.</p></details>
+    <details><summary>Find my previous workouts</summary><p>On the device that saved your workouts, use Settings → Data and backups to review an existing device log or a JSON backup. Sign in to the same account on your other devices.</p></details>
+    <InstallHelp/>
+    <Diagnostics/>
+    <div className="stack"><h3><CircleHelp size={17}/> Feedback and support</h3><p>Reports on GitHub are public. Leave out account details, workout data and passwords.</p>
+      <a className="button" href="https://github.com/smsmith11/primochart/issues/new" target="_blank" rel="noreferrer">Report an issue or suggest a feature <ExternalLink size={16}/></a></div>
+  </>
+}
