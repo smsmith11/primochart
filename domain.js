@@ -161,8 +161,20 @@ export function createState() {
   };
 }
 
-export function newEffort() {
-  return { id: newId(), values: {}, count: 1 };
+/**
+ * @param {{values: Record<string, unknown>}} [previous]
+ * @param {string[]} [measures]
+ */
+export function newEffort(previous, measures = []) {
+  const values = {};
+  if (measures.includes('reps')) {
+    for (const key of measures) {
+      if (key !== 'reps' && !MASS.includes(key)) continue;
+      const value = previous?.values[key];
+      if (hasValue(value)) values[key] = copy(value);
+    }
+  }
+  return { id: newId(), values, count: 1 };
 }
 
 export function newDraftEntry(exerciseId) {

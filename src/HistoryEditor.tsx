@@ -131,7 +131,8 @@ export function HistoryEditor(props: EditorProps) {
               </div>
             </fieldset>)}
             <div><button type="button" className="button" data-add onClick={() => {
-              setInput({...input,efforts:[...input.efforts,newEffort()]});
+              const effort = newEffort(input.efforts.at(-1), input.measures);
+              setInput({...input,efforts:[...input.efforts,effort]});
               setError(''); setInvalid(''); focusEffort(input.efforts.length);
             }}><Plus size={16} />Add {sets ? 'set' : 'effort'}</button></div>
             <label>Exercise notes<textarea rows={2} maxLength={3000} value={input.notes} onChange={event => setInput({...input,notes:event.target.value})} /></label>

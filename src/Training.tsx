@@ -133,9 +133,15 @@ function ExerciseCard({ state, entry, index, patch, rest, replace, remove, move,
     } catch (problem) { setError((problem as Error).message) }
   }
   function addSet() {
-    const effort = newEffort()
+    const effort = newEffort(entry.efforts.at(-1), exercise.measures)
     patch({ ...entry, efforts: [...entry.efforts, effort] })
-    requestAnimationFrame(() => document.getElementById('effort-' + effort.id)?.querySelector('input')?.focus())
+    requestAnimationFrame(() => {
+      const row = document.getElementById('effort-' + effort.id)
+      if (!row) return
+      const blank = Array.from(row.querySelectorAll<HTMLInputElement>('input[type=text]')).find(input => !input.value.trim())
+      const target = blank || row.querySelector<HTMLButtonElement>('.train-checkmark')
+      target?.focus()
+    })
   }
   return <section data-order={index} className="card train-exercise">
     <div className="train-title">
