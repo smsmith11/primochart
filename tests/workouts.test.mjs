@@ -20,6 +20,21 @@ function record(log, date, values, exerciseId = bench) {
   return workout
 }
 
+test('new sets carry editable reps and load without inheriting completion or matching sets', () => {
+  const previous = {
+    ...newEffort(), done: true, count: 4,
+    values: { weight: { quantity: '30', unit: 'kg' }, reps: '25', time: '45' },
+  }
+  const next = newEffort(previous, ['weight', 'reps', 'time'])
+  assert.deepEqual(next.values, { weight: { quantity: '30', unit: 'kg' }, reps: '25' })
+  assert.notEqual(next.values.weight, previous.values.weight)
+  assert.notEqual(next.id, previous.id)
+  assert.equal(next.count, 1)
+  assert.equal(Boolean(next.done), false)
+  assert.deepEqual(newEffort(previous, ['reps']).values, { reps: '25' })
+  assert.deepEqual(newEffort(previous, ['time']).values, {})
+})
+
 test('repeating a saved routine creates fresh entries and never copies the previous results', () => {
   const log = createState()
   const routine = makeRoutine('  Monday  ', [bench, 'leg-press', bench], log)
