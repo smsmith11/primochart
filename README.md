@@ -73,6 +73,8 @@ In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligib
 
 Liftfolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry.
 
+After a workout with your iPhone locked, choose **Import Steps** in the cardio form. Choose the time window, launch the **Liftfolio Import Steps** shortcut, then paste and review the total before saving. The shortcut reads Apple Health on the iPhone. [iPhone setup](public/shortcuts/setup.html)
+
 ## Install and use reminders
 
 On iPhone, open the site in Safari and use **Share → Add to Home Screen → Add**. Enable **Open as Web App** if prompted. In Chrome on iPhone, use **Open in Safari** when offered or copy the link to Safari. On Mac, use **File → Add to Dock** in Safari. [iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) · [Mac instructions](https://support.apple.com/en-us/104996)

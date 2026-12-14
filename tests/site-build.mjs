@@ -12,6 +12,10 @@ const localChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrom
 
 test('the release opens at the Pages subdirectory and installs with the correct icons, scope and launch URL', async () => {
   const scripts = (await readdir(new URL('assets/', root))).filter(file => file.endsWith('.js'))
+  const setup = await readFile(new URL('shortcuts/setup.html', root), 'utf8')
+  assert.match(setup, /Liftfolio%20Import%20Steps\.shortcut/)
+  const shortcut = await readFile(new URL('shortcuts/Liftfolio%20Import%20Steps.shortcut', root))
+  assert.equal(shortcut.subarray(0, 4).toString('ascii'), 'AEA1')
   for (const script of scripts) {
     const bundle = await readFile(new URL('assets/' + script, root), 'utf8')
     assert.equal(bundle.includes('demo-primochart'), false, 'Unexpected demo project in ' + script)

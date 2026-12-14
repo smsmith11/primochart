@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Import Steps · Liftfolio</title>
+  <style>
+    :root{font:16px/1.55 system-ui,sans-serif;color:light-dark(#15213a,#edf3ff);background:light-dark(#f5f7fb,#0c111b)}
+    main{box-sizing:border-box;width:min(100%,680px);padding:36px 20px 60px;margin:auto}
+    h1{font-size:clamp(1.8rem,6vw,2.45rem);letter-spacing:-.04em;line-height:1.15}
+    h2{font-size:1.22rem;margin-top:1.6em}
+    li{margin-block:.65em}
+    a{color:light-dark(#154ed0,#99bbff)}
+    code{overflow-wrap:anywhere}
+    .button{display:inline-flex;padding:.65em 1em;border-radius:10px;background:#1558e9;color:white;font-weight:650;text-decoration:none}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../">Liftfolio</a>
+    <h1>Import steps from Apple Health</h1>
+    <p>Apple Health counts steps while your iPhone is locked. After you unlock, the Liftfolio shortcut can read steps for the part of the day you trained.</p>
+    <h2>Set up the shortcut</h2>
+    <p><a class="button" href="./Liftfolio%20Import%20Steps.shortcut" download>Download Liftfolio Import Steps</a></p>
+    <p>On your iPhone, open the downloaded file from Files and add it to Shortcuts. Keep the name <strong>Liftfolio Import Steps</strong> so the app can find it.</p>
+    <details>
+      <summary>Build the shortcut on your iPhone</summary>
+      <ol>
+        <li>Open Shortcuts, create a shortcut, and name it <strong>Liftfolio Import Steps</strong>.</li>
+        <li>Add <strong>Get Dictionary from Input</strong> and set its input to <strong>Shortcut Input</strong>. Use <strong>Get Dictionary Value</strong> twice with that original dictionary, once for <code>start</code> and once for <code>end</code>. Keep those text values for the result.</li>
+        <li>Add <strong>Get Dates from Input</strong> for each value. Use the converted dates to filter <strong>Find Health Samples</strong> to <strong>Steps</strong> with samples starting at or after the start and ending at or before the end. Leave the sample limit off. Filter to the iPhone or Watch you want to count if you use both.</li>
+        <li>Use <strong>Get Details of Health Samples</strong> to read <strong>Value</strong> from those samples. Add <strong>Calculate Statistics</strong> and choose <strong>Sum</strong>.</li>
+        <li>Build a <strong>Dictionary</strong> with the original <code>start</code> and <code>end</code> as text and the sum as the number <code>steps</code>. Use <strong>Get Text from Input</strong> on that dictionary, then <strong>Copy to Clipboard</strong>.</li>
+      </ol>
+    </details>
+    <h2>After your workout</h2>
+    <ol>
+      <li>Open a cardio entry in Liftfolio and choose <strong>Import Steps</strong>.</li>
+      <li>Enter your workout’s start and end times, then choose <strong>Run Shortcut</strong>. If Apple Health asks for permission, allow access to Steps. Choose the device you carried or wore for the workout.</li>
+      <li>Return to Liftfolio after the shortcut copies the result. Paste it, choose <strong>Review steps</strong>, then <strong>Use imported steps</strong>.</li>
+      <li>Review the cardio entry and save. You can adjust the count before saving.</li>
+    </ol>
+    <p>If you carry your iPhone and wear an Apple Watch, use one device’s samples for a session so the same steps aren’t counted twice.</p>
+    <p>Apple Health records steps in time ranges. The shortcut counts samples that fit inside the selected workout times.</p>
+    <p><a href="https://support.apple.com/guide/shortcuts/intro-to-find-and-filter-actions-apd3c845e881/ios">Apple’s guide to finding Health samples</a></p>
+  </main>
+</body>
+</html>

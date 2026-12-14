@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
+import { HealthStepsImport } from './HealthStepsImport'
+import { localWorkoutTime } from './healthSteps'
 
 export const activities = CARDIO_ACTIVITIES as Array<{
   id: string, name: string, environments: string[], description: string
@@ -141,7 +143,9 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   const [busy, setBusy] = useState(false)
   const [tracking, setTracking] = useState(false)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
+  const [date, setDate] = useState(() => item?.date || today())
   const [details, setDetails] = useState(!!item)
+  const [importingSteps, setImportingSteps] = useState(false)
   const attach = linked || !!item?.workoutId
   const km = distanceUnit === 'km'
   const initialDistance = item?.fields.distance
@@ -163,7 +167,7 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || tracking) return
+    if (busy || tracking || importingSteps) return
     setBusy(true)
     try {
       const form = new FormData(event.currentTarget)
@@ -184,13 +188,17 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
     }
   }
   const primary = fields.filter(key => ['distance', 'distanceMeters', 'floors', 'poolLength', 'poolLengths', 'jumps', 'intervals'].includes(key))
-  return <form onSubmit={submit} className="stack train-form">
+  function durationForImport() {
+    try { return elapsedSeconds(duration) }
+    catch { return 0 }
+  }
+  return <><form onSubmit={submit} className="stack train-form">
     {activityId === 'custom' && <label>Activity name<input maxLength={100} name="name" defaultValue={item?.name} required /></label>}
     <div className="train-columns">
       {activity.environments.length > 1 && <label>Environment<select disabled={tracking} value={environment} onChange={event => setEnvironment(event.target.value)}>
         {activity.environments.map(option => <option key={option}>{option}</option>)}
       </select></label>}
-      {!attach && <label>Date<input type="date" name="date" defaultValue={item?.date || today()} required /></label>}
+      {!attach && <label>Date<input type="date" name="date" value={date} onChange={event => setDate(event.target.value)} required /></label>}
       <label>Duration<input required name="duration" value={duration} onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
       {primary.map(input)}
     </div>
@@ -203,6 +211,9 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
       }))
       if (totals.steps !== undefined) setDetails(true)
     }} />
+    {fields.includes('steps') && <div className="actions">
+      <button className="button" type="button" disabled={busy || tracking} onClick={() => setImportingSteps(true)}>Import Steps</button>
+    </div>}
     <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
       {splits && <label>Mile splits<textarea rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
@@ -214,4 +225,14 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>
+    {importingSteps && <Sheet title="Import Steps" close={() => setImportingSteps(false)}>
+      <HealthStepsImport workoutDate={date} suggestedDuration={durationForImport()} apply={(steps, { start, end }) => {
+        setValues(values => ({ ...values, steps: String(steps) }))
+        if (!duration.trim()) setDuration(formatDuration((Date.parse(end) - Date.parse(start)) / 1000))
+        if (!attach && !item) setDate(localWorkoutTime(new Date(start)).slice(0, 10))
+        setDetails(true)
+        setImportingSteps(false)
+      }} />
+    </Sheet>}
+  </>
 }
