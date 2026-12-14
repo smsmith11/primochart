@@ -104,7 +104,7 @@ body:has(dialog[open]){overflow:hidden}
 .access{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(470px,1fr);background:var(--panel)}
 .access-art{
   background-color:#071327;
-  background-image:linear-gradient(0deg,#020e26ef 0%,#03152e7a 27%,#04153105 65%,#00081738),url('./training.jpg');
+  background-image:linear-gradient(0deg,#020e26ef 0%,#03152e7a 27%,#04153105 65%,#00081738),url('./training.webp');
   background-size:cover;background-position:65% 32%;color:#fff;display:flex;flex-direction:column;
   justify-content:space-between;padding:clamp(34px,4.7vw,80px);padding-top:clamp(36px,4vw,65px);
   isolation:isolate;overflow:hidden;position:relative;

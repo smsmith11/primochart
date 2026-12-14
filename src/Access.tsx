@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, MailCh
 import {
   createAccount, errorMessage, refreshAccount, resetPassword, sendVerification, signIn,
   signInGoogle, signOut, type Account
-} from './cloud'
+} from './auth'
 import type { Log } from './types'
 import { LegalLinks } from './Help'
 import icon from '../icons/icon-192.png'

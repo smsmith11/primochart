@@ -725,6 +725,17 @@ function validateDraft(draft, exerciseIds, routineIds) {
   validateCardio(draft.cardioEntries ?? [], [draft.id]);
 }
 
+// Only use with an already validated log. A draft cannot change any completed
+// records, but must still refer to the current library and have a unique ID.
+export function withValidatedDraft(state, draft) {
+  const next = draft == null ? draft : copy(draft);
+  if (next != null) {
+    if (next.id !== state.draft?.id) requireBackup(!state.workouts.some(workout => workout.id === next.id));
+    validateDraft(next, state.exercises.map(item => item.id), state.routines.map(item => item.id));
+  }
+  return { ...state, draft: next };
+}
+
 function validateCardio(entries, workoutIds) {
   checkedIds(entries);
   for (const item of entries) {

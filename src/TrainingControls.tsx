@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
+import './training.css'
 import { localWorkoutTime } from './healthSteps'
 
 export const activities = CARDIO_ACTIVITIES as Array<{
@@ -129,6 +130,7 @@ type CardioProps = {
   item?: any
   distanceUnit?: string
   linked?: boolean
+  separate?: boolean
   onCancel: () => void
   onSave: (item: any) => Promise<void> | void
 }
@@ -136,7 +138,7 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, item, distanceUnit, linked, separate, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? activity.environments[0])
   const [error, setError] = useState('')
@@ -146,8 +148,10 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
   const [date, setDate] = useState(() => item?.date || today())
   const [details, setDetails] = useState(!!item)
   const [importingSteps, setImportingSteps] = useState(false)
-  const attach = linked || !!item?.workoutId
-  const km = distanceUnit === 'km'
+  const attach = !separate && (linked || !!item?.workoutId)
+  // Changing preferences on another device must not relabel a distance
+  // already entered or change the units used by an active GPS session.
+  const [km] = useState(distanceUnit === 'km')
   const initialDistance = item?.fields.distance
   const displayDistance = initialDistance && km ? Number((initialDistance * 1.609344).toFixed(6)) : initialDistance
   const [values, setValues] = useState<Record<string, string>>(() => ({
@@ -221,7 +225,7 @@ export function CardioForm({ activityId, item, distanceUnit, linked, onSave, onC
     <label>Notes<textarea name="notes" rows={2} maxLength={3000} defaultValue={item?.notes} /></label>
     {error && <p className="train-error" role="alert">{error}</p>}
     <div className="actions">
-      <button className="button primary" type="submit" disabled={busy || tracking}>{busy ? 'Saving…' : item ? 'Save changes' : attach ? 'Add to workout' : 'Save cardio'}</button>
+      <button className="button primary" type="submit" disabled={busy || tracking}>{busy ? 'Saving…' : separate ? 'Save separately' : item ? 'Save changes' : attach ? 'Add to workout' : 'Save cardio'}</button>
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>

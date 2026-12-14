@@ -119,6 +119,89 @@ async function downloadBackup(page: Page) {
   return await readFile(await file.path(), 'utf8')
 }
 
+async function openOtherDevice(page: Page) {
+  // Wait for the initial account or draft save before opening a second session.
+  await expect(page.getByText('Saved to account', { exact: true })).toBeAttached()
+  const other = await page.context().newPage()
+  await other.goto('/')
+  await expect(other.getByRole('heading', { name: /, Ella$/ })).toBeVisible()
+  return other
+}
+
+async function startGpsRun(page: Page) {
+  await page.clock.install()
+  await button(page, 'Track outdoors').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.evaluate(() => window.cardioSensors.locate(42.931456))
+  await page.clock.fastForward(5000)
+  await page.evaluate(() => window.cardioSensors.locate(42.931756))
+  await expect(page.getByText('0.02 mi', { exact: true })).toBeVisible()
+}
+
+async function finishGpsRunAfterSync(page: Page) {
+  await expect(page.getByText('GPS tracking', { exact: true })).toBeVisible()
+  await expect(page.getByText('0.02 mi', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.clock.fastForward(5000)
+  await page.evaluate(() => window.cardioSensors.locate(42.932056))
+  await expect(page.getByText('0.04 mi', { exact: true })).toBeVisible()
+  await button(page, 'Use tracked totals').click()
+  const distance = Number(await page.getByLabel('Distance (mi)', { exact: true }).inputValue())
+  expect(distance).toBeCloseTo(0.0415, 4)
+  return distance
+}
+
+test('a remote preferences change keeps GPS running and preserves the original distance unit', async ({ page }) => {
+  const other = await openOtherDevice(page)
+  await button(other, 'Profile and settings').click()
+  await button(other, 'Profile and preferences').click()
+  await other.getByLabel('Appearance').selectOption('dark')
+  await other.getByLabel('Default distance').selectOption('km')
+
+  await openCardio(page, 'Running')
+  await page.getByLabel('Notes', { exact: true }).fill('Along the river')
+  await startGpsRun(page)
+  await button(other, 'Save preferences').click()
+  // A persistent theme change proves the remote revision reached the tracker.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const distance = await finishGpsRunAfterSync(page)
+  await button(page, 'Save cardio').click()
+  await expect(button(page, 'Repeat activity')).toBeVisible()
+  const { data } = JSON.parse(await downloadBackup(page))
+  expect(data.settings.distanceUnit).toBe('km')
+  expect(data.cardio).toHaveLength(1)
+  expect(data.cardio[0]).toMatchObject({ activityId: 'running', fields: { distance }, notes: 'Along the river' })
+})
+
+test('discarding a workout remotely lets the phone finish GPS and save the run separately', async ({ page }) => {
+  await button(page, 'Start workout').click()
+  await page.getByLabel('Workout name').fill('Evening workout')
+  const other = await openOtherDevice(page)
+  await button(other, 'Resume workout').click()
+  await expect(other.getByLabel('Workout name')).toHaveValue('Evening workout')
+
+  await button(page, 'Add cardio').click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: /^Running/ }).click()
+  await sheet.getByLabel('Notes', { exact: true }).fill('Evening run')
+  await expect(button(page, 'Add to workout')).toBeVisible()
+  await startGpsRun(page)
+  await button(other, 'Discard draft').click()
+  await button(other, 'Discard workout').click()
+  await expect(sheet.getByRole('alert')).toContainText('separate cardio entry')
+  await expect(button(page, 'Save separately')).toBeDisabled()
+  const distance = await finishGpsRunAfterSync(page)
+  await button(page, 'Save separately').click()
+  await expect(sheet).toHaveCount(0)
+  await expect(button(page, 'Start workout')).toBeVisible()
+  await expect(other.getByRole('button', { name: /^Running/ })).toBeVisible()
+  const { data } = JSON.parse(await downloadBackup(page))
+  expect(data.draft).toBeNull()
+  expect(data.workouts).toEqual([])
+  expect(data.cardio).toHaveLength(1)
+  expect(data.cardio[0]).toMatchObject({ activityId: 'running', workoutId: null, fields: { distance }, notes: 'Evening run' })
+})
+
 test('GPS tracks distance and elapsed time across visible segments and saves only reviewed totals', async ({ page }) => {
   await openCardio(page, 'Running')
   await page.clock.install()

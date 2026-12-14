@@ -4,7 +4,7 @@ import {CARDIO_FIELDS, formatDuration, today} from '../domain.js';
 import {Confirm, startDraft} from './TrainingControls';
 import {EditWorkout, HistoryEditor} from './HistoryEditor';
 import {ProgressDashboard, ProgressDetail, type ChartOptions} from './Progress';
-import {cardioStats, historyRows, offsetDay, shortDate, showEffort, weekdayIndex, type HistoryRow} from './reportData';
+import {cardioStats, createHistorySearch, historyRows, offsetDay, shortDate, showEffort, weekdayIndex, type HistoryRow} from './reportData';
 import type {ScreenProps} from './types';
 import './reports.css';
 
@@ -97,16 +97,8 @@ function HistoryList({rows,go,state,edit}:ReportProps) {
   const [date,setDate] = useState('');
   const [limit,setLimit] = useState(25);
   const panel = useRef<HTMLDivElement>(null);
-  const matching = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
-    return rows.filter(row => {
-      const cardio = row.cardio || row.entry.cardio || row.entry.efforts.some((item:any) => item.cardio);
-      if (kind === 'cardio' && !cardio) return false;
-      if (kind === 'lifting' && (cardio || !row.entry.measures.some((key:string) => ['weight','assistance','reps'].includes(key)))) return false;
-      return !term || [row.name,row.notes,row.workout?.name,row.workout?.notes,row.cardio?.environment,shortDate(row.date),row.date]
-        .join(' ').toLocaleLowerCase().includes(term);
-    });
-  },[rows,query,kind]);
+  const search = useMemo(() => createHistorySearch(rows),[rows]);
+  const matching = useMemo(() => search(query,kind),[search,query,kind]);
   const selected = date ? matching.filter(row => row.date === date) : matching;
   const groups = new Map<string,HistoryRow[]>();
   for (const row of selected.slice(0,limit)) {

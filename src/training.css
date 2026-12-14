@@ -46,7 +46,7 @@ button.train-line { padding-block: 12px; }
 .train-list.card { padding-block: 5px; }
 .train-list.card > h2 { padding-top: 11px; }
 .train-list > p { padding-block: 10px; }
-.train-line > .icon-button, .train-sheet .icon-button, .train-reorder .icon-button, .train-small-actions .icon-button { flex: none; width: 38px; min-width: 38px; height: 40px; padding: 0; }
+.train-line > .icon-button, .train-sheet .icon-button, .train-reorder .icon-button { flex: none; width: 38px; min-width: 38px; height: 40px; padding: 0; }
 .train-sheet .icon-button svg, .train-line .icon-button svg { width: 18px; height: 18px; }
 .train-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, 27%); gap: 10px; }
 .train-search { min-width: 0; position: relative; }
@@ -85,7 +85,11 @@ label.train-check input, .train-checks input { accent-color: var(--action); widt
 .train-clock button.icon-button { font-size: .85rem; color: var(--brand); }
 .train-exercise > .train-title { flex-wrap: nowrap; gap: 4px; }
 .train-exercise > .train-title strong { font-size: 1.1rem; }
-.train-reorder, .train-small-actions { gap: 0; flex-shrink: 0; }
+.train-reorder { gap: 0; flex-shrink: 0; }
+.train-small-actions { flex-shrink: 0; }
+.train-undo { padding: 4px 6px 4px 12px; border-radius: 12px; background: var(--tint); font-size: .9rem; }
+.train-undo .actions { gap: 0; }
+.train-undo .button { padding-inline: 8px; }
 .train-grip { display: grid; place-items: center; width: 30px; height: 42px; color: var(--muted); user-select: none; touch-action: none; cursor: grab; }
 .train-grip:active { cursor: grabbing; }
 .train-destination { outline: 2px solid var(--brand); outline-offset: 1px; }

@@ -67,11 +67,17 @@ Open Liftfolio in the **same browser or installed web app on the same device and
 
 In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Existing backups are still compatible. Device recovery copies are specific to the browser and account.
 
+## Recover interrupted workouts
+
+While an open workout is saving, Liftfolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.
+
+During a workout, select **Undo** beside a removed set to put it back in its original position. This works for the latest removal per exercise while that workout screen stays open.
+
 ## Track cardio on your phone
 
 In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligible activities. Choose **Count steps** for an estimate from your phone’s motion sensors on a walk, jog, run or hike. Grant location or motion permission when prompted. Keep Liftfolio visible while tracking. A locked screen or a switch to another app interrupts sensor readings. When you finish, select **Use tracked totals** and review or adjust the entry before saving. You can also enter cardio results manually.
 
-Liftfolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry.
+Liftfolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry. If another device closes the workout while you are tracking, choose **Save separately** to keep the cardio entry.
 
 After a workout with your iPhone locked, choose **Import Steps** in the cardio form. Choose the time window, launch the **Liftfolio Import Steps** shortcut, then paste and review the total before saving. The shortcut reads Apple Health on the iPhone. [iPhone setup](public/shortcuts/setup.html)
 

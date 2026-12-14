@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage, saveLog, watchLog } from './cloud'
+import { errorMessage } from './auth'
+import { saveLog, watchLog } from './cloud'
+import { checkpoint, checkpointKey, forgetCheckpoint } from './pendingDraft'
+import { rebaseDraft } from './log-parts'
 import { recordFailure } from './diagnostics'
 import type { Log, ScreenProps } from './types'
 
@@ -10,26 +13,30 @@ type Batch = {
   before?: Log
   requests: {resolve:()=>void, reject:(error:Error)=>void}[]
 }
-type Failure = {message:string, conflict:boolean, closing?:boolean}
+type Failure = {message:string, conflict:boolean, closing?:boolean, confirmedAction?:boolean}
 
 // One active session per mounted account. Only acknowledged versions become
 // bases for writes. Edits during a transaction go into the next batch.
 export function useLog(uid:string) {
   const [log,setLog] = useState<Log|null>(null)
+  const [copyUnavailable,setCopyUnavailable] = useState(false)
   const [saving,setSaving] = useState(false)
   const [failure,setFailure] = useState<Failure|null>(null)
   const [attempt,reconnect] = useState(0)
   const [remoteVersion,setRemoteVersion] = useState(0)
-  const session = useRef<{save:Save,flush:()=>void,retry:()=>void}|null>(null)
+  const session = useRef<{save:Save,flush:()=>void,retry:()=>void,reload:()=>void}|null>(null)
   useEffect(()=>{
+    const key = checkpointKey(uid)
     let revision:string|undefined
+    let base:Log|undefined
     let disposed = false
     let working = false
     let confirming = false
     let blocked = false
     let next:Batch|undefined
     let timer:number
-    let newerCopy = false
+    let wake: (()=>void)|undefined
+    let newerCopy:{log:Log, revision:string}|undefined
     const timeout = window.setTimeout(()=>{
       if (revision === undefined) setFailure({message:'Still waiting for your workout log. Check your connection and try again.',conflict:false})
     },12000)
@@ -38,22 +45,48 @@ export function useLog(uid:string) {
       window.clearTimeout(timeout)
       blocked = true
       recordFailure(navigator.onLine ? 'sync' : 'connection')
-      const conflict = newerCopy || (error as any)?.code==='log/conflict'
-      setFailure({message:errorMessage(error),conflict,closing:(error as any)?.code==='log/delete-incomplete'})
+      const conflict = !!newerCopy || (error as any)?.code==='log/conflict'
+      if (next) {
+        // Even a queued, explicitly confirmed edit must be included in the
+        // downloadable copy if a conflict stops the timer before it can run.
+        const failed = new Error(errorMessage(error))
+        for (const request of next.requests) request.reject(failed)
+        next.requests = []
+        setLog(next.log)
+      }
+      setFailure({message:errorMessage(error),conflict,closing:(error as any)?.code==='log/delete-incomplete',
+        confirmedAction:!!next?.reason})
       setSaving(false)
+    }
+    function receive(data:Log, version:string) {
+      if (revision!==undefined) setRemoteVersion(value=>value+1)
+      revision = version
+      base = data
+      setLog(data)
+      setFailure(null)
+    }
+    // Only replay draft-only edits over a server update that left the draft
+    // and its exercise definitions untouched. All other collisions need review.
+    function mergePending(batch:Batch) {
+      if (!newerCopy || !base || batch.reason) return false
+      const merged = rebaseDraft(base, batch.log, newerCopy.log)
+      if (!merged) return false
+      receive(newerCopy.log, newerCopy.revision)
+      newerCopy = undefined
+      next = {...batch, log:merged}
+      setLog(merged)
+      return true
     }
     const unsubscribe = watchLog(uid,(data,version)=>{
       window.clearTimeout(timeout)
       if (version === revision) return
       if (working || next || blocked) {
-        newerCopy = true
-        if (!working) fail({code:'log/conflict'})
+        newerCopy = {log:data, revision:version}
+        wake?.()
+        if (!working && (blocked || !next || !mergePending(next))) fail({code:'log/conflict'})
         return
       }
-      if (revision!==undefined) setRemoteVersion(value=>value+1)
-      revision = version
-      setLog(data)
-      setFailure(null)
+      receive(data,version)
     },fail)
 
     async function flush() {
@@ -65,22 +98,42 @@ export function useLog(uid:string) {
       try {
         revision = await saveLog(uid,batch.log,revision,batch.reason,batch.before)
         if (disposed) return
+        base = batch.log
+        if (!next) {
+          forgetCheckpoint(key)
+          setCopyUnavailable(false)
+        }
         if(batch.reason) {
           confirming = false
           setLog(batch.log)
         }
         for (const pending of batch.requests) pending.resolve()
-        if (newerCopy) fail({code:'log/conflict'})
+        if (newerCopy) {
+          if (next) {
+            if (!mergePending(next)) fail({code:'log/conflict'})
+          } else {
+            // A later server revision arrived while this save was finishing.
+            receive(newerCopy.log, newerCopy.revision)
+            newerCopy = undefined
+          }
+        }
       } catch (error) {
         if (disposed) return
-        fail(error)
-        const failed = new Error(errorMessage(error))
-        for (const pending of batch.requests) pending.reject(failed)
+        // Firestore can reject a stale revision just before the listener
+        // finishes validating that revision. Let the listener catch up once.
+        if (!newerCopy && !batch.reason && (error as any)?.code==='log/conflict') {
+          await new Promise<void>(resolve=>{
+            const wait = window.setTimeout(resolve, 1500)
+            wake = () => { window.clearTimeout(wait); resolve() }
+          })
+          wake = undefined
+          if (disposed || blocked) return
+        }
         const queued = next as Batch|undefined
-        for (const pending of queued?.requests || []) pending.reject(failed)
-        next = {...(queued ?? batch), requests:[]}
-        // Offer the most recent edits for download if the connection failed.
-        setLog(next.log)
+        if (!batch.reason && (error as any)?.code === 'log/conflict' && mergePending(queued
+          ? {...queued, requests:[...batch.requests, ...queued.requests]} : batch)) return
+        next = queued ? {...queued, requests:[...batch.requests, ...queued.requests]} : batch
+        fail(error)
       } finally {
         working = false
         if (!disposed && !blocked) {
@@ -95,7 +148,17 @@ export function useLog(uid:string) {
       // Reflect keystrokes immediately. Keep corrections, imports and other
       // confirmed actions in their dialog until the server accepts the change.
       if(reason) confirming = true
-      else setLog(data)
+      else {
+        if (data.draft && data.draft !== base?.draft) {
+          try {
+            checkpoint(key, data)
+            setCopyUnavailable(false)
+          } catch {
+            setCopyUnavailable(true)
+          }
+        }
+        setLog(data)
+      }
       setSaving(true)
       // If an edit and discard arrive during the same debounce window, the
       // pre-discard snapshot must include the edit still waiting to upload.
@@ -121,32 +184,46 @@ export function useLog(uid:string) {
         void flush()
       }
     }
+    function reload() {
+      // The user explicitly chose the cloud copy. Prefer the validated
+      // snapshot already received, preserving active forms and live sensors.
+      forgetCheckpoint(key)
+      setCopyUnavailable(false)
+      if (newerCopy) {
+        blocked = false
+        confirming = false
+        next = undefined
+        receive(newerCopy.log, newerCopy.revision)
+        newerCopy = undefined
+      } else {
+        setLog(null)
+        setFailure(null)
+        reconnect(number=>number+1)
+      }
+    }
     function beforeUnload(e:BeforeUnloadEvent) {
       if (!working && !next) return
       e.preventDefault()
       e.returnValue=true
     }
     function onHide() { if (document.hidden) void flush() }
-    session.current={save,flush,retry}
+    session.current={save,flush,retry,reload}
     window.addEventListener('beforeunload',beforeUnload)
     document.addEventListener('visibilitychange',onHide)
+    window.addEventListener('pagehide',flush)
     return ()=>{
       disposed=true
+      wake?.()
       session.current=null
       unsubscribe()
       window.clearTimeout(timer)
       window.clearTimeout(timeout)
       window.removeEventListener('beforeunload',beforeUnload)
       document.removeEventListener('visibilitychange',onHide)
+      window.removeEventListener('pagehide',flush)
     }
   },[uid,attempt])
   const save:Save = useCallback((data,reason)=>session.current?.save(data,reason) ??
     Promise.reject(new Error('Sign in again to save.')),[])
-  function reload() {
-    setLog(null)
-    setSaving(false)
-    setFailure(null)
-    reconnect(number=>number+1)
-  }
-  return {log, save, saving, failure, reload, retry:()=>session.current?.retry(), remoteVersion}
+  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion}
 }

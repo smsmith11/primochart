@@ -5,7 +5,7 @@ import { getAchievements, latestFirst, offsetDay, periodSummary, shortDate, week
 import { Data } from './Data'
 import { InstallHelp } from './Help'
 import type { ScreenProps } from './types'
-import type { Account } from './cloud'
+import type { Account } from './auth'
 
 export function Home(props:ScreenProps & {account:Account}) {
   const {state,go}=props
