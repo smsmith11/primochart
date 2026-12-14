@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, CircleCheck, ClipboardCopy, Clock3, Copy, Dumbbell, Plus, Timer, Trash2, Trophy, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, CircleCheck, ClipboardCopy, Clock3, Copy, Dumbbell, Plus, Timer, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
   MEASUREMENTS, formatDuration, formatMeasurement, hasValidDraftEffort, makeWorkout,
   needsRepresentative, newDraftEntry, newEffort, today
@@ -8,41 +8,8 @@ import type { Log, ScreenProps } from './types'
 import { activities, CardioForm, Confirm, Reorder, Sheet, moved, startDraft } from './TrainingControls'
 import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibrary'
 import { getAchievements, latestFirst } from './reportData'
-import './training.css'
 
 export { CardioForm, startDraft }
-
-function soundAlarm() {
-  try {
-    const audio = new AudioContext()
-    const oscillator = audio.createOscillator()
-    const gain = audio.createGain()
-    oscillator.frequency.value = 770
-    oscillator.connect(gain).connect(audio.destination)
-    gain.gain.value = 0.12
-    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.65)
-    oscillator.start()
-    oscillator.stop(audio.currentTime + 0.7)
-    oscillator.onended = () => void audio.close()
-  } catch { /* The visible reminder is available when the browser cannot play audio. */ }
-}
-
-export function RestAlarm({ draft, sound = true, notify }: {
-  draft: Log | null, sound?: boolean, notify: (text: string) => void
-}) {
-  const until = draft?.restUntil
-  const announced = useRef<number>(0)
-  useEffect(() => {
-    if (!until || until <= Date.now() || announced.current === until) return
-    const alarm = setTimeout(() => {
-      announced.current = until
-      notify('Rest complete. Ready for your next set.')
-      if (sound) soundAlarm()
-    }, until - Date.now())
-    return () => clearTimeout(alarm)
-  }, [until, sound, notify])
-  return null
-}
 
 function Clock({ draft, rest, setRest }: {draft: Log, rest: number, setRest: (seconds: number) => void}) {
   const [now, setNow] = useState(Date.now)
@@ -102,16 +69,17 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
       onChange={event => edit(i, event.target.value)} /></label>)}</div>
 }
 
-function ExerciseCard({ state, entry, index, patch, rest, replace, remove, move, progress }: {
-  state: Log, entry: Log, index: number, patch: (entry: Log, rest?: number) => void,
+type RemovedEffort = { draftId: string, exercise: Log, effort: Log, index: number, selected: boolean }
+
+function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress }: {
+  state: Log, entry: Log, previous?: Log, index: number, patch: (entry: Log, rest?: number) => void,
   rest: number, replace: () => void, remove: () => void, move: (index: number) => void, progress: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [error, setError] = useState('')
+  const [removed, setRemoved] = useState<RemovedEffort>()
+  const undoButton = useRef<HTMLButtonElement>(null)
   const exercise = state.exercises.find(item => item.id === entry.exerciseId)
-  const previous = state.workouts.filter(workout => workout.entries.some(item => item.exerciseId === exercise.id))
-    .sort(latestFirst)[0]
-    ?.entries.find(item => item.exerciseId === exercise.id)
   const canCopy = previous && previous.measures.join() === exercise.measures.join()
   const automatic = !needsRepresentative(exercise)
   const done = entry.efforts.filter(effort => effort.done).length
@@ -143,6 +111,35 @@ function ExerciseCard({ state, entry, index, patch, rest, replace, remove, move,
       target?.focus()
     })
   }
+  function removeEffort(effort: Log, index: number) {
+    const selected = effort.id === entry.selectedEffortId
+    setRemoved({ draftId: state.draft.id, exercise, effort, index, selected })
+    patch({ ...entry, efforts: entry.efforts.filter(row => row.id !== effort.id),
+      selectedEffortId: selected ? null : entry.selectedEffortId })
+    setError('')
+    requestAnimationFrame(() => undoButton.current?.focus())
+  }
+  function restore(row: RemovedEffort) {
+    // Splice only this row into the current list so later edits and selections survive.
+    const efforts = [...entry.efforts]
+    efforts.splice(row.index, 0, row.effort)
+    patch({ ...entry, efforts, selectedEffortId: entry.selectedEffortId ?? (row.selected ? row.effort.id : null) })
+    setRemoved(undefined)
+    setError('')
+    requestAnimationFrame(() => document.getElementById('effort-' + row.effort.id)
+      ?.querySelector<HTMLButtonElement>('.train-checkmark')?.focus())
+  }
+  // Local draft edits retain exercise identity. A new cloud copy or changed
+  // measurement settings invalidate the old row, including its original units.
+  const undo = removed && removed.draftId === state.draft.id && removed.exercise === exercise &&
+    !entry.efforts.some(row => row.id === removed.effort.id) && <div className="train-title train-undo">
+      <span role="status">{hasReps ? 'Set' : 'Effort'} {removed.index + 1} removed</span>
+      <div className="actions">
+        <button className="button quiet" ref={undoButton} aria-label={'Undo removal of ' + exercise.name + ' ' + noun + ' ' + (removed.index + 1)}
+          onClick={() => restore(removed)}><Undo2 size={17} />Undo</button>
+        <button className="icon-button" aria-label={'Dismiss undo for ' + exercise.name} onClick={() => setRemoved(undefined)}><X /></button>
+      </div>
+    </div>
   return <section data-order={index} className="card train-exercise">
     <div className="train-title">
       <button className="train-text" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
@@ -162,18 +159,15 @@ function ExerciseCard({ state, entry, index, patch, rest, replace, remove, move,
       {entry.review && <p className="train-error">Check these sets after changing settings. Confirm each completed effort.</p>}
       {entry.efforts.map((effort, i) => {
         const prior = previous?.efforts[i] || previous?.efforts.at(-1)
-        return <div className="train-effort" key={effort.id} id={'effort-' + effort.id}>
+        const row = <div className="train-effort" id={'effort-' + effort.id}>
           <div className="train-title">
             <strong>{hasReps ? 'Set' : 'Effort'} {i + 1}</strong>
             {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={14} />{hasReps ? 'Top set' : 'For progress'}</small>}
             <div className="train-small-actions">
               {canCopy && prior && <button className="icon-button" aria-label={'Copy last session into ' + noun + ' ' + (i + 1)}
-                title="Copy previous set" onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}><ClipboardCopy size={17} /></button>}
-              <button className="icon-button" aria-label={'Remove ' + noun + ' ' + (i + 1)} onClick={() => {
-                const efforts = entry.efforts.filter(row => row.id !== effort.id)
-                patch({ ...entry, efforts, selectedEffortId: effort.id === entry.selectedEffortId ? null : entry.selectedEffortId })
-                setError('')
-              }}><Trash2 size={16} /></button>
+                aria-description={exercise.name} title="Copy previous set" onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}><ClipboardCopy size={17} /></button>}
+              <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + noun + ' ' + (i + 1)}
+                onClick={() => removeEffort(effort, i)}><Trash2 size={16} /></button>
             </div>
           </div>
           <div className="train-setline">
@@ -199,7 +193,9 @@ function ExerciseCard({ state, entry, index, patch, rest, replace, remove, move,
               onChange={() => patch({ ...entry, selectedEffortId: effort.id })} />Use for progress
           </label>}
         </div>
+        return <Fragment key={effort.id}>{removed?.index === i && undo}{row}</Fragment>
       })}
+      {removed?.index === entry.efforts.length && undo}
       {error && <p className="train-error" role="alert">{error}</p>}
       <div className="actions">
         <button className="button" onClick={addSet}><Plus size={16} />Add {noun}</button>
@@ -285,7 +281,45 @@ function Summary({ state, done, go, back }: ScreenProps & {done: {id: string, hi
   </section>
 }
 
-function Workout(props: ScreenProps) {
+export type CardioRequest = {
+  draftId:string, datasetId:string, activityId:string, distanceUnit:string, original?:Log
+}
+type TrainingProps = ScreenProps & { openCardio: (request:CardioRequest) => void }
+
+// This dialog belongs to the session, not to the remotely refreshed workout
+// screen. Read the newest draft when adding totals, without replacing its sets.
+export function WorkoutCardio({state, save, request, close, notify}:ScreenProps & {request:CardioRequest, close:()=>void}) {
+  const [selected,setSelected] = useState(request.activityId)
+  const activity = activities.find(item => item.id === selected)
+  const {draft} = state
+  const {original} = request
+  const prior = original && draft?.cardioEntries?.find(item => item.id === original.id)
+  const separate = draft?.id !== request.draftId || state.datasetId !== request.datasetId ||
+    (!!original && JSON.stringify(prior) !== JSON.stringify(original))
+  async function submit(item:Log) {
+    if (separate) {
+      const cardio = {...item, id:crypto.randomUUID(), workoutId:null, recordedAt:new Date().toISOString()}
+      await save({...state, cardio:[...state.cardio, cardio]}, 'Before logging cardio')
+      notify('Cardio saved separately.')
+    } else {
+      const date = draft.date || today()
+      const cardio = {...item, workoutId:draft.id, date}
+      const cardioEntries = original ? draft.cardioEntries.map(row => row.id === original.id ? cardio : row)
+        : [...(draft.cardioEntries ?? []), cardio]
+      const planned = [...(draft.plannedCardioIds ?? [])]
+      if (!original && planned.includes(item.activityId)) planned.splice(planned.indexOf(item.activityId), 1)
+      void save({...state, draft:{...draft, date, cardioEntries, plannedCardioIds:planned}}).catch(problem=>notify(problem.message))
+    }
+    close()
+  }
+  return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={close}>
+    {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
+    {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id}
+      distanceUnit={request.distanceUnit} onCancel={close} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
+  </Sheet></div>
+}
+
+function Workout(props: TrainingProps) {
   const { state, save, go, id, back, notify } = props
   const draft = state.draft
   const target = state.routines.find(item => item.id === id)
@@ -296,9 +330,21 @@ function Workout(props: ScreenProps) {
   const [selected, setSelected] = useState('')
   const [done, setDone] = useState<{ id: string, highlights: string[] }>()
   const attached = draft?.cardioEntries?.find(item => item.id === selected)
-  const activity = activities.find(item => item.id === (attached?.activityId || selected))
+  function cardio(original?:Log, activityId = '') {
+    props.openCardio({draftId:draft.id, datasetId:state.datasetId, activityId:original?.activityId || activityId,
+      distanceUnit:state.settings.distanceUnit, original})
+  }
   const activeRoutine = state.routines.find(item => item.id === draft?.routineId)
   const rest = Number(state.settings.restSeconds) || 90
+  const previousByExercise = useMemo(() => {
+    const previous = new Map<string, Log>()
+    for (const workout of [...state.workouts].sort(latestFirst)) {
+      for (const item of workout.entries) {
+        if (!previous.has(item.exerciseId)) previous.set(item.exerciseId, item)
+      }
+    }
+    return previous
+  }, [state.workouts])
 
   async function begin() {
     const ids = target?.exerciseIds.filter(id => state.exercises.some(item => item.id === id && !item.archived)) || []
@@ -384,6 +430,7 @@ function Workout(props: ScreenProps) {
     </div>
     <div className="stack">{draft.entries.map((entry, index) =>
       <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
+        previous={previousByExercise.get(entry.exerciseId)}
         patch={(next, seconds) => update({ ...draft, entries: draft.entries.map(item => item.id === entry.id ? next : item),
           ...(seconds ? { restUntil: Date.now() + seconds * 1000 } : {}) })}
         replace={() => select(entry.efforts.some(setStarted) || entry.notes ? 'replace' : 'pick', entry.id)}
@@ -393,14 +440,14 @@ function Workout(props: ScreenProps) {
     )}</div>
     {!!draft.cardioEntries?.length && <div className="card train-list"><h2>Cardio</h2>
       {draft.cardioEntries.map(item => <div className="train-line" key={item.id}>
-        <button className="train-text" onClick={() => select('cardio', item.id)}><strong>{item.name}</strong><small>{item.environment} · {formatDuration(item.duration)}</small></button>
+        <button className="train-text" onClick={() => cardio(item)}><strong>{item.name}</strong><small>{item.environment} · {formatDuration(item.duration)}</small></button>
         <button className="icon-button" aria-label={'Remove ' + item.name} onClick={() => select('removeCardio', item.id)}><Trash2 size={17} /></button>
       </div>)}
     </div>}
     <div className="actions">
       <button className={'button ' + (!hasInput ? 'primary' : '')} onClick={() => select('pick')}><Dumbbell size={17} />Add exercises</button>
-      <button className="button" onClick={() => select('cardio')}><Activity size={17} />Add cardio</button>
-      {draft.plannedCardioIds?.map((key, i) => <button className="button" key={i} onClick={() => select('cardio', key)}>
+      <button className="button" onClick={() => cardio()}><Activity size={17} />Add cardio</button>
+      {draft.plannedCardioIds?.map((key, i) => <button className="button" key={i} onClick={() => cardio(undefined, key)}>
         <Plus size={16} />{activities.find(activity => activity.id === key)?.name}</button>)}
       {!!changed && <button className="button" onClick={() => select('saveRoutine')}><Copy size={17} />Save routine</button>}
     </div>
@@ -411,22 +458,11 @@ function Workout(props: ScreenProps) {
     </div>
     {mode === 'pick' && <Picker {...props} used={exerciseIds} replace={!!selected} close={close} add={choose} />}
     {mode === 'saveRoutine' && <RoutineEditor {...props} source={activeRoutine} ids={exerciseIds} fromDraft close={close} />}
-    {mode === 'cardio' && <Sheet title={activity?.name || 'Add cardio'} close={close}>
-      {activity ? <CardioForm linked item={attached} activityId={activity.id} distanceUnit={state.settings.distanceUnit} onCancel={close}
-        onSave={item => {
-          const cardio = { ...item, workoutId: draft.id, date: draft.date || today() }
-          const cardioEntries = attached ? draft.cardioEntries.map(prior => prior.id === attached.id ? cardio : prior) : [...(draft.cardioEntries ?? []), cardio]
-          const planned = [...(draft.plannedCardioIds ?? [])]
-          if (!attached && planned.includes(item.activityId)) planned.splice(planned.indexOf(item.activityId), 1)
-          update({ ...draft, cardioEntries, plannedCardioIds: planned })
-          close()
-        }} /> : <CardioChoices choose={setSelected} />}
-    </Sheet>}
     {mode === 'discard' && <Confirm title="Discard this workout?" action="Discard workout" close={close} accept={async () => {
       await save({ ...state, draft: null }, 'Before discarding a draft')
       go('home')
     }}><p>Remove this unfinished workout and its entries?</p></Confirm>}
-    {mode === 'replaceDraft' && <Confirm title="Replace your workout?" action="Start routine" close={close} accept={begin}>
+    {mode === 'replaceDraft' && target && <Confirm title="Replace your workout?" action="Start routine" close={close} accept={begin}>
       <p>Start {target.name} with blank sets? A recovery copy of the current workout will be saved.</p>
     </Confirm>}
     {mode === 'remove' && <Confirm title={'Remove ' + picked?.name + '?'} action="Remove exercise" close={close}
@@ -455,7 +491,7 @@ function Workout(props: ScreenProps) {
   </div>
 }
 
-export function Training(props: ScreenProps) {
+export function Training(props: TrainingProps) {
   if (props.tab === 'exercises') return <ExerciseLibrary {...props} />
   if (props.tab === 'routines') return <Routines {...props} />
   if (props.tab === 'cardio') return <Cardio {...props} />

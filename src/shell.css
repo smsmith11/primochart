@@ -28,7 +28,7 @@
 .dash-grid h2{font-size:1.15rem}
 .dash-grid .row{margin-bottom:7px}
 .empty-copy{padding:15px 0;color:var(--muted)}
-.training-hero{border-radius:18px;overflow:hidden;display:flex;flex-direction:column;gap:10px;justify-content:end;color:white;padding:clamp(20px,2.3vw,34px);min-height:242px;background:linear-gradient(0deg,#031336f0,#0a224885 50%,#06172d26),url('./training.jpg') center 8% / cover}
+.training-hero{border-radius:18px;overflow:hidden;display:flex;flex-direction:column;gap:10px;justify-content:end;color:white;padding:clamp(20px,2.3vw,34px);min-height:242px;background:linear-gradient(0deg,#031336f0,#0a224885 50%,#06172d26),url('./training.webp') center 8% / cover}
 .training-hero h2{font-size:clamp(1.66rem,2.2vw,2.2rem);letter-spacing:-.045em;max-width:95%}
 .training-hero .actions{margin-top:12px}
 .training-hero .button:not(.primary){color:white;background:#071b3880;border-color:#ffffff69;backdrop-filter:blur(10px)}

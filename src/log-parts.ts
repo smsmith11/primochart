@@ -1,4 +1,4 @@
-import { exportBackup, importBackup } from '../domain.js'
+import { exportBackup, importBackup, withValidatedDraft } from '../domain.js'
 import type { Log } from './types'
 
 // A Firestore document must fit in 1 MiB. Keep the frequently edited draft and
@@ -6,6 +6,7 @@ import type { Log } from './types'
 const partSize = 240_000
 const groups = ['current', 'workouts', 'cardio'] as const
 export type LogManifest = { revision: string, hashes: Record<string, string> }
+export type LogBase = { source: Log, log: Log, hashes: LogManifest['hashes'] }
 
 function corrupt(): never {
   throw Object.assign(new Error('Invalid workout data'), { code: 'log/invalid' })
@@ -26,10 +27,9 @@ export function readManifest(data: unknown): LogManifest {
   return value
 }
 
-export async function packLog(log: Log) {
-  const { workouts, cardio, ...current } = log
+async function packFields(fields: Record<string, unknown>) {
   const parts = new Map<string, string>()
-  for (const [key, items] of Object.entries({ current, workouts, cardio })) {
+  for (const [key, items] of Object.entries(fields)) {
     const json = JSON.stringify(items)
     if (!json) corrupt()
     let start = 0
@@ -45,6 +45,61 @@ export async function packLog(log: Log) {
   const hashes = Object.fromEntries(await Promise.all([...parts].map(async ([id, data]) =>
     [id, await digest(data)] as const)))
   return { hashes, parts }
+}
+
+export function packLog(log: Log) {
+  const { workouts, cardio, ...current } = log
+  return packFields({ current, workouts, cardio })
+}
+
+// React replaces edited branches. Compare the UI references, since validation
+// produces a separate JSON snapshot for the confirmed log and recovery copies.
+function onlyDraftChanged(source: Log, next: Log) {
+  const keys = Object.keys(source).filter(key => key !== 'draft')
+  return keys.length === Object.keys(next).filter(key => key !== 'draft').length &&
+    keys.every(key => Object.hasOwn(next, key) && next[key] === source[key])
+}
+
+// A local set edit and an unrelated remote change can coexist. A new
+// exercise configuration or a different draft requires an explicit choice.
+export function rebaseDraft(base: Log, local: Log, remote: Log): Log | null {
+  if (!local.draft || !onlyDraftChanged(base, local) ||
+      base.datasetId !== remote.datasetId || base.version !== remote.version ||
+      ['draft', 'exercises', 'routines'].some(key => JSON.stringify(base[key]) !== JSON.stringify(remote[key]))) return null
+  try { return withValidatedDraft(remote, local.draft) }
+  catch { return null }
+}
+
+// The manifest always describes the whole log. For draft edits the payload map
+// omits history, whose verified hashes belong to the same acknowledged revision.
+export async function prepareLogSave(source: Log, previous?: LogBase) {
+  if (previous?.hashes['workouts-0'] && previous.hashes['cardio-0'] &&
+      (onlyDraftChanged(previous.source, source) || onlyDraftChanged(previous.log, source))) {
+    const log = withValidatedDraft(previous.log, source.draft)
+    const { workouts, cardio, ...current } = log
+    const { hashes, parts } = await packFields({ current })
+    for (const [id, hash] of Object.entries(previous.hashes)) {
+      if (!id.startsWith('current-')) hashes[id] = hash
+    }
+    return { source, log, hashes, parts }
+  }
+  const log = importBackup(exportBackup(source))
+  return { source, log, ...await packLog(log) }
+}
+
+export function logChanges(remote: LogManifest['hashes'], next: Awaited<ReturnType<typeof prepareLogSave>>) {
+  const writes = new Map<string, string>()
+  for (const [id, hash] of Object.entries(next.hashes)) {
+    if (remote[id] === hash) continue
+    const payload = next.parts.get(id)
+    if (payload === undefined) throw Object.assign(new Error('History changed'), { code: 'log/conflict' })
+    writes.set(id, payload)
+  }
+  const removals = Object.keys(remote).filter(id => !Object.hasOwn(next.hashes, id))
+  if (!next.parts.has('workouts-0') && removals.some(id => !id.startsWith('current-'))) {
+    throw Object.assign(new Error('History changed'), { code: 'log/conflict' })
+  }
+  return { writes, removals }
 }
 
 export async function unpackLog(manifest: LogManifest, parts: Map<string, string>): Promise<Log> {

@@ -44,8 +44,13 @@ export type HistoryRow = {
 };
 
 const calendarDay = 86400000;
-export const shortDate = (date: string, options: Intl.DateTimeFormatOptions = {month:'short',day:'numeric',year:'numeric'}) =>
-  new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {...options, timeZone:'UTC'});
+let defaultDateFormat: Intl.DateTimeFormat | undefined;
+export function shortDate(date: string, options?: Intl.DateTimeFormatOptions) {
+  const day = new Date(date + 'T12:00:00Z');
+  if (options) return day.toLocaleDateString('en-US', {...options, timeZone:'UTC'});
+  defaultDateFormat ??= new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  return defaultDateFormat.format(day);
+}
 export const offsetDay = (day: string, delta: number) =>
   new Date(Date.parse(day + 'T12:00:00Z') + delta * calendarDay).toISOString().slice(0, 10);
 export const weekdayIndex = (day: string) => (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7;
@@ -89,6 +94,25 @@ export function historyRows(state: Log) {
     rows.push({id:cardio.id, date:cardio.date, name:cardio.name, notes:cardio.notes, workout:parents.get(cardio.workoutId), cardio});
   }
   return rows.sort((a,b) => latestFirst(a.workout || a.cardio,b.workout || b.cardio));
+}
+
+// Keep the index scoped to the displayed log. An edit or account switch replaces
+// the rows, so old names, notes and dates cannot leak into later searches.
+export function createHistorySearch(rows: HistoryRow[]) {
+  const dates = new Map<string,string>();
+  const index = rows.map(row => {
+    if (!dates.has(row.date)) dates.set(row.date, shortDate(row.date));
+    const text = [row.name,row.notes,row.workout?.name,row.workout?.notes,row.cardio?.environment,dates.get(row.date),row.date]
+      .join(' ').toLocaleLowerCase();
+    const cardio = row.cardio || row.entry.cardio || row.entry.efforts.some((item:any) => item.cardio);
+    const lifting = !cardio && row.entry.measures.some((key:string) => ['weight','assistance','reps'].includes(key));
+    return {text, type:cardio ? 'cardio' : lifting ? 'lifting' : 'other'};
+  });
+  return (query: string, kind = 'all') => {
+    const term = query.trim().toLocaleLowerCase();
+    if (!term && kind === 'all') return rows;
+    return rows.filter((_,i) => (kind === 'all' || index[i].type === kind) && index[i].text.includes(term));
+  };
 }
 
 export function getAchievements(state: Log): Achievement[] {

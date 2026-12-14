@@ -1,5 +1,6 @@
 import { createState, exportBackup, importBackup } from '../domain.js'
 import { database, loadState, updateState } from '../storage.js'
+import { removeAccountCheckpoints } from './pendingDraft'
 import type { Log } from './types'
 
 // Only the old guest log uses the original state key. Claiming it is an
@@ -109,6 +110,7 @@ export function loadRecovery(uid: string, id: string) {
 }
 
 export function clearDeviceData(uid: string) {
+  removeAccountCheckpoints(uid)
   return localData<void>('readwrite', store => {
     store.delete(range(prefix(uid)))
     const guest = store.get('state')

@@ -25,10 +25,12 @@ test('the release opens at the Pages subdirectory and installs with the correct 
   try {
     const page = await browser.newPage({serviceWorkers:'block'})
     const problems = []
+    const loaded = []
     page.on('pageerror', error => problems.push(error.message))
     await page.route('**/*', async route => {
       const url = new URL(route.request().url())
       if (url.href.startsWith(site.href)) {
+        loaded.push(url.pathname)
         const path = new URL(url.pathname.slice(site.pathname.length) || 'index.html', root)
         if (path.href.startsWith(root.href) && existsSync(path)) return route.fulfill({path: decodeURIComponent(path.pathname)})
       }
@@ -64,6 +66,9 @@ test('the release opens at the Pages subdirectory and installs with the correct 
       if (process.env.PRIMO_SCREENSHOTS) await page.screenshot({path: process.env.PRIMO_SCREENSHOTS + '/primo-login-' + width + '.png',fullPage:true})
     }
     assert.deepEqual(problems, [])
+    assert.equal(loaded.some(path => /\/(firestore|Reports|Training|PrivateApp)-.*\.js$/.test(path)), false,
+      'Authenticated features should load after sign-in')
+    assert.ok(loaded.some(path => /\/training-.*\.webp$/.test(path)), 'Optimized banner image')
   } finally {
     await browser.close()
   }

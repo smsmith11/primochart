@@ -1,6 +1,7 @@
 import {useState, useRef, type FormEvent} from 'react'
 import {ChevronRight, CircleCheck, LogOut, Settings2, ShieldCheck, UserRound} from 'lucide-react'
-import {type Account, changeEmail, changePassword, deleteAccount, errorMessage, signOut} from './cloud'
+import {type Account, changeEmail, changePassword, errorMessage, signOut} from './auth'
+import {deleteAccount} from './cloud'
 import {Data, download, exportLog} from './Data'
 import {Help, LegalLinks, Modal} from './Help'
 import {PasswordField} from './Access'

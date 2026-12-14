@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArchiveRestore, Download, FileUp, History} from 'lucide-react'
 import {exportBackup, importBackup, today} from '../domain.js'
-import {hasLegacy, listRecoveries, loadLegacy, loadRecovery, markLegacyImported, type Account} from './cloud'
+import {hasLegacy, listRecoveries, loadLegacy, loadRecovery, markLegacyImported} from './cloud'
+import type {Account} from './auth'
 import {Modal} from './Help'
 import type {Log, ScreenProps} from './types'
 
