@@ -225,24 +225,29 @@ type PickerProps = ScreenProps & { used: string[], close: () => void, add: (ids:
 export function Picker({ used, close, add, replace, ...props }: PickerProps) {
   const { state } = props
   const [query, setQuery] = useState('')
+  const [group, setGroup] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
-  const available = state.exercises.filter(item => !item.archived && !used.includes(item.id) && matches(state, item, query))
-  function toggle(ids: string[]) {
-    if (replace) { add(ids); return }
-    setSelected(current => ids.every(id => current.includes(id)) ? current.filter(id => !ids.includes(id)) : [...new Set([...current, ...ids])])
+  const candidates = state.exercises.filter(item => !item.archived && !used.includes(item.id))
+  const groups = state.groups.filter(item => candidates.some(exercise => exercise.groupIds.includes(item.id)))
+  const activeGroup = groups.some(item => item.id === group) ? group : ''
+  const available = candidates.filter(item => (!activeGroup || item.groupIds.includes(activeGroup)) && matches(state, item, query))
+  function toggle(id: string) {
+    if (replace) { add([id]); return }
+    setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
   }
   return <Sheet title={replace ? 'Replace exercise' : 'Add exercises'} close={close}>
     <div className="stack">
       <SearchField query={query} setQuery={setQuery} />
-      {!replace && <div className="train-pills">{state.groups.map(group => {
-        const ids = available.filter(item => item.groupIds.includes(group.id)).map(item => item.id)
-        return ids.length ? <button key={group.id} aria-pressed={ids.every(id => selected.includes(id))} onClick={() => toggle(ids)}>{group.name}</button> : null
-      })}</div>}
+      {groups.length > 0 && <div className="train-pills" role="group" aria-label="Filter by exercise group">
+        <button type="button" aria-pressed={!activeGroup} onClick={() => setGroup('')}>All groups</button>
+        {groups.map(item => <button key={item.id} type="button" aria-pressed={activeGroup === item.id}
+          onClick={() => setGroup(item.id)}>{item.name}</button>)}
+      </div>}
       <div className="train-list">
         {available.map(item => replace ? <button key={item.id} className="train-line train-text" onClick={() => add([item.id])}>{item.name}</button>
           : <label key={item.id} className="train-line train-check">
-            <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle([item.id])} />
+            <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item.id)} />
             <span><strong>{item.name}</strong><small>{exerciseMeasures(item)}</small></span>
           </label>)}
         {!available.length && <p className="muted">No matching exercises to add.</p>}
@@ -254,7 +259,7 @@ export function Picker({ used, close, add, replace, ...props }: PickerProps) {
     </div>
     {creating && <ExerciseEditor {...props} close={id => {
       setCreating(false)
-      if (id) { setQuery(''); toggle([id]) }
+      if (id) { setQuery(''); setGroup(''); toggle(id) }
     }} />}
   </Sheet>
 }
