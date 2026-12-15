@@ -36,16 +36,20 @@ test('the active workout keeps its clock, rest deadline and cloud status across 
   // A pending change must not appear to be saved until the server accepts it.
   let release!:()=>void
   const held = new Promise<void>(resolve => { release = resolve })
-  await page.route('http://127.0.0.1:8080/**', async route => {
+  const commit = 'http://127.0.0.1:8080/**/documents:commit*'
+  let waiting = false
+  await page.route(commit, async route => {
+    waiting = true
     await held
     await route.continue()
   })
   try {
     await page.getByLabel('Workout name').fill('Early session')
+    await expect.poll(() => waiting).toBe(true)
     await expect(sync).toHaveText('Saving…')
   } finally { release() }
   await expect(sync).toHaveText('Saved to account')
-  await page.unroute('http://127.0.0.1:8080/**')
+  await page.unroute(commit)
   await button(page, 'Rest 1:30').click()
   await expect(rest).toBeVisible()
   const start = await seconds(rest)

@@ -57,6 +57,8 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
     const to = await center(second.locator('.train-grip'))
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
+    await page.mouse.move(from.x, from.y + 14, {steps:2})
+    await expect(first).toHaveAttribute('data-dragging','')
     await page.mouse.move(to.x, to.y, {steps:4})
     await expect(second).toHaveAttribute('data-drop','after')
   }
@@ -66,11 +68,18 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
   await expect(page.locator('[data-drop], [data-dragging]')).toHaveCount(0)
   await expect(first).toContainText('Leg press')
   await dragToSecond()
+  // A keyboard edit during the drag must survive both dropping and syncing.
+  await first.getByLabel('Reps',{exact:true}).fill('24')
   await page.mouse.up()
   await expect(first).toContainText('Bench press')
   await expect(second).toContainText('Leg press')
   await expect(second.getByLabel('Weight (lb)',{exact:true})).toHaveValue('60')
-  await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('25')
+  await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('24')
+  await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
+  await page.reload()
+  await button(page,'Resume workout').click()
+  await expect(second).toContainText('Leg press')
+  await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('24')
 })
 
 test('edge dragging scrolls the group sheet, releasing outside cancels and buttons still work', async ({page}) => {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
@@ -85,11 +85,15 @@ export function Reorder({ name, index, count, move }: {
   const controls = useRef<HTMLDivElement>(null)
   const cancel = useRef<() => void>(null)
   const [announcement, announce] = useState('')
-  useEffect(() => () => cancel.current?.(), [index, count])
+  // Native pointer listeners outlive the render that began the drag. Commit
+  // against the latest draft so edits made while dragging survive the drop.
+  const latestMove = useRef(move)
+  useLayoutEffect(() => { latestMove.current = move }, [move])
+  useLayoutEffect(() => () => cancel.current?.(), [index, count])
 
   function commit(to: number, button?: HTMLButtonElement) {
     if (to === index || to < 0 || to >= count) return
-    move(to)
+    latestMove.current(to)
     announce(name + ' moved to position ' + (to + 1) + ' of ' + count)
     requestAnimationFrame(() => {
       // Reordering can move the focused DOM node or disable its last action.
@@ -103,6 +107,9 @@ export function Reorder({ name, index, count, move }: {
 
   function start(event: React.PointerEvent<HTMLSpanElement>) {
     if (!event.isPrimary || event.button !== 0 || cancel.current) return
+    // Keep the browser from starting a text selection or native drag when
+    // the same handle is pressed again immediately after Escape.
+    event.preventDefault()
     const grip: HTMLSpanElement = event.currentTarget
     const source = grip.closest<HTMLElement>('[data-order]')!
     const list = source.parentElement!
@@ -161,7 +168,7 @@ export function Reorder({ name, index, count, move }: {
     }
     grip.setPointerCapture(pointerId)
     cancel.current = stop
-    grip.addEventListener('pointermove', e => {
+    window.addEventListener('pointermove', e => {
       if (e.pointerId !== pointerId) return
       x = e.clientX
       y = e.clientY
@@ -169,7 +176,7 @@ export function Reorder({ name, index, count, move }: {
       source.dataset.dragging = ''
       if (!frame) frame = requestAnimationFrame(preview)
     }, options)
-    grip.addEventListener('pointerup', e => {
+    window.addEventListener('pointerup', e => {
       if (e.pointerId !== pointerId) return
       if (source.hasAttribute('data-dragging')) {
         cancelAnimationFrame(frame)
@@ -181,9 +188,11 @@ export function Reorder({ name, index, count, move }: {
       stop()
       if (to !== undefined) commit(Number(to))
     }, options)
-    for (const type of ['lostpointercapture', 'pointercancel'] as const) {
-      grip.addEventListener(type, e => { if (e.pointerId === pointerId) stop() }, options)
-    }
+    window.addEventListener('pointercancel', e => { if (e.pointerId === pointerId) stop() }, options)
+    grip.addEventListener('lostpointercapture', e => {
+      // A delayed loss from the previous drag can reuse the same mouse ID.
+      if (e.pointerId === pointerId && !grip.hasPointerCapture(pointerId)) stop()
+    }, options)
     window.addEventListener('blur', stop, options)
     document.addEventListener('visibilitychange', stop, options)
     window.addEventListener('keydown', e => {
