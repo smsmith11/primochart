@@ -1,0 +1,97 @@
+import { randomUUID } from 'node:crypto'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+test.beforeEach(async ({page, request}) => {
+  const email = randomUUID() + '@example.test'
+  const password = randomUUID()
+  const user = await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-primochart/accounts', {
+    headers: { Authorization: 'Bearer owner' }, data: { email, password, emailVerified: true }
+  })
+  expect(user.ok()).toBe(true)
+  await page.context().route('**/*', route =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort())
+  await page.setViewportSize({width:390, height:844})
+  await page.goto('/')
+  await page.getByLabel('Email address', {exact:true}).fill(email)
+  await page.getByLabel('Password', {exact:true}).fill(password)
+  await button(page, 'Sign in').click()
+  await page.getByLabel('Display name').fill('Robin')
+  await button(page, 'Continue').click()
+  await expect(page.getByRole('heading', {name:/, Robin$/})).toBeVisible()
+})
+
+async function center(grip: Locator) {
+  const box = await grip.boundingBox()
+  if (!box) throw new Error('Missing drag handle')
+  expect(box.width).toBeGreaterThanOrEqual(44)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  return {x:box.x + box.width/2, y:box.y + box.height/2}
+}
+
+test('keyboard order starts the routine correctly and a workout drag keeps the set with its exercise', async ({page}) => {
+  await button(page,'New routine').click()
+  await page.getByLabel('Routine name').fill('Monday')
+  await button(page,'Add exercises').click()
+  await page.getByRole('checkbox',{name:/Bench press/}).check()
+  await page.getByRole('checkbox',{name:/Leg press/}).check()
+  await button(page,'Add selected (2)').click()
+  await button(page,'Move Bench press down').press('Enter')
+  await expect(button(page,'Move Bench press up')).toBeFocused()
+  await expect(button(page,'Move Bench press down')).toBeDisabled()
+  await expect(page.getByRole('status').filter({hasText:'Bench press moved to position 2 of 2'})).toHaveCount(1)
+  await button(page,'Save routine').click()
+  await button(page,'Start workout').click()
+
+  const first = page.locator('[data-order="0"]')
+  const second = page.locator('[data-order="1"]')
+  await expect(first).toContainText('Leg press')
+  await first.getByLabel('Weight (lb)',{exact:true}).fill('60')
+  await first.getByLabel('Reps',{exact:true}).fill('25')
+
+  async function dragToSecond() {
+    const grip = first.locator('.train-grip')
+    await grip.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 110))
+    const from = await center(grip)
+    const to = await center(second.locator('.train-grip'))
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, {steps:4})
+    await expect(second).toHaveAttribute('data-drop','after')
+  }
+  await dragToSecond()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator('[data-drop], [data-dragging]')).toHaveCount(0)
+  await expect(first).toContainText('Leg press')
+  await dragToSecond()
+  await page.mouse.up()
+  await expect(first).toContainText('Bench press')
+  await expect(second).toContainText('Leg press')
+  await expect(second.getByLabel('Weight (lb)',{exact:true})).toHaveValue('60')
+  await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('25')
+})
+
+test('edge dragging scrolls the group sheet, releasing outside cancels and buttons still work', async ({page}) => {
+  await page.setViewportSize({width:320,height:530})
+  await button(page,'Exercises').click()
+  await button(page,'Groups').click()
+  const sheet = page.getByRole('dialog',{name:'Muscle groups'})
+  const first = sheet.locator('[data-order="0"]')
+  await expect(first).toContainText('Abs')
+  expect(await sheet.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true)
+  const from = await center(first.locator('.train-grip'))
+  const bottom = await sheet.evaluate(el => el.getBoundingClientRect().bottom)
+  const before = await sheet.evaluate(el=>el.scrollTop)
+  await page.mouse.move(from.x,from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x,bottom-20,{steps:3})
+  await expect.poll(()=>sheet.evaluate(el => el.scrollTop)).toBeGreaterThan(before)
+  await page.mouse.move(1,1)
+  await page.mouse.up()
+  await expect(sheet.locator('[data-drop], [data-dragging]')).toHaveCount(0)
+  await expect(first).toContainText('Abs')
+  await button(page,'Move Abs down').click()
+  await expect(first).toContainText('Arms')
+})

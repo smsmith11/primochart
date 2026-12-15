@@ -1,6 +1,7 @@
 import {useId, useRef, useState} from 'react';
 import {Plus, Trash2, X} from 'lucide-react';
 import {MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
+import {focusAddedRow} from './setEntry';
 import {CardioForm, Confirm, Sheet} from './TrainingControls';
 import {correctEntry, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
@@ -41,8 +42,9 @@ export function HistoryEditor(props: EditorProps) {
   function focusEffort(index:number) {
     requestAnimationFrame(() => {
       const rows = formRef.current?.querySelectorAll('fieldset');
-      const target = rows?.[Math.max(0,index)]?.querySelector('input') || formRef.current?.querySelector<HTMLElement>('[data-add]');
-      target?.focus();
+      const row = rows?.[Math.max(0,index)];
+      if (row) focusAddedRow(row, row.querySelector('input'));
+      else formRef.current?.querySelector<HTMLElement>('[data-add]')?.focus();
     });
   }
   function editEffort(index:number, updates:any) {

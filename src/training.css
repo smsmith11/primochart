@@ -24,8 +24,8 @@
 body:has(.train-sheet[open]) { overflow: hidden; }
 .train-sheet > .train-title:first-child { margin: -6px -6px 14px 0; }
 .train-sheet .stack, .train-entry.stack { gap: 14px; }
-.train-title, .train-label, .train-line, .train-title .actions, .train-clock,
-.train-clock span, .train-small-actions, .train-reorder, .train-top, .train-pills, .train-time {
+.train-title, .train-label, .train-line, .train-title .actions,
+.train-reorder, .train-top, .train-pills, .train-time {
   display: flex; align-items: center; gap: 8px; min-width: 0;
 }
 .train-title { justify-content: space-between; flex-wrap: wrap; }
@@ -46,7 +46,7 @@ button.train-line { padding-block: 12px; }
 .train-list.card { padding-block: 5px; }
 .train-list.card > h2 { padding-top: 11px; }
 .train-list > p { padding-block: 10px; }
-.train-line > .icon-button, .train-sheet .icon-button, .train-reorder .icon-button { flex: none; width: 38px; min-width: 38px; height: 40px; padding: 0; }
+.train-line > .icon-button, .train-sheet .icon-button { flex: none; width: 44px; height: 44px; padding: 0; }
 .train-sheet .icon-button svg, .train-line .icon-button svg { width: 18px; height: 18px; }
 .train-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, 27%); gap: 10px; }
 .train-search { min-width: 0; position: relative; }
@@ -55,7 +55,7 @@ button.train-line { padding-block: 12px; }
 .train-segment { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }
 .train-segment button, .train-pills button {
   border: 0; background: transparent; font-weight: 600; color: var(--muted);
-  padding: 6px 12px; min-height: 36px; font-size: .875rem; border-radius: 9px;
+  padding: 6px 12px; min-height: 44px; font-size: .875rem; border-radius: 9px;
 }
 .train-segment button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 5px #0c28541a; }
 .train-pills { flex-wrap: wrap; gap: 6px; }
@@ -67,57 +67,75 @@ button.train-line { padding-block: 12px; }
 .train-checks legend { font-size: .88rem; font-weight: 600; }
 label.train-check, .train-checks label {
   display: flex; gap: 10px; align-items: center; white-space: normal; overflow-wrap: anywhere;
-  font-weight: 500; color: var(--ink); cursor: pointer; min-height: 42px;
+  font-weight: 500; color: var(--ink); cursor: pointer; min-height: 44px;
 }
 label.train-check input, .train-checks input { accent-color: var(--action); width: 19px; min-width: 19px; height: 19px; min-height: 19px; }
 .train-check.train-line { min-height: 57px; }
 .train-manage { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
 .train-error { color: var(--danger); font-size: .94rem; }
-.training summary, .train-sheet summary { cursor: pointer; color: var(--brand); font-size: .92rem; font-weight: 600; padding-block: 6px; }
+.training summary, .train-sheet summary { cursor: pointer; color: var(--brand); font-size: .92rem; font-weight: 600; min-height: 44px; padding-block: 11px; }
 .training details[open] summary, .train-sheet details[open] summary { margin-bottom: 6px; }
 .train-form details .train-columns { margin-bottom: 12px; }
 .train-form label:has(> small) { align-content: start; }
 .train-sticky { position: sticky; bottom: -20px; background: var(--panel); border-top: 1px solid var(--border); padding-block: 12px; }
-.train-clock { font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 650; min-height: 46px; }
-.train-clock > span:first-child { margin-right: auto; }
-.train-clock svg { color: var(--brand); }
-.train-rest { color: var(--brand); font-size: .97rem; }
-.train-clock button.icon-button { font-size: .85rem; color: var(--brand); }
 .train-exercise > .train-title { flex-wrap: nowrap; gap: 4px; }
 .train-exercise > .train-title strong { font-size: 1.1rem; }
 .train-reorder { gap: 0; flex-shrink: 0; }
-.train-small-actions { flex-shrink: 0; }
+.train-exercise > .train-title .train-text { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.train-exercise > .train-title .train-text > span { min-width: 0; overflow-wrap: anywhere; }
+.train-exercise > .train-title .train-text svg { color: var(--muted); }
 .train-undo { padding: 4px 6px 4px 12px; border-radius: 12px; background: var(--tint); font-size: .9rem; }
 .train-undo .actions { gap: 0; }
 .train-undo .button { padding-inline: 8px; }
-.train-grip { display: grid; place-items: center; width: 30px; height: 42px; color: var(--muted); user-select: none; touch-action: none; cursor: grab; }
-.train-grip:active { cursor: grabbing; }
-.train-destination { outline: 2px solid var(--brand); outline-offset: 1px; }
-.train-entry { margin-top: 14px; }
-.train-entry .train-previous { color: var(--muted); margin-block: -10px; }
+.train-entry.stack { margin-top: 14px; gap: 12px; }
+.train-entry .train-previous { color: var(--muted); margin-block: -8px; }
 .train-previous small { font-size: .87rem; }
-.train-effort { padding: 10px 14px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
-.train-effort > .train-title { margin-bottom: 8px; font-size: .9rem; }
+.train-previous .button { padding-inline: 6px; }
+.train-effort {
+  padding: 8px 14px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); min-width: 0;
+  scroll-margin-block: calc(var(--workout-bar-height, 0px) + 12px) 80px;
+}
+.train-effort[data-done="true"] {
+  border-color: color-mix(in srgb, var(--success) 48%, var(--border));
+  background: color-mix(in srgb, var(--success) 5%, var(--panel));
+}
+.train-set-heading, .train-prior { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.train-set-heading { margin: 0 -6px 6px 0; font-size: .94rem; }
+.train-set-number { margin-right: auto; flex: none; max-width: 35%; }
+.train-top { color: var(--success); font-weight: 650; font-size: .77rem; gap: 4px; }
+.train-prior {
+  min-height: 44px; border-radius: 10px; text-align: left; padding: 5px 10px;
+  font-size: .84rem; line-height: 1.32; background: var(--tint); color: var(--brand);
+}
+.train-prior small { display: block; font-size: .74rem; line-height: 1.3; }
+.train-prior > span { min-width: 0; overflow-wrap: anywhere; }
+.train-prior strong { font-variant-numeric: tabular-nums; font-weight: 650; }
 .train-effort label { font-size: .82rem; }
-.train-effort input { background: var(--panel); }
-.train-effort:has(.train-checkmark[aria-pressed="true"]) { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
-.train-top { color: var(--success); font-weight: 700; gap: 4px; }
 .train-setline { display: flex; align-items: end; gap: 10px; min-width: 0; }
-.train-time { grid-column: 1 / -1; }
+.train-setline .train-columns > :only-child, .train-time { grid-column: 1 / -1; }
 .train-time > label { flex: 1; }
-.train-checkmark { display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); width: 44px; height: 44px; flex: none; }
+.train-checkmark {
+  display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--muted); width: 48px; height: 48px; flex: none;
+}
 .train-checkmark[aria-pressed="true"] { background: var(--success); color: var(--panel); border-color: transparent; }
+.train-add-set { width: 100%; min-height: 48px; background: var(--tint); color: var(--brand); }
+.train-tools { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 4px; }
+.train-tools .button { padding-inline: 6px; gap: 5px; }
+.train-tools summary { overflow-wrap: anywhere; }
+.train-tools details[open] { grid-column: 1 / -1; }
+.train-tools details[open] + button { grid-column: 2; }
 .train-finish { padding-bottom: 8px; }
-.train-summary { justify-items: center; text-align: center; }
-.train-summary > svg, .train-highlights svg { color: var(--success); }
-.train-summary-metrics { display: flex; justify-content: center; gap: clamp(18px, 6vw, 52px); font-size: .9rem; color: var(--muted); padding-block: 14px; }
-.train-summary-metrics strong { display: block; color: var(--ink); font-size: 1.7rem; }
-.train-highlights { background: var(--tint); border-radius: 14px; padding: 16px; width: 100%; }
-.train-highlights h2 { display: flex; gap: 8px; align-items: center; justify-content: center; }
-.train-highlights p { margin-top: 8px; }
+@media (min-width: 760px) {
+  .train-effort { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; gap: 10px 20px; padding-block: 12px; }
+  .train-set-heading { margin: 0; }
+  .train-effort > .train-check { grid-column: 1 / -1; }
+}
+@media (max-width: 880px) {
+  .train-effort { scroll-margin-bottom: calc(148px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 560px) {
   .train-sheet { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh; border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
-  .train-reorder .icon-button { width: 31px; min-width: 31px; }
   .train-columns { gap: 10px; }
   .train-filter { grid-template-columns: minmax(0, 1fr) 38%; gap: 6px; }
   .train-line { gap: 4px; }
@@ -127,14 +145,14 @@ label.train-check input, .train-checks input { accent-color: var(--action); widt
   .train-effort .train-columns { column-gap: 6px; }
   .train-setline { gap: 6px; }
   .train-time { gap: 4px; }
-  .train-clock { gap: 6px; }
-  .train-clock > span { gap: 4px; }
-  .train-clock .icon-button { width: 36px; min-width: 36px; }
 }
 @media (max-width: 365px) {
   .train-columns:not(.train-setline > .train-columns) { grid-template-columns: minmax(0, 1fr); }
   .train-filter { grid-template-columns: minmax(0, 1fr); }
+  .card.train-exercise { padding: 10px; }
+  .train-set-heading, .train-prior { gap: 4px; }
+  .train-prior { padding-inline: 6px; }
   .train-effort .train-time label { font-size: .73rem; }
-  .train-grip { width: 22px; }
-  .train-clock .train-rest svg { display: none; }
+  .train-effort .train-time input[type=text] { padding-inline: 4px; }
+  .train-tools .button svg { display: none; }
 }

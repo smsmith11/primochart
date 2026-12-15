@@ -4,6 +4,7 @@ import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDur
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
 import './training.css'
+import './reorder.css'
 import { localWorkoutTime } from './healthSteps'
 
 export const activities = CARDIO_ACTIVITIES as Array<{
@@ -77,40 +78,124 @@ export function moved<T>(items: T[], from: number, to: number) {
   return copy
 }
 
-// Pointer capture supports direct manipulation with a finger, pen, or mouse.
-// Buttons give the same reordering operation to keyboard and screen-reader users.
+// A drag previews an insertion point. Only a valid release changes the log.
 export function Reorder({ name, index, count, move }: {
   name: string, index: number, count: number, move: (next: number) => void
 }) {
-  const target = useRef<HTMLElement | null>(null)
-  function clear() {
-    target.current?.classList.remove('train-destination')
-    target.current = null
+  const controls = useRef<HTMLDivElement>(null)
+  const cancel = useRef<() => void>(null)
+  const [announcement, announce] = useState('')
+  useEffect(() => () => cancel.current?.(), [index, count])
+
+  function commit(to: number, button?: HTMLButtonElement) {
+    if (to === index || to < 0 || to >= count) return
+    move(to)
+    announce(name + ' moved to position ' + (to + 1) + ' of ' + count)
+    requestAnimationFrame(() => {
+      // Reordering can move the focused DOM node or disable its last action.
+      if (button) {
+        const focus = button.disabled ? controls.current?.querySelector<HTMLButtonElement>('button:enabled') : button
+        focus?.focus({preventScroll:true})
+      }
+      controls.current?.scrollIntoView({block:'nearest'})
+    })
+  }
+
+  function start(event: React.PointerEvent<HTMLSpanElement>) {
+    if (!event.isPrimary || event.button !== 0 || cancel.current) return
+    const grip: HTMLSpanElement = event.currentTarget
+    const source = grip.closest<HTMLElement>('[data-order]')!
+    const list = source.parentElement!
+    const sheet = grip.closest('dialog')
+    const bar = document.querySelector('.tabbar')
+    const timer = document.querySelector('.workout-bar')
+    const {pointerId, clientX:startX, clientY:startY} = event
+    const listeners = new AbortController()
+    const options = {signal:listeners.signal}
+    let x = startX, y = startY, frame = 0
+    let target: HTMLElement | undefined
+
+    function preview() {
+      frame = 0
+      const bounds = list.getBoundingClientRect()
+      const modal = sheet?.getBoundingClientRect()
+      const top = modal?.top ?? timer?.getBoundingClientRect().bottom ?? 0
+      const bottom = modal?.bottom ?? (bar?.getBoundingClientRect().top || window.innerHeight)
+      const inside = x >= bounds.left && x <= bounds.right && y >= top && y <= bottom
+      let row: HTMLElement | undefined
+      if (inside && y >= bounds.top && y <= bounds.bottom) {
+        // Include the small gaps between cards, even if the pointer stopped
+        // moving while the list was scrolling under it.
+        row = Array.from(list.querySelectorAll<HTMLElement>(':scope > [data-order]'))
+          .find(item => item.getBoundingClientRect().bottom >= y)
+      }
+      if (target !== row) {
+        target?.removeAttribute('data-drop')
+        target = row
+        if (row && row !== source) row.dataset.drop = Number(row.dataset.order) < index ? 'before' : 'after'
+      }
+      grip.dataset.preview = row ? (Number(row.dataset.order) + 1) + ' / ' + count + ' · ' + name : 'Release to cancel'
+      grip.style.setProperty('--drag-x', x + 'px')
+      grip.style.setProperty('--drag-y', y + 'px')
+
+      // Scroll the open sheet or the workout, never the page behind a sheet.
+      const speed = Math.max(0, y - bottom + 56) - Math.max(0, top + 56 - y)
+      const scroller = sheet ?? document.scrollingElement!
+      if (inside && speed && (speed > 0 ? bounds.bottom > bottom : bounds.top < top)) {
+        const before = scroller.scrollTop
+        scroller.scrollTop += Math.sign(speed) * Math.ceil(Math.abs(speed) / 5)
+        if (scroller.scrollTop !== before) frame = requestAnimationFrame(preview)
+      }
+    }
+
+    function stop() {
+      listeners.abort()
+      cancel.current = null
+      cancelAnimationFrame(frame)
+      if (grip.hasPointerCapture(pointerId)) grip.releasePointerCapture(pointerId)
+      source.removeAttribute('data-dragging')
+      target?.removeAttribute('data-drop')
+      grip.removeAttribute('data-preview')
+      grip.style.removeProperty('--drag-x')
+      grip.style.removeProperty('--drag-y')
+    }
+    grip.setPointerCapture(pointerId)
+    cancel.current = stop
+    grip.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointerId) return
+      x = e.clientX
+      y = e.clientY
+      if (!source.hasAttribute('data-dragging') && Math.hypot(x - startX, y - startY) < 5) return
+      source.dataset.dragging = ''
+      if (!frame) frame = requestAnimationFrame(preview)
+    }, options)
+    grip.addEventListener('pointerup', e => {
+      if (e.pointerId !== pointerId) return
+      if (source.hasAttribute('data-dragging')) {
+        cancelAnimationFrame(frame)
+        x = e.clientX
+        y = e.clientY
+        preview()
+      }
+      const to = target?.dataset.order
+      stop()
+      if (to !== undefined) commit(Number(to))
+    }, options)
+    for (const type of ['lostpointercapture', 'pointercancel'] as const) {
+      grip.addEventListener(type, e => { if (e.pointerId === pointerId) stop() }, options)
+    }
+    window.addEventListener('blur', stop, options)
+    document.addEventListener('visibilitychange', stop, options)
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); stop() }
+    }, options)
   }
   if (count < 2) return null
-  return <div className="train-reorder">
-    <span className="train-grip" aria-hidden="true"
-      onPointerDown={event => {
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }}
-      onPointerMove={event => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-        const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-order]')
-        clear()
-        if (!row || row.parentElement !== event.currentTarget.closest('[data-order]')?.parentElement) return
-        target.current = row
-        row.classList.add('train-destination')
-      }}
-      onPointerUp={() => {
-        const destination = target.current?.dataset.order
-        clear()
-        if (destination && Number(destination) !== index) move(Number(destination))
-      }}
-      onPointerCancel={clear} onLostPointerCapture={clear}>
-      <GripVertical size={18} />
-    </span>
-    <button type="button" className="icon-button" disabled={!index} aria-label={'Move ' + name + ' up'} onClick={() => move(index - 1)}><ArrowUp size={16} /></button>
-    <button type="button" className="icon-button" disabled={index === count - 1} aria-label={'Move ' + name + ' down'} onClick={() => move(index + 1)}><ArrowDown size={16} /></button>
+  return <div className="train-reorder" ref={controls} role="group" aria-label={'Reorder ' + name + ', ' + (index + 1) + ' of ' + count}>
+    <span className="train-grip" aria-hidden="true" title={'Drag to move ' + name} onPointerDown={start}><GripVertical size={20} /></span>
+    <button type="button" className="icon-button" disabled={!index} aria-label={'Move ' + name + ' up'} onClick={e => commit(index - 1, e.currentTarget)}><ArrowUp size={18} /></button>
+    <button type="button" className="icon-button" disabled={index === count - 1} aria-label={'Move ' + name + ' down'} onClick={e => commit(index + 1, e.currentTarget)}><ArrowDown size={18} /></button>
+    <span className="train-order-status" role="status">{announcement}</span>
   </div>
 }
 

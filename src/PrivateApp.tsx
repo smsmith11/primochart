@@ -2,7 +2,7 @@ import './shell.css'
 import {lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode} from 'react'
 import {AccessFrame, Brand, Launch, Welcome} from './Access'
 import {signOut, type Account} from './auth'
-import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Cloud, Dumbbell, FolderOpen, House, LoaderCircle, Plus, Settings as Gear} from 'lucide-react'
+import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Dumbbell, FolderOpen, House, Plus, Settings as Gear} from 'lucide-react'
 import {exportLog} from './Data'
 import {useLog} from './useLog'
 import {Home} from './Home'
@@ -10,6 +10,7 @@ import {Avatar, SecurityForm, Settings} from './Settings'
 import {DraftRecovery} from './DraftRecovery'
 import type {CardioRequest} from './Training'
 import {RestAlarm} from './RestAlarm'
+import {SaveStatus, WorkoutBar} from './WorkoutBar'
 import type {Tab, ScreenProps} from './types'
 
 const Training = lazy(() => import('./Training').then(module => ({default:module.Training})))
@@ -80,21 +81,28 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       <span><Icon size={21}/></span>{label}
     </button>
   const draft=log.draft
+  const status=<SaveStatus saving={saving} failed={!!store.failure}/>
+  function changeRest(restUntil:number|null) {
+    void save({...log, draft:{...draft, restUntil}}).catch(error=>notify(error.message))
+  }
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to content</a>
     <aside className="sidebar">
       <button className="brand-link" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
       <nav aria-label="Main">{primary.map(nav)}<hr/>{other.map(nav)}</nav>
-      <div className="side-status">{saving?<LoaderCircle className="spin"/>:<Cloud/>}{saving?'Saving…':'Saved to account'}</div>
     </aside>
     <div className="app-body">
-      <header className="toolbar">
-        <button className="mobile-logo" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
-        <div className="toolbar-end">
-          {saving && <span className="saving" role="status"><LoaderCircle className="spin" size={15}/> Saving…</span>}
-          {draft && tab!=='workout' && tab!=='home' && <button className="resume" onClick={()=>go('workout')}>Resume workout</button>}
+      <header className={draft?'toolbar in-session':'toolbar'}>
+        <div className="toolbar-links">
+          <button className="mobile-logo" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
+          {!draft && status}
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
+        {draft && <WorkoutBar draft={draft} restSeconds={Number(log.settings.restSeconds)||90}
+          changeRest={tab==='workout'?changeRest:undefined}
+          resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}>
+          {status}
+        </WorkoutBar>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
       <main key={tab==='cardio'?'cardio':remoteVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
