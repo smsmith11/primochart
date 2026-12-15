@@ -1,0 +1,69 @@
+.workout-summary.card {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: clamp(18px, 4vw, 36px);
+  gap: 22px;
+}
+.workout-summary header { display: grid; justify-items: center; text-align: center; gap: 7px; }
+.workout-summary h1 { font-size: clamp(1.55rem, 5.5vw, 2rem); outline: none; }
+.workout-summary header p, .workout-cardio p { color: var(--muted); }
+.workout-check {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: color-mix(in srgb, var(--success) 11%, var(--panel));
+  color: var(--success);
+  border-radius: 50%;
+  margin-bottom: 6px;
+}
+.workout-check svg { stroke-width: 2.6; }
+.workout-totals {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  text-align: center;
+  margin: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.workout-totals > div { display: flex; flex-direction: column-reverse; justify-content: end; gap: 3px; }
+.workout-summary > .workout-totals > div { padding: 12px 4px; background: var(--bg); border-radius: 12px; }
+.workout-totals dt { color: var(--muted); font-size: .8rem; font-weight: 510; }
+.workout-totals dd {
+  margin: 0;
+  font-size: clamp(1.16rem, 4vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.workout-cardio { border-block: 1px solid var(--border); padding: 14px 0; }
+.workout-cardio h2 svg { color: var(--brand); }
+.workout-cardio p { margin: 4px 0 12px; font-size: .88rem; }
+.workout-cardio .workout-totals { text-align: left; }
+.workout-cardio dd { font-size: 1.05rem; }
+.workout-records {
+  color: light-dark(#704100, #ffda8e);
+  background: light-dark(#fff6e1, #372b1b);
+  padding: 15px 18px;
+  border-radius: 14px;
+}
+.workout-records p { margin-top: 7px; font-size: .92rem; font-weight: 530; }
+.workout-records h2 svg { transform-origin: center 80%; margin-right: 8px; }
+.workout-summary .button { min-height: 48px; flex: 1 1 auto; }
+@media (max-width: 620px) {
+  .workout-summary > .workout-totals:has(> div:nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workout-records h2 svg { animation: lift-trophy .6s ease-out both; }
+  @keyframes lift-trophy {
+    from { transform: translateY(5px) scale(.82); }
+    45% { transform: translateY(-3px) rotate(-9deg) scale(1.14); }
+    75% { transform: rotate(5deg); }
+    to { transform: none; }
+  }
+}

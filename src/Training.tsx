@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, CircleCheck, ClipboardCopy, Clock3, Copy, Dumbbell, Plus, Timer, Trash2, Trophy, Undo2, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
   MEASUREMENTS, formatDuration, formatMeasurement, hasValidDraftEffort, makeWorkout,
   needsRepresentative, newDraftEntry, newEffort, today
@@ -7,27 +7,11 @@ import {
 import type { Log, ScreenProps } from './types'
 import { activities, CardioForm, Confirm, Reorder, Sheet, moved, startDraft } from './TrainingControls'
 import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibrary'
-import { getAchievements, latestFirst } from './reportData'
+import { shortDate } from './reportData'
+import { effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
+import { records, Summary } from './WorkoutSummary'
 
 export { CardioForm, startDraft }
-
-function Clock({ draft, rest, setRest }: {draft: Log, rest: number, setRest: (seconds: number) => void}) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const remaining = Math.max(0, Math.ceil(((draft.restUntil || 0) - now) / 1000))
-  const duration = Math.max(0, Math.floor((now - Date.parse(draft.startedAt)) / 1000))
-  return <div className="train-clock">
-    <span><Clock3 size={17} />{formatDuration(duration)}</span>
-    {remaining > 0 ? <>
-      <span className="train-rest"><Timer size={17} />Rest {formatDuration(remaining)}</span>
-      <button className="icon-button" aria-label="Add 15 seconds" onClick={() => setRest(remaining + 15)}>+15</button>
-      <button className="icon-button" aria-label="End rest" onClick={() => setRest(0)}><X size={17} /></button>
-    </> : <button className="button quiet" onClick={() => setRest(rest)}><Timer size={17} />Rest {formatDuration(rest)}</button>}
-  </div>
-}
 
 function unitFor(key: string, exercise: Log) {
   if (key === 'distance') return exercise.distanceUnit
@@ -38,10 +22,6 @@ function asInput(key: string, value: any, exercise: Log) {
   if (!value || typeof value !== 'object') return value ?? ''
   if (!unitFor(key, exercise) || value.unit === unitFor(key, exercise)) return value.quantity
   return formatMeasurement(key, value, { unit: exercise.unit, distanceUnit: exercise.distanceUnit }).replace(/^≈/, '').replace(/ [a-z]+$/, '')
-}
-
-function labelFor(values: Log, exercise: Log) {
-  return exercise.measures.filter(key => values[key]).map(key => formatMeasurement(key, values[key], { unit: exercise.unit, distanceUnit: exercise.distanceUnit })).join(' × ')
 }
 
 function recorded(entry: Log, exercise: Log) {
@@ -72,7 +52,7 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
 type RemovedEffort = { draftId: string, exercise: Log, effort: Log, index: number, selected: boolean }
 
 function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress }: {
-  state: Log, entry: Log, previous?: Log, index: number, patch: (entry: Log, rest?: number) => void,
+  state: Log, entry: Log, previous?: PreviousEntry, index: number, patch: (entry: Log, rest?: number) => void,
   rest: number, replace: () => void, remove: () => void, move: (index: number) => void, progress: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -80,7 +60,8 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   const [removed, setRemoved] = useState<RemovedEffort>()
   const undoButton = useRef<HTMLButtonElement>(null)
   const exercise = state.exercises.find(item => item.id === entry.exerciseId)
-  const canCopy = previous && previous.measures.join() === exercise.measures.join()
+  const canCopy = previous && previous.entry.measures.join() === exercise.measures.join()
+  const previousEfforts = canCopy ? previous.entry.efforts : []
   const automatic = !needsRepresentative(exercise)
   const done = entry.efforts.filter(effort => effort.done).length
   const hasReps = exercise.measures.includes('reps')
@@ -108,7 +89,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       if (!row) return
       const blank = Array.from(row.querySelectorAll<HTMLInputElement>('input[type=text]')).find(input => !input.value.trim())
       const target = blank || row.querySelector<HTMLButtonElement>('.train-checkmark')
-      target?.focus()
+      focusAddedRow(row, target)
     })
   }
   function removeEffort(effort: Log, index: number) {
@@ -142,33 +123,39 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     </div>
   return <section data-order={index} className="card train-exercise">
     <div className="train-title">
-      <button className="train-text" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
-        <strong>{exercise.name}{exercise.archived && ' (archived)'}</strong>
-        <small>{done} of {entry.efforts.length} completed</small>
-      </button>
-      <Reorder name={exercise.name} index={index} count={state.draft.entries.length} move={move} />
-      <button className="icon-button" aria-label={(collapsed ? 'Expand ' : 'Collapse ') + exercise.name} onClick={() => setCollapsed(!collapsed)}>
+      <button className="train-text" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
+        aria-label={(collapsed ? 'Expand ' : 'Collapse ') + exercise.name}
+        aria-description={done + ' of ' + entry.efforts.length + ' completed'}>
+        <span><strong>{exercise.name}{exercise.archived && ' (archived)'}</strong>
+          <small>{done} of {entry.efforts.length} completed</small></span>
         {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
       </button>
+      <Reorder name={exercise.name} index={index} count={state.draft.entries.length} move={move} />
     </div>
     {!collapsed && <div className="train-entry stack">
       {canCopy && <div className="train-title train-previous">
-        <small>Last session · {labelFor(previous.values, exercise)}</small>
+        <small>Last session · <time dateTime={previous.workout.date}>{shortDate(previous.workout.date)}</time></small>
         <button className="button quiet" onClick={progress}>Progress</button>
       </div>}
       {entry.review && <p className="train-error">Check these sets after changing settings. Confirm each completed effort.</p>}
       {entry.efforts.map((effort, i) => {
-        const prior = previous?.efforts[i] || previous?.efforts.at(-1)
-        const row = <div className="train-effort" id={'effort-' + effort.id}>
-          <div className="train-title">
-            <strong>{hasReps ? 'Set' : 'Effort'} {i + 1}</strong>
-            {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={14} />{hasReps ? 'Top set' : 'For progress'}</small>}
-            <div className="train-small-actions">
-              {canCopy && prior && <button className="icon-button" aria-label={'Copy last session into ' + noun + ' ' + (i + 1)}
-                aria-description={exercise.name} title="Copy previous set" onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}><ClipboardCopy size={17} /></button>}
-              <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + noun + ' ' + (i + 1)}
-                onClick={() => removeEffort(effort, i)}><Trash2 size={16} /></button>
+        const prior = previousEfforts[i] || previousEfforts.at(-1)
+        const priorLabel = prior && effortLabel(prior, exercise)
+        const source = previousEfforts[i] ? 'Previous' : 'Last ' + noun + ' (' + previousEfforts.length + ')'
+        const row = <div className="train-effort" id={'effort-' + effort.id} role="group"
+          aria-label={exercise.name + ', ' + noun + ' ' + (i + 1)} data-done={!!effort.done}>
+          <div className="train-set-heading">
+            <div className="train-set-number">
+              <strong>{hasReps ? 'Set' : 'Effort'} {i + 1}</strong>
+              {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={13} />{hasReps ? 'Top set' : 'For progress'}</small>}
             </div>
+            {prior && <button className="train-prior" aria-label={'Copy last session into ' + noun + ' ' + (i + 1)}
+              aria-description={exercise.name + ' · ' + source + ' · ' + priorLabel} title={'Copy ' + priorLabel}
+              onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}>
+              <span><small>{source}</small><strong>{priorLabel}</strong></span><ClipboardCopy size={16} />
+            </button>}
+            <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + noun + ' ' + (i + 1)}
+              onClick={() => removeEffort(effort, i)}><Trash2 size={17} /></button>
           </div>
           <div className="train-setline">
             <div className="train-columns">
@@ -178,7 +165,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
                 const label = MEASUREMENTS[key].label + (unit ? ' (' + unit + ')' : '')
                 return <label key={key}>{label}
                   <input type="text" inputMode={key === 'reps' ? 'numeric' : 'decimal'} maxLength={32}
-                    placeholder={canCopy && prior ? String(asInput(key, prior.values[key], exercise)) || '—' : '—'}
+                    placeholder="—"
                     value={asInput(key, effort.values[key], exercise)}
                     onChange={event => change(effort, { values: { ...effort.values, [key]: event.target.value.replace(',', '.') } })} />
                 </label>
@@ -197,12 +184,12 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       })}
       {removed?.index === entry.efforts.length && undo}
       {error && <p className="train-error" role="alert">{error}</p>}
-      <div className="actions">
-        <button className="button" onClick={addSet}><Plus size={16} />Add {noun}</button>
+      <button className="button train-add-set" onClick={addSet}><Plus size={18} />Add {noun}</button>
+      <div className="train-tools">
+        <details><summary>Exercise notes</summary><textarea aria-label={'Notes for ' + exercise.name} rows={2} maxLength={3000} value={entry.notes} onChange={event => patch({ ...entry, notes: event.target.value })} /></details>
         <button className="button quiet" onClick={replace}><ArrowLeftRight size={16} />Replace</button>
-        <button className="button quiet danger" onClick={remove} aria-label={'Remove ' + exercise.name}>Remove</button>
+        <button className="icon-button danger" onClick={remove} aria-label={'Remove ' + exercise.name} title="Remove exercise"><Trash2 /></button>
       </div>
-      <details><summary>Exercise notes</summary><textarea aria-label={'Notes for ' + exercise.name} rows={2} maxLength={3000} value={entry.notes} onChange={event => patch({ ...entry, notes: event.target.value })} /></details>
     </div>}
   </section>
 }
@@ -247,38 +234,6 @@ function finishedWorkout(state: Log) {
   const duration = Math.max(0, Math.floor((Date.now() - Date.parse(draft.startedAt)) / 1000))
   const cardio = draft.cardioEntries.map(item => ({ ...item, date, workoutId: workout.id }))
   return { ...state, draft: null, workouts: [...state.workouts, { ...workout, order, duration }], cardio: [...state.cardio, ...cardio] }
-}
-
-function records(next: Log) {
-  const workout = next.workouts.at(-1)
-  return getAchievements(next)
-    .filter(record => record.kind === 'best' && record.workoutId === workout.id &&
-      !next.exercises.find(item => item.id === record.exerciseId)?.archived)
-    .map(record => [record.exerciseName, record.formatted, record.context].filter(Boolean).join(' · '))
-}
-
-function Summary({ state, done, go, back }: ScreenProps & {done: {id: string, highlights: string[]}}) {
-  const workout = state.workouts.find(entry => entry.id === done.id)
-  if (!workout) return <button className="button" onClick={back}>Back</button>
-  const sets = workout.entries.flatMap(entry => entry.efforts).reduce((sum, effort) => sum + effort.count, 0)
-  const cardio = state.cardio.filter(item => item.workoutId === workout.id)
-  return <section className="card train-summary stack">
-    <CircleCheck size={44} />
-    <h1>Workout complete</h1>
-    <p>{workout.name} · {formatDuration(workout.duration)}</p>
-    <div className="train-summary-metrics">
-      <div><strong>{workout.entries.length}</strong>Exercises</div>
-      <div><strong>{sets}</strong>Sets</div>
-      <div><strong>{cardio.length}</strong>Cardio</div>
-    </div>
-    {!!done.highlights.length && <div className="train-highlights">
-      <h2><Trophy size={20} />Personal records</h2>{done.highlights.map(highlight => <p key={highlight}>{highlight}</p>)}
-    </div>}
-    <div className="actions">
-      <button className="button primary" onClick={() => go('history', workout.id)}>View workout</button>
-      <button className="button" onClick={() => go('home')}>Done</button>
-    </div>
-  </section>
 }
 
 export type CardioRequest = {
@@ -336,15 +291,8 @@ function Workout(props: TrainingProps) {
   }
   const activeRoutine = state.routines.find(item => item.id === draft?.routineId)
   const rest = Number(state.settings.restSeconds) || 90
-  const previousByExercise = useMemo(() => {
-    const previous = new Map<string, Log>()
-    for (const workout of [...state.workouts].sort(latestFirst)) {
-      for (const item of workout.entries) {
-        if (!previous.has(item.exerciseId)) previous.set(item.exerciseId, item)
-      }
-    }
-    return previous
-  }, [state.workouts])
+  const workoutDate = draft?.date || today()
+  const previousByExercise = useMemo(() => previousEntries(state.workouts, workoutDate), [state.workouts, workoutDate])
 
   async function begin() {
     const ids = target?.exerciseIds.filter(id => state.exercises.some(item => item.id === id && !item.archived)) || []
@@ -420,7 +368,6 @@ function Workout(props: TrainingProps) {
     <div className="train-title"><h1>{activeRoutine?.name ?? 'Workout'}</h1>
       <button className="button" onClick={() => go('routines')}>Routines</button>
     </div>
-    <Clock draft={draft} rest={rest} setRest={seconds => update({ ...draft, restUntil: seconds ? Date.now() + seconds * 1000 : null })} />
     <div className="card stack">
       <div className="train-columns">
         <label>Workout name<input value={draft.name} maxLength={100} placeholder="Workout" onChange={event => update({ ...draft, name: event.target.value })} /></label>
@@ -481,7 +428,7 @@ function Workout(props: TrainingProps) {
           if (!efforts.length) return null
           const exercise = state.exercises.find(item => item.id === entry.exerciseId)
           return <div className="train-line" key={entry.id}><span><strong>{exercise.name}</strong>
-            <small>{efforts.map(effort => labelFor(effort.values, exercise)).join(' · ')}</small></span></div>
+            <small>{efforts.map(effort => effortLabel(effort, exercise)).join(' · ')}</small></span></div>
         })}
         {draft.cardioEntries?.map(item => <p key={item.id}>{item.name} · {formatDuration(item.duration)}</p>)}
       </div>
