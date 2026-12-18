@@ -148,8 +148,9 @@ const STARTER_EXERCISES = [
 ];
 
 export function createState() {
-  const groups = ['Abs', 'Arms', 'Back', 'Cardio', 'Chest', 'Legs', 'Shoulders']
-    .map(name => ({ id: name.toLowerCase(), name }));
+  // Keep the original group ID stable for exercise memberships and older backups.
+  const groups = ['Abs', 'Triceps', 'Back', 'Cardio', 'Chest', 'Legs', 'Shoulders', 'Biceps']
+    .map(name => ({ id: name === 'Triceps' ? 'arms' : name.toLowerCase(), name }));
   const exercises = STARTER_EXERCISES.map(([id, name, category, group, preset]) => ({
     id, name, category, groupIds: group ? [group] : [], measures: [...PRESETS[preset].measures],
     tracking: true, unit: 'lb', distanceUnit: 'mi', timeGoal: 'longer', configurationId: id + ':initial',
@@ -157,7 +158,7 @@ export function createState() {
   }));
   return {
     version: VERSION, datasetId: newId(), settings: { weightUnit: 'lb', timeZone: 'America/Chicago' },
-    groups, exercises, routines: [], workouts: [], cardio: [], draft: null, breaks: []
+    groupDefaultsVersion: 2, groups, exercises, routines: [], workouts: [], cardio: [], draft: null, breaks: []
   };
 }
 
@@ -914,6 +915,7 @@ function importPreview(archive) {
   state.settings.appearance = data.prefs.appearance;
   state.settings.exerciseSort = data.prefs.exerciseSort;
   state.settings.groupSort = data.prefs.groupSort;
+  state.groupDefaultsVersion = 1;
   state.groups = copy(data.groups);
   checkedIds(state.groups);
   if ((data.prefs.groupCatalogVersion ?? 1) < 2

@@ -5,9 +5,12 @@ import { deleteGroup, saveGroup } from './groupMembership'
 import type { ScreenProps } from './types'
 
 type Group = { id: string, name: string }
-type Props = Pick<ScreenProps, 'state' | 'save' | 'notify'> & { close: () => void }
+type Props = Pick<ScreenProps, 'state' | 'save' | 'notify'> & {
+  close: () => void
+  onSaved?: (id: string, created: boolean, members: ReadonlySet<string>) => void
+}
 
-function GroupEditor({ state, save, close, group }: Omit<Props, 'notify'> & { group?: Group }) {
+function GroupEditor({ state, save, close, group, onSaved }: Omit<Props, 'notify'> & { group?: Group }) {
   const [name, setName] = useState(group?.name ?? '')
   const [query, setQuery] = useState('')
   const [selectedOnly, setSelectedOnly] = useState(false)
@@ -42,6 +45,7 @@ function GroupEditor({ state, save, close, group }: Omit<Props, 'notify'> & { gr
       const next = saveGroup(state, group?.id, name, selected)
       setBusy(true)
       await save(next, group ? 'Before editing a group' : undefined)
+      onSaved?.(group?.id ?? next.groups.at(-1).id, !group, selected)
       close()
     } catch (problem) {
       setBusy(false)
@@ -85,7 +89,7 @@ function GroupEditor({ state, save, close, group }: Omit<Props, 'notify'> & { gr
   </Sheet>
 }
 
-export function ExerciseGroups({ state, save, close, notify }: Props) {
+export function ExerciseGroups({ state, save, close, notify, onSaved }: Props) {
   const [editor, setEditor] = useState<Group | 'new' | null>(null)
   const [remove, setRemove] = useState<Group | null>(null)
   const counts = useMemo(() => {
@@ -96,7 +100,7 @@ export function ExerciseGroups({ state, save, close, notify }: Props) {
     return totals
   }, [state.exercises])
 
-  return <Sheet title="Muscle groups" close={close}>
+  return <Sheet title="Groups" close={close}>
     <button className="button primary group-new" onClick={() => setEditor('new')}><Plus />New group</button>
     <div className="train-list">{state.groups.map((group: Group, i: number) => {
       const count = counts.get(group.id) ?? 0
@@ -110,7 +114,7 @@ export function ExerciseGroups({ state, save, close, notify }: Props) {
         <button className="icon-button" aria-label={'Delete ' + group.name} onClick={() => setRemove(group)}><Trash2 /></button>
       </div>
     })}</div>
-    {editor && <GroupEditor state={state} save={save} group={editor === 'new' ? undefined : editor} close={() => setEditor(null)} />}
+    {editor && <GroupEditor state={state} save={save} onSaved={onSaved} group={editor === 'new' ? undefined : editor} close={() => setEditor(null)} />}
     {remove && <Confirm title={'Remove ' + remove.name + '?'} action="Delete group" close={() => setRemove(null)}
       accept={() => save(deleteGroup(state, remove.id), 'Before deleting a group')}>
       <p>Your exercises and their history will stay in the library.</p>

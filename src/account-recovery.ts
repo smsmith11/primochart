@@ -1,6 +1,7 @@
 import { createState, exportBackup, importBackup } from '../domain.js'
 import { database, loadState, updateState } from '../storage.js'
 import { removeAccountCheckpoints } from './pendingDraft'
+import { upgradeStarterGroups } from './groupMembership'
 import type { Log } from './types'
 
 // Only the old guest log uses the original state key. Claiming it is an
@@ -12,9 +13,10 @@ function available(log: Log | null, uid: string) {
 export async function hasLegacy(uid: string): Promise<boolean> {
   const previous = await loadState() as Log | null
   if (!previous || !available(previous, uid)) return false
+  const comparable = upgradeStarterGroups(previous)
   const blank = createState()
   return ['workouts', 'cardio', 'draft', 'exercises', 'routines', 'groups', 'breaks', 'settings']
-    .some(key => JSON.stringify(previous[key]) !== JSON.stringify(blank[key]))
+    .some(key => JSON.stringify(comparable[key]) !== JSON.stringify(blank[key]))
 }
 
 export async function loadLegacy(uid: string): Promise<Log | null> {

@@ -89,7 +89,8 @@ export function Help() {
       <p>Tap the workout timer to start it when you’re ready. Tap either timer to pause or resume it. Only time the workout clock spends running counts toward your workout duration.</p>
       <p>Rest can start automatically when you check off a set. To start it yourself every time, turn off <strong>Start rest after each set</strong> in Profile and preferences. Use +15 to extend a rest or × to end it.</p></details>
     <details><summary>Organize exercises into groups</summary>
-      <p>Go to Exercises → Create/Edit Groups. Tap New group or the pencil beside a group. Check the exercises you want, then choose Create group or Save changes.</p>
+      <p>Choose Create/Edit Groups in Exercises or while adding or editing an exercise. Tap New group or the pencil beside a group. Check the exercises you want, then choose Create group or Save changes.</p>
+      <p>When you create a group from New exercise, it’s checked for you. Uncheck it to leave the exercise out of that group.</p>
       <p>Search for exercises and tap Select results to add all matches. Choose Selected to review your choices. An exercise can belong to several groups.</p>
     </details>
     <details><summary>Recover unsaved sets</summary><p>If the app closes before your workout saves, reopen it on the same device and sign in to the same account. Review the device draft and choose which copy to keep. Recovering a draft leaves completed history intact.</p></details>
