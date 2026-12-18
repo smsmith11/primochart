@@ -85,7 +85,7 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
 test('edge dragging scrolls the group sheet, releasing outside cancels and buttons still work', async ({page}) => {
   await page.setViewportSize({width:320,height:530})
   await button(page,'Exercises').click()
-  await button(page,'Groups').click()
+  await button(page,'Create/Edit Groups').click()
   const sheet = page.getByRole('dialog',{name:'Muscle groups'})
   const first = sheet.locator('[data-order="0"]')
   await expect(first).toContainText('Abs')

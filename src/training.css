@@ -71,6 +71,38 @@ label.train-check, .train-checks label {
 }
 label.train-check input, .train-checks input { accent-color: var(--action); width: 19px; min-width: 19px; height: 19px; min-height: 19px; }
 .train-check.train-line { min-height: 57px; }
+.library-controls > .button { margin-left: auto; }
+.group-new { width: 100%; margin-bottom: 10px; }
+.group-edit { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.group-edit span { min-width: 0; overflow-wrap: anywhere; }
+.group-edit svg { color: var(--brand); }
+.group-row > .icon-button { color: var(--danger); }
+
+/* Keep search and save within reach as the checklist scrolls. */
+.train-sheet[open]:has(> .group-form) { display: flex; flex-direction: column; height: 740px; }
+.group-form { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.group-form > * { flex: none; }
+.group-actions .text-link { min-height: 44px; }
+.group-form .group-options {
+  flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain;
+  border-block: 1px solid var(--border); scroll-padding-block: 8px;
+}
+.group-options .train-check { padding-inline: 10px; }
+.group-options .train-check:has(input:checked) { background: var(--tint); }
+.group-options .train-check:focus-within strong { color: var(--brand); }
+.group-options > p { padding: 18px 10px; text-align: center; }
+.group-form .button { min-height: 48px; }
+.group-form .button.primary { flex: 1 0 auto; }
+@media (max-width: 480px) {
+  .library-controls > .train-segment, .library-controls > .button { width: 100%; }
+  .library-controls .train-segment button { flex: 1; }
+  .library-controls > .button.quiet { background: var(--tint); }
+  .group-actions .text-link { font-size: .83rem; }
+}
+@media (max-width: 365px) {
+  .train-line.group-row .group-edit { flex-basis: 100%; }
+  .group-form { gap: 8px; }
+}
 .train-manage { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
 .train-error { color: var(--danger); font-size: .94rem; }
 .training summary, .train-sheet summary { cursor: pointer; color: var(--brand); font-size: .92rem; font-weight: 600; min-height: 44px; padding-block: 11px; }

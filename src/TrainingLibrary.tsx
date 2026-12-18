@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2 } from 'lucide-react'
 import { MEASUREMENTS, PRESETS, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
 import type { Log, ScreenProps } from './types'
+import { ExerciseGroups } from './ExerciseGroups'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
 
 const clean = (text: string) => text.trim().toLocaleLowerCase()
@@ -128,50 +129,6 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
   </Sheet>
 }
 
-function Groups({ state, save, close, notify }: EditorProps) {
-  const [selected, setSelected] = useState<Log | null>(null)
-  const [name, setName] = useState('')
-  const [error, setError] = useState('')
-  const [remove, setRemove] = useState<Log | null>(null)
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    if (!name.trim() || state.groups.some(group => group.id !== selected?.id && clean(group.name) === clean(name))) {
-      return setError('Enter a unique group name.')
-    }
-    const groups = selected ? state.groups.map(group => group.id === selected.id ? { ...group, name: name.trim() } : group)
-      : [...state.groups, { id: newId(), name: name.trim() }]
-    try {
-      await save({ ...state, groups })
-      setSelected(null)
-      setError('')
-      setName('')
-    } catch (problem) { setError((problem as Error).message) }
-  }
-  return <Sheet title="Muscle groups" close={close}>
-    <form className="stack" onSubmit={submit}>
-      <label>{selected ? 'Rename group' : 'New group'}<input value={name} onChange={event => setName(event.target.value)} maxLength={60} required /></label>
-      <div className="actions">
-        <button className="button primary">{selected ? 'Rename' : 'Add group'}</button>
-        {selected && <button className="button" type="button" onClick={() => { setSelected(null); setName('') }}>Cancel</button>}
-      </div>
-      {error && <p className="train-error" role="alert">{error}</p>}
-    </form>
-    <div className="train-list">{state.groups.map((group, i) => <div key={group.id} className="train-line" data-order={i}>
-      <Reorder name={group.name} index={i} count={state.groups.length} move={next => void save({ ...state, groups: moved(state.groups, i, next) }).catch(err => notify(err.message))} />
-      <strong>{group.name}</strong>
-      <button className="icon-button" aria-label={'Rename ' + group.name} onClick={() => { setSelected(group); setName(group.name) }}><Pencil size={17} /></button>
-      <button className="icon-button" aria-label={'Delete ' + group.name} onClick={() => setRemove(group)}><Trash2 size={17} /></button>
-    </div>)}</div>
-    {remove && <Confirm title={'Remove ' + remove.name + '?'} action="Delete group" close={() => setRemove(null)}
-      accept={async () => {
-        await save({ ...state, groups: state.groups.filter(group => group.id !== remove.id),
-          exercises: state.exercises.map(item => ({ ...item, groupIds: item.groupIds.filter(id => id !== remove.id) }))
-        }, 'Before deleting a group')
-        if (selected?.id === remove.id) { setSelected(null); setName('') }
-      }}><p>Your exercises and their history will stay in the library.</p></Confirm>}
-  </Sheet>
-}
-
 function SearchField({ query, setQuery }: { query: string, setQuery: (value: string) => void }) {
   return <label className="train-search"><Search size={18} /><input type="search" aria-label="Search exercises" value={query}
     placeholder="Search exercises or groups" onChange={event => setQuery(event.target.value)} /></label>
@@ -194,9 +151,9 @@ export function ExerciseLibrary(props: ScreenProps) {
         <option value="">All groups</option>{state.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </div>
-    <div className="train-title"><div role="group" className="train-segment" aria-label="Exercise library">
+    <div className="train-title library-controls"><div role="group" className="train-segment" aria-label="Exercise library">
       {['All', 'Favorites', 'Archived'].map(type => <button key={type} aria-pressed={mode === type} onClick={() => setMode(type)}>{type}</button>)}
-    </div><button className="button quiet" onClick={() => setManage(true)}>Groups</button></div>
+    </div><button className="button quiet" onClick={() => setManage(true)}>Create/Edit Groups</button></div>
     <div className="card train-list">
       {items.map(item => <div className="train-line" key={item.id}>
         <button className="train-text" onClick={() => go('progress', item.id)}>
@@ -216,7 +173,7 @@ export function ExerciseLibrary(props: ScreenProps) {
       if (id && id !== 'archived') back()
       else if (editor === 'new') { setMode('All'); setGroup(''); setQuery('') }
     }} />}
-    {manage && <Groups {...props} close={() => { setManage(false); setGroup('') }} />}
+    {manage && <ExerciseGroups {...props} close={() => { setManage(false); setGroup('') }} />}
   </div>
 }
 
