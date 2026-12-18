@@ -7,6 +7,7 @@ import {
 import { createState } from '../domain.js'
 import { logChanges, prepareLogSave, readManifest, unpackLog, type LogBase } from './log-parts'
 import * as local from './account-recovery'
+import { upgradeStarterGroups } from './groupMembership'
 import type { Log } from './types'
 
 const db = getFirestore(app)
@@ -47,7 +48,7 @@ export function watchLog(
         }
         const parts = snapshot.docs.filter(item => item.id !== 'manifest')
           .map(item => [item.id, item.get('payload')] as const)
-        log = await unpackLog(manifest, new Map(parts))
+        log = upgradeStarterGroups(await unpackLog(manifest, new Map(parts)))
       }
       if (!visible() || current !== sequence || revision === lastSeen) return
       lastSeen = revision

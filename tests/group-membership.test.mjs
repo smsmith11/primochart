@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, makeWorkout, newDraft } from '../domain.js'
-import { deleteGroup, saveGroup } from '../src/groupMembership.ts'
+import { deleteGroup, saveGroup, upgradeStarterGroups } from '../src/groupMembership.ts'
 import { logChanges, prepareLogSave } from '../src/log-parts.ts'
 
 test('editing a group updates memberships in one save without rewriting workouts or other groups', async () => {
@@ -47,4 +47,45 @@ test('group editor accepts empty groups and rejects blank, duplicate or stale gr
   assert.equal(changed.groups.find(item => item.id === 'legs').name,'LEGS')
   assert.equal(changed.exercises.some(item => item.groupIds.includes('legs')),false)
   assert.equal(log.exercises.filter(item => item.groupIds.includes('legs')).length,3)
+})
+
+function olderLog() {
+  const log = createState()
+  delete log.groupDefaultsVersion
+  log.groups = ['Abs','Arms','Back','Cardio','Chest','Legs','Shoulders'].map(name => ({id:name.toLowerCase(),name}))
+  log.exercises[0].groupIds.push('arms')
+  return log
+}
+
+test('starter group upgrade preserves IDs and exercise history and respects later edits', async () => {
+  const log = olderLog()
+  const previous = await prepareLogSave(log)
+  const upgraded = upgradeStarterGroups(importBackup(exportBackup(log)))
+  assert.deepEqual(upgraded.groups,createState().groups)
+  assert.deepEqual(upgraded.groups.map(group => group.name),
+    ['Abs','Triceps','Back','Cardio','Chest','Legs','Shoulders','Biceps'])
+  assert.deepEqual(upgraded.exercises,log.exercises)
+  assert.equal(upgraded.groups[1].id,'arms')
+  assert.equal(log.groups[1].name,'Arms')
+  const changes = logChanges(previous.hashes,await prepareLogSave(upgraded,previous))
+  assert.deepEqual([...changes.writes.keys()],['current-0'])
+  const edited = deleteGroup(saveGroup(upgraded,'arms','Arms',new Set(['bench-press'])),'biceps')
+  assert.deepEqual(upgradeStarterGroups(importBackup(exportBackup(edited))),edited)
+})
+
+test('starter group upgrade respects custom names, order, deletions and name conflicts', () => {
+  const custom = olderLog()
+  custom.groups.unshift({id:'my-group',name:'Biceps'})
+  const updated = upgradeStarterGroups(custom)
+  assert.deepEqual(updated.groups.map(group => group.id),custom.groups.map(group => group.id))
+  assert.equal(updated.groups[2].name,'Triceps')
+  assert.equal(custom.groups[2].name,'Arms')
+  custom.groups.push({id:'mine',name:'  TRICEPS '})
+  assert.deepEqual(upgradeStarterGroups(custom).groups,custom.groups)
+  custom.groups.pop()
+  custom.groups[2].name = 'Push day'
+  assert.deepEqual(upgradeStarterGroups(custom).groups,custom.groups)
+  const removed = deleteGroup(custom,'arms')
+  removed.groups.push({id:'my-arms',name:'Arms'})
+  assert.deepEqual(upgradeStarterGroups(removed).groups,removed.groups)
 })

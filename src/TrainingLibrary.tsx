@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
 import { MEASUREMENTS, PRESETS, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
@@ -35,6 +35,14 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState('')
+  const [groupsOpen, setGroupsOpen] = useState(true)
+  const [manageGroups, setManageGroups] = useState(false)
+  const groupListId = useId()
+  // Untouched checkboxes follow changes made in the group editor.
+  const [groupChoices, setGroupChoices] = useState(() => new Map<string, boolean>())
+  function chooseGroup(id: string, checked: boolean) {
+    setGroupChoices(current => new Map(current).set(id, checked))
+  }
   const [tracking, setTracking] = useState(existing?.tracking ?? true)
   const count = existing ? state.workouts.filter(workout => workout.entries.some(entry => entry.exerciseId === existing.id)).length : 0
   const draftEntry = state.draft?.entries.find(entry => entry.exerciseId === existing?.id)
@@ -86,7 +94,7 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
     close()
   }
   return <Sheet title={existing ? 'Exercise settings' : 'New exercise'} close={() => { if (!busy) close() }}>
-    <form className="stack train-form" onSubmit={submit}>
+    <form className="stack train-form exercise-form" onSubmit={submit}>
       <label>Exercise name<input name="name" maxLength={100} defaultValue={existing?.name} placeholder="e.g. Overhead press" required /></label>
       <label>Measurements<select value={preset} onChange={event => {
         setPreset(event.target.value)
@@ -97,6 +105,9 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
           <input type="checkbox" checked={measures.includes(key)} onChange={event => setMeasures(event.target.checked ? [...measures, key] : measures.filter(k => k !== key))} />{item.label}
         </label>)}
       </fieldset>}
+      {measures.includes('assistance') && <span className="assistance-hint" role="status">
+        <TrendingUp size={17} aria-hidden="true" />Less assistance means progress
+      </span>}
       <div className="train-columns">
         {mass && <label>Weight unit<select name="unit" defaultValue={existing?.unit ?? state.settings.weightUnit}>{options(['lb', 'kg'])}</select></label>}
         {measures.includes('distance') && <label>Distance unit<select name="distanceUnit" defaultValue={existing?.distanceUnit ?? state.settings.distanceUnit}>{options(['mi', 'km', 'm'])}</select></label>}
@@ -106,15 +117,38 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
       </div>
       <label className="train-check"><input type="checkbox" checked={tracking} onChange={event => setTracking(event.target.checked)} />Track performance and records</label>
       {existing && (tracking !== existing.tracking || changedMeasures) && <small>This starts a new tracking phase and keeps your history.</small>}
-      {!!state.groups.length && <details><summary>Muscle groups</summary><div className="train-checks">{state.groups.map(group =>
-        <label key={group.id}><input type="checkbox" value={group.id} name="group" defaultChecked={existing?.groupIds.includes(group.id)} />{group.name}</label>
-      )}</div></details>}
+      <div className="exercise-groups">
+        <div className="train-title">
+          <button type="button" className="groups-toggle" aria-expanded={groupsOpen} aria-controls={groupListId}
+            onClick={() => setGroupsOpen(open => !open)}>Groups</button>
+          <button type="button" className="button groups-manage" disabled={busy} onClick={() => setManageGroups(true)}>
+            <Pencil aria-hidden="true" />Create/Edit Groups
+          </button>
+        </div>
+        <div id={groupListId} className="train-checks" hidden={!groupsOpen}>
+          {state.groups.map(group => <label key={group.id}>
+            <input type="checkbox" value={group.id} name="group"
+              checked={groupChoices.get(group.id) ?? existing?.groupIds.includes(group.id) ?? false}
+              onChange={event => chooseGroup(group.id, event.target.checked)} />{group.name}
+          </label>)}
+          {!state.groups.length && <small>No groups yet.</small>}
+        </div>
+      </div>
       {error && <p className="train-error" role="alert">{error}</p>}
       <div className="actions">
         <button className="button primary" disabled={busy}>{busy ? 'Saving…' : existing ? 'Save changes' : 'Save exercise'}</button>
         <button type="button" className="button" disabled={busy} onClick={() => close()}>Cancel</button>
       </div>
     </form>
+    {manageGroups && <ExerciseGroups state={state} save={save} notify={notify} close={() => setManageGroups(false)}
+      onSaved={(id, created, members) => {
+        if (created) setGroupsOpen(true)
+        if (!existing && created) chooseGroup(id, true)
+        // A membership edit takes precedence over a draft checkbox. A rename leaves it alone.
+        if (existing && existing.groupIds.includes(id) !== members.has(existing.id)) {
+          chooseGroup(id, members.has(existing.id))
+        }
+      }} />}
     {existing && <section className="train-manage stack"><h3>Manage exercise</h3>
       {existing.tracking && <button type="button" className="button" onClick={() => setAction('break')}>Record a training break</button>}
       <button className="button" onClick={() => setAction('archive')}>{existing.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}{existing.archived ? 'Restore exercise' : 'Archive exercise'}</button>
@@ -142,12 +176,13 @@ export function ExerciseLibrary(props: ScreenProps) {
   const [editor, setEditor] = useState(id ?? '')
   const [manage, setManage] = useState(false)
   const current = state.exercises.find(item => item.id === editor)
+  const activeGroup = state.groups.some(item => item.id === group) ? group : ''
   const items = state.exercises.filter(item => !!item.archived === (mode === 'Archived') && (mode !== 'Favorites' || item.favorite) &&
-    (!group || item.groupIds.includes(group)) && matches(state, item, query))
+    (!activeGroup || item.groupIds.includes(activeGroup)) && matches(state, item, query))
   return <div className="stack training">
     <div className="train-title"><h1>Exercises</h1><button className="button primary" onClick={() => setEditor('new')}><Plus size={18} />New exercise</button></div>
     <div className="train-filter"><SearchField query={query} setQuery={setQuery} />
-      <select value={group} aria-label="Group" onChange={event => setGroup(event.target.value)}>
+      <select value={activeGroup} aria-label="Group" onChange={event => setGroup(event.target.value)}>
         <option value="">All groups</option>{state.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </div>
@@ -166,7 +201,7 @@ export function ExerciseLibrary(props: ScreenProps) {
         <button className="icon-button" aria-label={'Settings for ' + item.name} onClick={() => setEditor(item.id)}><Settings2 size={19} /></button>
         {item.archived && <button className="button" onClick={() => void save({ ...state, exercises: state.exercises.map(exercise => exercise.id === item.id ? { ...exercise, archived: false } : exercise) }).catch(err => notify(err.message))}>Restore</button>}
       </div>)}
-      {!items.length && <p className="muted">No {mode === 'Archived' ? 'archived ' : mode === 'Favorites' ? 'favorite ' : ''}exercises {query || group ? 'match these filters.' : 'yet.'}</p>}
+      {!items.length && <p className="muted">No {mode === 'Archived' ? 'archived ' : mode === 'Favorites' ? 'favorite ' : ''}exercises {query || activeGroup ? 'match these filters.' : 'yet.'}</p>}
     </div>
     {(current || editor === 'new') && <ExerciseEditor {...props} existing={current} close={() => {
       setEditor('')

@@ -1,6 +1,20 @@
 import { newId } from '../domain.js'
 import type { Log } from './types'
 
+// Run once when opening an older account or restoring a backup. Keep any
+// custom ordering and memberships, and never reapply a rename the user undoes.
+export function upgradeStarterGroups(log: Log): Log {
+  if (log.groupDefaultsVersion >= 2) return log
+  const original = ['Abs', 'Arms', 'Back', 'Cardio', 'Chest', 'Legs', 'Shoulders']
+  const untouched = log.groups.length === original.length && log.groups.every((group, i) =>
+    group.id === original[i].toLowerCase() && group.name === original[i])
+  const hasTriceps = log.groups.some(group => group.name.trim().toLowerCase() === 'triceps')
+  const groups = log.groups.map(group =>
+    !hasTriceps && group.id === 'arms' && group.name === 'Arms' ? { ...group, name: 'Triceps' } : group)
+  if (untouched) groups.push({ id: 'biceps', name: 'Biceps' })
+  return { ...log, groupDefaultsVersion: 2, groups }
+}
+
 // Group membership lives on the exercise. Keep every other group and the
 // exercise's tracking configuration unchanged when editing this group.
 function applyMembership(exercises: Log[], groupId: string, selected: ReadonlySet<string>) {

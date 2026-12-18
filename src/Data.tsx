@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {ArchiveRestore, Download, FileUp, History} from 'lucide-react'
 import {exportBackup, importBackup, today} from '../domain.js'
 import {hasLegacy, listRecoveries, loadLegacy, loadRecovery, markLegacyImported} from './cloud'
+import { upgradeStarterGroups } from './groupMembership'
 import type {Account} from './auth'
 import {Modal} from './Help'
 import type {Log, ScreenProps} from './types'
@@ -55,7 +56,7 @@ export function Data({state,save,account,notify,promptOnly=false}:DataProps) {
     try {
       const data=await source()
       if(!data) throw new Error()
-      const verified=importBackup(exportBackup(data))
+      const verified=upgradeStarterGroups(importBackup(exportBackup(data)))
       setReview({data:verified,legacy:isLegacy})
     } catch {setProblem('Unable to open that log. Choose a valid Liftfolio backup or recovery copy.')}
     finally {setClaim(false);setBusy(false)}
