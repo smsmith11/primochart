@@ -28,7 +28,7 @@ export function Sheet({ title, children, close }: {title: string, children: Reac
     return () => dialog.close()
   }, [])
   return <dialog className="train-sheet" ref={ref} aria-labelledby={heading}
-    onCancel={event => { event.preventDefault(); close() }}>
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); close() }}>
     <div className="train-title">
       <h2 id={heading}>{title}</h2>
       <button type="button" className="icon-button" aria-label="Close" onClick={close}><X /></button>
