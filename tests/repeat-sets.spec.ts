@@ -140,7 +140,9 @@ test('new sets stay above phone navigation and show the matching previous effort
   await complete(1).click()
   await button(page, 'Add set').click()
   await weights.nth(1).fill('55')
+  await expect(weights.nth(1)).toHaveValue('55')
   await reps.nth(1).fill('22')
+  await expect(weights.nth(1)).toHaveValue('55')
   await complete(2).click()
   await button(page, 'Finish workout').click()
   await button(page, 'Save workout').click()
@@ -177,4 +179,30 @@ test('new sets stay above phone navigation and show the matching previous effort
   await expect(copy(4)).toContainText('Last set (2)')
   await expect(reps.nth(3)).toHaveValue('24')
   await expect(weights.first()).toHaveValue('65')
+})
+
+test('editing a copied weight immediately after Add set keeps focus through the first paint', async ({ page }) => {
+  const weights = page.getByLabel('Weight (lb)', {exact:true})
+  await weights.fill('60')
+  await page.getByLabel('Reps', {exact:true}).fill('25')
+  await button(page, 'Complete Bench press set 1').click()
+  // Focus the new weight as soon as the row exists, before another frame
+  // can redirect keyboard input to the checkmark.
+  await page.locator('.train-exercise').evaluate(card => {
+    const observer = new MutationObserver(() => {
+      const input = card.querySelectorAll<HTMLInputElement>('.train-effort input[inputmode="decimal"]')[1]
+      if (!input) return
+      observer.disconnect()
+      input.focus()
+      input.select()
+    })
+    observer.observe(card, {childList:true, subtree:true})
+  })
+  await button(page, 'Add set').click()
+  await weights.nth(1).waitFor()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(weights.nth(1)).toBeFocused()
+  await page.keyboard.type('55')
+  await expect(weights.nth(1)).toHaveValue('55')
+  await expect(weights.first()).toHaveValue('60')
 })

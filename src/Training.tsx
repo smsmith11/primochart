@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
   MEASUREMENTS, formatDuration, formatMeasurement, hasValidDraftEffort, makeWorkout,
@@ -82,16 +82,21 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       change(effort, { done: !effort.done }, !effort.done)
     } catch (problem) { setError((problem as Error).message) }
   }
+  // Focus once when the row mounts. Deferring this until the next frame can
+  // take focus from a weight field the user has already started editing.
+  const addedId = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!addedId.current) return
+    const row = document.getElementById('effort-' + addedId.current)
+    addedId.current = null
+    if (!row) return
+    const blank = Array.from(row.querySelectorAll<HTMLInputElement>('input[type=text]')).find(input => !input.value.trim())
+    focusAddedRow(row, blank || row.querySelector<HTMLButtonElement>('.train-checkmark'))
+  }, [entry.efforts])
   function addSet() {
     const effort = newEffort(entry.efforts.at(-1), exercise.measures)
+    addedId.current = effort.id
     patch({ ...entry, efforts: [...entry.efforts, effort] })
-    requestAnimationFrame(() => {
-      const row = document.getElementById('effort-' + effort.id)
-      if (!row) return
-      const blank = Array.from(row.querySelectorAll<HTMLInputElement>('input[type=text]')).find(input => !input.value.trim())
-      const target = blank || row.querySelector<HTMLButtonElement>('.train-checkmark')
-      focusAddedRow(row, target)
-    })
   }
   function removeEffort(effort: Log, index: number) {
     const selected = effort.id === entry.selectedEffortId
