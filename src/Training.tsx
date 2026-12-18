@@ -51,6 +51,7 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
 }
 
 type RemovedEffort = { draftId: string, exercise: Log, effort: Log, index: number, selected: boolean }
+type EffortFocus = { action: 'remove' } | { action: 'add' | 'restore', id: string }
 
 function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress }: {
   state: Log, entry: Log, previous?: PreviousEntry, index: number, patch: (entry: Log, rest?: number) => void,
@@ -82,39 +83,48 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       change(effort, { done: !effort.done }, !effort.done)
     } catch (problem) { setError((problem as Error).message) }
   }
-  // Focus once when the row mounts. Deferring this until the next frame can
-  // take focus from a weight field the user has already started editing.
-  const addedId = useRef<string | null>(null)
+  // Move focus once as the rows change. Waiting until the next frame can
+  // take focus from a field the user has already started editing.
+  const pendingFocus = useRef<EffortFocus | null>(null)
   useLayoutEffect(() => {
-    if (!addedId.current) return
-    const row = document.getElementById('effort-' + addedId.current)
-    addedId.current = null
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    if (target.action === 'remove') {
+      undoButton.current?.focus()
+      return
+    }
+    const row = document.getElementById('effort-' + target.id)
     if (!row) return
+    const checkmark = row.querySelector<HTMLButtonElement>('.train-checkmark')
+    if (target.action === 'restore') {
+      checkmark?.focus()
+      return
+    }
     const blank = Array.from(row.querySelectorAll<HTMLInputElement>('input[type=text]')).find(input => !input.value.trim())
-    focusAddedRow(row, blank || row.querySelector<HTMLButtonElement>('.train-checkmark'))
-  }, [entry.efforts])
+    focusAddedRow(row, blank || checkmark)
+  }, [entry.efforts, removed])
   function addSet() {
     const effort = newEffort(entry.efforts.at(-1), exercise.measures)
-    addedId.current = effort.id
+    pendingFocus.current = { action: 'add', id: effort.id }
     patch({ ...entry, efforts: [...entry.efforts, effort] })
   }
   function removeEffort(effort: Log, index: number) {
     const selected = effort.id === entry.selectedEffortId
+    pendingFocus.current = { action: 'remove' }
     setRemoved({ draftId: state.draft.id, exercise, effort, index, selected })
     patch({ ...entry, efforts: entry.efforts.filter(row => row.id !== effort.id),
       selectedEffortId: selected ? null : entry.selectedEffortId })
     setError('')
-    requestAnimationFrame(() => undoButton.current?.focus())
   }
   function restore(row: RemovedEffort) {
     // Splice only this row into the current list so later edits and selections survive.
     const efforts = [...entry.efforts]
     efforts.splice(row.index, 0, row.effort)
+    pendingFocus.current = { action: 'restore', id: row.effort.id }
     patch({ ...entry, efforts, selectedEffortId: entry.selectedEffortId ?? (row.selected ? row.effort.id : null) })
     setRemoved(undefined)
     setError('')
-    requestAnimationFrame(() => document.getElementById('effort-' + row.effort.id)
-      ?.querySelector<HTMLButtonElement>('.train-checkmark')?.focus())
   }
   // Local draft edits retain exercise identity. A new cloud copy or changed
   // measurement settings invalidate the old row, including its original units.

@@ -181,28 +181,65 @@ test('new sets stay above phone navigation and show the matching previous effort
   await expect(weights.first()).toHaveValue('65')
 })
 
-test('editing a copied weight immediately after Add set keeps focus through the first paint', async ({ page }) => {
-  const weights = page.getByLabel('Weight (lb)', {exact:true})
-  await weights.fill('60')
-  await page.getByLabel('Reps', {exact:true}).fill('25')
-  await button(page, 'Complete Bench press set 1').click()
-  // Focus the new weight as soon as the row exists, before another frame
-  // can redirect keyboard input to the checkmark.
-  await page.locator('.train-exercise').evaluate(card => {
+// Select the last weight as soon as the rows change, before a deferred focus
+// callback could redirect the next keystroke to Undo or a completion button.
+async function editWeightImmediately(page: Page, action: string, setCount: number) {
+  await page.locator('.train-exercise').evaluate((card, count) => {
     const observer = new MutationObserver(() => {
-      const input = card.querySelectorAll<HTMLInputElement>('.train-effort input[inputmode="decimal"]')[1]
-      if (!input) return
+      const inputs = card.querySelectorAll<HTMLInputElement>('.train-effort input[inputmode="decimal"]')
+      if (inputs.length !== count) return
       observer.disconnect()
+      const input = inputs[count - 1]
       input.focus()
       input.select()
     })
     observer.observe(card, {childList:true, subtree:true})
-  })
-  await button(page, 'Add set').click()
-  await weights.nth(1).waitFor()
+  }, setCount)
+  await button(page, action).click()
+  const weights = page.getByLabel('Weight (lb)', {exact:true})
+  await expect(weights).toHaveCount(setCount)
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-  await expect(weights.nth(1)).toBeFocused()
+  await expect(weights.last()).toBeFocused()
   await page.keyboard.type('55')
-  await expect(weights.nth(1)).toHaveValue('55')
+  await expect(weights.last()).toHaveValue('55')
   await expect(weights.first()).toHaveValue('60')
+}
+
+test('editing a copied weight immediately after Add set keeps focus through the first paint', async ({ page }) => {
+  await page.getByLabel('Weight (lb)', {exact:true}).fill('60')
+  await page.getByLabel('Reps', {exact:true}).fill('25')
+  await button(page, 'Complete Bench press set 1').click()
+  await editWeightImmediately(page, 'Add set', 2)
 })
+
+for (const action of ['Remove', 'Undo']) {
+  test('editing a weight immediately after ' + action + ' keeps focus and preserves the restored set', async ({ page }) => {
+    const weights = page.getByLabel('Weight (lb)', {exact:true})
+    const reps = page.getByLabel('Reps', {exact:true})
+    const remove = 'Remove Bench press set 2'
+    const undo = 'Undo removal of Bench press set 2'
+    await weights.fill('60')
+    await reps.fill('25')
+    await button(page, 'Add set').click()
+    await reps.nth(1).fill('22')
+    await button(page, 'Complete Bench press set 2').click()
+    await button(page, 'Add set').click()
+
+    if (action === 'Remove') {
+      await editWeightImmediately(page, remove, 2)
+      await reps.last().fill('20')
+      await button(page, undo).click()
+    } else {
+      await button(page, remove).click()
+      await reps.last().fill('20')
+      await editWeightImmediately(page, undo, 3)
+    }
+    await expect(weights).toHaveCount(3)
+    await expect(weights.nth(1)).toHaveValue('60')
+    await expect(reps.nth(1)).toHaveValue('22')
+    await expect(button(page, 'Complete Bench press set 2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(weights.last()).toHaveValue('55')
+    await expect(reps.last()).toHaveValue('20')
+    await expect(button(page, 'Complete Bench press set 3')).toHaveAttribute('aria-pressed', 'false')
+  })
+}
