@@ -10,6 +10,7 @@ import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibr
 import { shortDate } from './reportData'
 import { effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
 import { records, Summary } from './WorkoutSummary'
+import { freshRest, workoutSeconds } from './workoutTimers'
 
 export { CardioForm, startDraft }
 
@@ -231,8 +232,8 @@ function finishedWorkout(state: Log) {
   const workout = makeWorkout({ ...draft, name }, state.exercises)
   const date = workout.date
   const order = Math.max(0, ...state.workouts.filter(item => item.date === date).map(item => item.order || 0)) + 1
-  const duration = Math.max(0, Math.floor((Date.now() - Date.parse(draft.startedAt)) / 1000))
-  const cardio = draft.cardioEntries.map(item => ({ ...item, date, workoutId: workout.id }))
+  const duration = workoutSeconds(draft, Date.now())
+  const cardio = (draft.cardioEntries ?? []).map(item => ({ ...item, date, workoutId: workout.id }))
   return { ...state, draft: null, workouts: [...state.workouts, { ...workout, order, duration }], cardio: [...state.cardio, ...cardio] }
 }
 
@@ -302,12 +303,12 @@ function Workout(props: TrainingProps) {
   useEffect(() => {
     if (initial.current) return
     initial.current = true
-    if (target && draft && (draft.entries.length || draft.cardioEntries?.length || draft.name || draft.notes)) {
+    const inProgress = draft && (draft.entries.length || draft.cardioEntries?.length || draft.name || draft.notes ||
+      draft.startedAt || draft.workoutElapsedMs != null || draft.restRemainingMs || draft.restUntil > Date.now())
+    if (target && inProgress) {
       setMode('replaceDraft')
     } else if (!draft || target) {
       void begin().catch(problem => setError(problem.message))
-    } else if (!draft.startedAt) {
-      void save({ ...state, draft: { ...draft, startedAt: new Date().toISOString(), cardioEntries: draft.cardioEntries ?? [] } }).catch(problem => setError(problem.message))
     }
   }, [])
 
@@ -379,7 +380,7 @@ function Workout(props: TrainingProps) {
       <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
         previous={previousByExercise.get(entry.exerciseId)}
         patch={(next, seconds) => update({ ...draft, entries: draft.entries.map(item => item.id === entry.id ? next : item),
-          ...(seconds ? { restUntil: Date.now() + seconds * 1000 } : {}) })}
+          ...(seconds ? freshRest(seconds, Date.now()) : {}) })}
         replace={() => select(entry.efforts.some(setStarted) || entry.notes ? 'replace' : 'pick', entry.id)}
         remove={() => select('remove', entry.id)}
         move={next => setEntries(moved(draft.entries, index, next))}

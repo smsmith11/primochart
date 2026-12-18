@@ -43,6 +43,8 @@ test('reuse a routine, correct a set in history and chart both sessions', async 
   await expect(page.getByRole('heading', { name: 'Upper body' })).toBeVisible()
   await button(page, 'Start workout').click()
   await expect(page.getByLabel('Workout name')).toHaveValue('Upper body')
+  await expect(button(page, 'Start workout timer')).toBeVisible()
+  await expect(page.getByRole('timer', { name:'Elapsed workout time' })).toHaveText('0:00')
   await page.getByLabel('Weight (lb)', { exact: true }).fill('125')
   await page.getByLabel('Reps', { exact: true }).fill('7')
   await finishBenchPress(page)

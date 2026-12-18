@@ -86,7 +86,8 @@ export function Help() {
     <details><summary>Sign-in and verification</summary><p>Sign in with the email you registered. Check spam for the verification link, or resend it from the verification screen. Choose Forgot password to reset access.</p></details>
     <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Drag the handle beside an exercise or use the arrows to change its position. Choose Save routine to use the same order next time.</p>
       <p>Enter your weight and reps and check off the set. <strong>Add set</strong> repeats those values so you can edit them. Tap <strong>Previous</strong> to copy that set from your last session. If you remove a set by mistake, tap Undo.</p>
-      <p>The workout and rest timers stay at the top as you browse. Tap Resume to return to logging. After you finish and save, review your totals and any new personal records.</p></details>
+      <p>Tap the workout timer to start it when you’re ready. Tap either timer to pause or resume it. Only time the workout clock spends running counts toward your workout duration.</p>
+      <p>Rest can start automatically when you check off a set. To start it yourself every time, turn off <strong>Start rest after each set</strong> in Profile and preferences. Use +15 to extend a rest or × to end it.</p></details>
     <details><summary>Organize exercises into groups</summary>
       <p>Go to Exercises → Create/Edit Groups. Tap New group or the pencil beside a group. Check the exercises you want, then choose Create group or Save changes.</p>
       <p>Search for exercises and tap Select results to add all matches. Choose Selected to review your choices. An exercise can belong to several groups.</p>

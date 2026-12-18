@@ -12,7 +12,7 @@ export const activities = CARDIO_ACTIVITIES as Array<{
 }>
 
 export function startDraft(ids: string[] = [], routineId: string | null = null, name = '') {
-  return { ...newDraft(ids), routineId, startedAt: new Date().toISOString(), name }
+  return { ...newDraft(ids), routineId, name }
 }
 
 export function exerciseMeasures(item: any) {

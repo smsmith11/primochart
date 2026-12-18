@@ -11,6 +11,7 @@ import {DraftRecovery} from './DraftRecovery'
 import type {CardioRequest} from './Training'
 import {RestAlarm} from './RestAlarm'
 import {SaveStatus, WorkoutBar} from './WorkoutBar'
+import {changeTimer, type TimerAction} from './workoutTimers'
 import type {Tab, ScreenProps} from './types'
 
 const Training = lazy(() => import('./Training').then(module => ({default:module.Training})))
@@ -82,8 +83,10 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
     </button>
   const draft=log.draft
   const status=<SaveStatus saving={saving} failed={!!store.failure}/>
-  function changeRest(restUntil:number|null) {
-    void save({...log, draft:{...draft, restUntil}}).catch(error=>notify(error.message))
+  const restSeconds = Number(log.settings.restSeconds) || 90
+  function controlTimer(action: TimerAction) {
+    const next = changeTimer(draft, action, restSeconds, Date.now())
+    if (next !== draft) void save({...log,draft:next}).catch(error=>notify(error.message))
   }
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to content</a>
@@ -98,8 +101,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
           {!draft && status}
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
-        {draft && <WorkoutBar draft={draft} restSeconds={Number(log.settings.restSeconds)||90}
-          changeRest={tab==='workout'?changeRest:undefined}
+        {draft && <WorkoutBar draft={draft} restSeconds={restSeconds}
+          controlTimer={controlTimer} showRestActions={tab==='workout'}
           resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}>
           {status}
         </WorkoutBar>}

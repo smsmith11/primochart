@@ -13,18 +13,21 @@
 .save-status[data-state="Saving…"]{color:var(--brand)}
 .save-status[data-state=Offline],.save-status[data-state=Interrupted]{color:var(--danger)}
 .app-body{min-width:0}
-.toolbar,.toolbar-links,.workout-bar,.workout-time,.workout-rest-actions{display:flex;align-items:center}
+.toolbar,.toolbar-links,.workout-bar,.workout-rest-actions{display:flex;align-items:center}
 .toolbar{flex-direction:row-reverse;gap:18px;padding:0 clamp(20px,4vw,56px);min-height:76px}
 .toolbar-links{gap:15px}
 .toolbar .mobile-logo,.tabbar{display:none}
 .toolbar.in-session{position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--border);min-height:var(--workout-bar-height);padding-top:env(safe-area-inset-top);margin-bottom:20px}
 .workout-bar{flex:1;min-width:0;gap:16px}
-.workout-time{gap:9px;line-height:1.15}
-.workout-time small,.workout-time strong{display:block}
-.workout-time small{font-size:.74rem;font-weight:520}
-.workout-time strong{font-size:1.03rem;font-variant-numeric:tabular-nums;font-weight:680}
-.workout-time svg,.rest-remaining{color:var(--brand)}
-.rest-remaining{border-left:1px solid var(--border);padding-left:16px}
+.workout-time{
+  display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;
+  text-align:left;min-height:44px;min-width:64px;padding:4px 10px;line-height:1.15;
+  border:1px solid transparent;border-radius:11px;background:var(--tint);
+}
+.workout-time[data-running=true]{background:var(--bg);border-color:var(--border)}
+.workout-time small{font-size:.74rem;font-weight:540}
+.workout-time strong{grid-row:2;font-size:1.03rem;font-variant-numeric:tabular-nums;font-weight:680}
+.timer-action{grid-area:1/2/3/3;display:flex;align-items:center;gap:5px;color:var(--brand);font-weight:620;font-size:.84rem}
 .workout-rest-actions{gap:3px}
 .workout-rest-actions .icon-button{border-radius:12px;font-size:.89rem;padding:6px}
 .workout-rest-actions .icon-button:first-child{background:var(--tint)}
@@ -96,17 +99,22 @@
   .toast{bottom:calc(85px + env(safe-area-inset-bottom))}
   .home{gap:18px}
 }
+@media(max-width:680px), (min-width:881px) and (max-width:1040px){
+  .timer-action span{display:none}
+  .workout-time{column-gap:6px;padding-inline:7px}
+}
 @media(max-width:560px){
   .save-detail,.resume-detail{position:absolute;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px}
   .workout-bar .save-status{flex-direction:column;gap:1px;font-size:.70rem;line-height:1.2}
   .workout-bar .button{padding-inline:7px;gap:3px}
-  .workout-time{gap:5px}
   .workout-time strong{font-size:.92rem}
   .workout-time small{font-size:.7rem;margin-bottom:2px}
-  .rest-remaining{padding-left:12px}
 }
 @media(max-width:450px){
-  .workout-time svg{display:none}
+  .workout-time{column-gap:4px;padding-inline:6px}
+  .timer-action{grid-row:1;justify-self:end}
+  .timer-action svg{width:13px;height:13px}
+  .workout-time strong{grid-column:1/-1}
   .workout-rest-actions{gap:0}
   .workout-bar{gap:9px}
   .workout-bar .resume svg{display:none}
@@ -121,7 +129,7 @@
 @media(max-width:380px){
  .workout-bar{gap:6px;padding-inline:12px}
  .workout-time strong{font-size:.85rem}
- .rest-remaining{padding-left:6px}
+ .workout-time{padding-inline:4px;min-width:58px}
  .workout-bar .button{font-size:.8rem}
  .toolbar-links{gap:6px}
  .nav-item{font-size:.68rem}
