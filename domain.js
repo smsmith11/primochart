@@ -699,7 +699,10 @@ function validateDraft(draft, exerciseIds, routineIds) {
   requireBackup(record(draft) && isId(draft.id) && text(draft.name) && text(draft.notes)
     && (!draft.date || validDate(draft.date)) && (draft.routineId == null || routineIds.includes(draft.routineId))
     && optionalTimestamp(draft.startedAt) && optionalFlag(draft.dateExplicit)
+    && (draft.workoutElapsedMs == null || (Number.isSafeInteger(draft.workoutElapsedMs) && draft.workoutElapsedMs >= 0))
     && (draft.restUntil == null || Number.isSafeInteger(draft.restUntil))
+    && (draft.restRemainingMs == null || (draft.restUntil == null
+      && Number.isSafeInteger(draft.restRemainingMs) && draft.restRemainingMs > 0))
     && (draft.plannedCardioIds == null || listed(draft.plannedCardioIds, CARDIO_ACTIVITIES.map(item => item.id))));
   checkedIds(draft.entries);
   requireBackup(distinct(draft.entries.map(entry => entry.exerciseId)));
