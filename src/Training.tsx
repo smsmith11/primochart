@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
-  MEASUREMENTS, formatDuration, formatMeasurement, hasValidDraftEffort, makeWorkout,
+  MEASUREMENTS, formatDuration, formatMeasurement, datedDraft, effortStarted, makeWorkout,
   needsRepresentative, newDraftEntry, newEffort, today
 } from '../domain.js'
 import type { Log, ScreenProps } from './types'
@@ -29,10 +29,6 @@ function recorded(entry: Log, exercise: Log) {
   return makeWorkout({ name: '', entries: [{ ...entry, review: false }] }, [exercise]).entries[0]
 }
 
-function setStarted(effort: Log) {
-  return Object.values(effort.values).some(value => String(value ?? '').trim()) || String(effort.count ?? 1) !== '1'
-}
-
 function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => void}) {
   const value = effort.values.time?.quantity ?? effort.values.time
   const seconds = Math.max(0, Number(value || 0))
@@ -45,21 +41,38 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
     const time = !next.some(part => String(part)) ? '' : valid ? String(total) : next.join(':')
     update({ values: { ...effort.values, time }, timeParts: next })
   }
+  const invalid = parts.findIndex((part, i) => !/^\d*$/.test(part) || (i > 0 && Number(part) >= 60))
   return <div className="train-time">{['Hours', 'Minutes', 'Seconds'].map((label, i) =>
-    <label key={label}>{label}<input type="text" inputMode="numeric" maxLength={i ? 2 : 5} value={String(parts[i])} placeholder="0"
+    <label key={label}>{label}<input data-field={i === (invalid < 0 ? 2 : invalid) ? 'time' : undefined}
+      type="text" inputMode="numeric" maxLength={i ? 2 : 5} value={String(parts[i])} placeholder="0"
       onChange={event => edit(i, event.target.value)} /></label>)}</div>
 }
 
-type RemovedEffort = { draftId: string, exercise: Log, effort: Log, index: number, selected: boolean }
+type ReviewProblem = Error & { entryId?: string, effortId?: string, field?: string }
+type EntryChange = { restSeconds?: number, removed?: boolean, restoredDate?: string }
+type RemovedEffort = { draftId: string, date: string, exercise: Log, effort: Log, index: number, selected: boolean }
 type EffortFocus = { action: 'remove' } | { action: 'add' | 'restore', id: string }
 
-function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress }: {
-  state: Log, entry: Log, previous?: PreviousEntry, index: number, patch: (entry: Log, rest?: number) => void,
+function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress, problem }: {
+  state: Log, entry: Log, previous?: PreviousEntry, index: number, problem?: ReviewProblem,
+  patch: (entry: Log, change?: EntryChange) => void,
   rest: number, replace: () => void, remove: () => void, move: (index: number) => void, progress: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState<RemovedEffort>()
+  const [editingCount, setEditingCount] = useState<string | null>(null)
+  const focusedProblem = useRef<ReviewProblem | null>(null)
+  useLayoutEffect(() => {
+    if (!problem?.field || focusedProblem.current === problem) return
+    if (collapsed) {
+      setCollapsed(false)
+      return
+    }
+    focusedProblem.current = problem
+    const row = document.getElementById('effort-' + problem.effortId)
+    row?.querySelector<HTMLInputElement>('[data-field="' + problem.field + '"]')?.focus()
+  }, [problem, collapsed])
   const undoButton = useRef<HTMLButtonElement>(null)
   const exercise = state.exercises.find(item => item.id === entry.exerciseId)
   const canCopy = previous && previous.entry.measures.join() === exercise.measures.join()
@@ -69,13 +82,13 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   const hasReps = exercise.measures.includes('reps')
   const noun = hasReps ? 'set' : 'effort'
   let top: string | undefined
-  if (automatic && entry.efforts.some(setStarted)) {
+  if (automatic && entry.efforts.some(effortStarted)) {
     try { top = recorded(entry, exercise)?.selectedEffortId } catch { /* A partial row is valid while typing. */ }
   }
   function change(effort: Log, fields: Log, startRest = false) {
     setError('')
     const efforts = entry.efforts.map(current => current.id === effort.id ? { ...current, done: false, ...fields } : current)
-    patch({ ...entry, efforts, review: false }, startRest && state.settings.autoRest !== false ? rest : undefined)
+    patch({ ...entry, efforts, review: false }, startRest && state.settings.autoRest !== false ? { restSeconds: rest } : undefined)
   }
   function toggle(effort: Log) {
     try {
@@ -112,9 +125,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   function removeEffort(effort: Log, index: number) {
     const selected = effort.id === entry.selectedEffortId
     pendingFocus.current = { action: 'remove' }
-    setRemoved({ draftId: state.draft.id, exercise, effort, index, selected })
+    setRemoved({ draftId: state.draft.id, date: state.draft.date, exercise, effort, index, selected })
     patch({ ...entry, efforts: entry.efforts.filter(row => row.id !== effort.id),
-      selectedEffortId: selected ? null : entry.selectedEffortId })
+      selectedEffortId: selected ? null : entry.selectedEffortId }, { removed: true })
     setError('')
   }
   function restore(row: RemovedEffort) {
@@ -122,7 +135,8 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     const efforts = [...entry.efforts]
     efforts.splice(row.index, 0, row.effort)
     pendingFocus.current = { action: 'restore', id: row.effort.id }
-    patch({ ...entry, efforts, selectedEffortId: entry.selectedEffortId ?? (row.selected ? row.effort.id : null) })
+    patch({ ...entry, efforts, selectedEffortId: entry.selectedEffortId ?? (row.selected ? row.effort.id : null) },
+      { restoredDate: row.date })
     setRemoved(undefined)
     setError('')
   }
@@ -180,13 +194,15 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
                 const unit = unitFor(key, exercise)
                 const label = MEASUREMENTS[key].label + (unit ? ' (' + unit + ')' : '')
                 return <label key={key}>{label}
-                  <input type="text" inputMode={key === 'reps' ? 'numeric' : 'decimal'} maxLength={32}
+                  <input type="text" data-field={key} inputMode={key === 'reps' ? 'numeric' : 'decimal'} maxLength={32}
                     placeholder="—"
                     value={asInput(key, effort.values[key], exercise)}
                     onChange={event => change(effort, { values: { ...effort.values, [key]: event.target.value.replace(',', '.') } })} />
                 </label>
               })}
-              {hasReps && (!exercise.tracking || Number(effort.count) !== 1) && <label>Matching sets<input inputMode="numeric" type="text" maxLength={5}
+              {hasReps && (!exercise.tracking || Number(effort.count) !== 1 || editingCount === effort.id) &&
+                <label>Matching sets<input data-field="count" inputMode="numeric" type="text" maxLength={5}
+                onFocus={() => setEditingCount(effort.id)} onBlur={() => setEditingCount(null)}
                 value={effort.count ?? 1} onChange={event => change(effort, { count: event.target.value })} /></label>}
             </div>
             <button className="train-checkmark" aria-pressed={!!effort.done} aria-label={'Complete ' + exercise.name + ' ' + noun + ' ' + (i + 1)} onClick={() => toggle(effort)}><Check size={19} /></button>
@@ -286,7 +302,7 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
   return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={close}>
     {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
     {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id}
-      distanceUnit={request.distanceUnit} onCancel={close} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
+      workoutDate={separate ? undefined : draft.date || today()} distanceUnit={request.distanceUnit} onCancel={close} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
   </Sheet></div>
 }
 
@@ -296,6 +312,11 @@ function Workout(props: TrainingProps) {
   const target = state.routines.find(item => item.id === id)
   const initial = useRef(false)
   const [error, setError] = useState('')
+  const [problem, setProblem] = useState<ReviewProblem>()
+  const reviewAlert = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    if (problem && !problem.field) reviewAlert.current?.focus()
+  }, [problem])
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState('')
   const [selected, setSelected] = useState('')
@@ -327,19 +348,26 @@ function Workout(props: TrainingProps) {
     }
   }, [])
 
-  function update(next: Log) {
-    setError('')
-    const valid = next.cardioEntries?.length || hasValidDraftEffort(next, state.exercises)
-    const date = next.dateExplicit ? next.date : valid ? next.date || today() : ''
-    void save({ ...state, draft: { ...next, date } }).catch(problem => notify(problem.message))
+  function update(next: Log, change?: EntryChange) {
+    setProblem(undefined)
+    void save({ ...state, draft: datedDraft(next, state.exercises, change) }).catch(error => notify(error.message))
   }
-  function setEntries(entries: Log[]) { update({ ...draft, entries }) }
+  function setEntries(entries: Log[], removed = false) { update({ ...draft, entries }, { removed }) }
+  async function replaceWithNew(next: Log, exerciseId: string) {
+    if (next.draft?.id !== draft.id || !next.draft.entries.some(entry => entry.id === selected)) {
+      throw new Error('This workout changed. Reopen the exercise picker and try again.')
+    }
+    const entries = next.draft.entries.map(entry => entry.id === selected ? newDraftEntry(exerciseId) : entry)
+    const replacement = datedDraft({ ...next.draft, entries }, next.exercises, { removed: true })
+    await save({ ...next, draft: replacement }, 'Before replacing an exercise')
+    setProblem(undefined)
+  }
   function select(mode: string, id = '') { setSelected(id); setMode(mode) }
   function close() { select('') }
   function choose(ids: string[]) {
     const additions = ids.map(newDraftEntry)
     if (selected) {
-      setEntries(draft.entries.map(entry => entry.id === selected ? additions[0] : entry))
+      setEntries(draft.entries.map(entry => entry.id === selected ? additions[0] : entry), true)
     } else {
       setEntries([...draft.entries, ...additions])
     }
@@ -369,15 +397,15 @@ function Workout(props: TrainingProps) {
   const hasInput = draft.entries.length || draft.cardioEntries?.length
   const current = draft.entries.find(entry => entry.id === selected)
   const picked = state.exercises.find(item => item.id === current?.exerciseId)
-  const unmarked = draft.entries.flatMap(entry => entry.efforts).filter(effort => setStarted(effort) && !effort.done).length
-  const blank = draft.entries.filter(entry => !entry.efforts.some(setStarted)).length
+  const unmarked = draft.entries.flatMap(entry => entry.efforts).filter(effort => effortStarted(effort) && !effort.done).length
+  const skipped = draft.entries.filter(entry => !entry.efforts.some(effortStarted))
+  const withNotes = skipped.filter(entry => entry.notes.trim())
   function review() {
     try {
       const result = finishedWorkout(state)
       if (result.workouts.length) select('review')
-    } catch (problem) {
-      setError((problem as Error).message)
-      requestAnimationFrame(() => document.getElementById('train-problem')?.focus())
+    } catch (error) {
+      setProblem(error as ReviewProblem)
     }
   }
   return <div className="stack training">
@@ -394,9 +422,10 @@ function Workout(props: TrainingProps) {
     <div className="stack">{draft.entries.map((entry, index) =>
       <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
         previous={previousByExercise.get(entry.exerciseId)}
-        patch={(next, seconds) => update({ ...draft, entries: draft.entries.map(item => item.id === entry.id ? next : item),
-          ...(seconds ? freshRest(seconds, Date.now()) : {}) })}
-        replace={() => select(entry.efforts.some(setStarted) || entry.notes ? 'replace' : 'pick', entry.id)}
+        problem={problem?.entryId === entry.id ? problem : undefined}
+        patch={(next, change) => update({ ...draft, entries: draft.entries.map(item => item.id === entry.id ? next : item),
+          ...(change?.restSeconds ? freshRest(change.restSeconds, Date.now()) : {}) }, change)}
+        replace={() => select(entry.efforts.some(effortStarted) || entry.notes ? 'replace' : 'pick', entry.id)}
         remove={() => select('remove', entry.id)}
         move={next => setEntries(moved(draft.entries, index, next))}
         progress={() => go('progress', entry.exerciseId)} />
@@ -414,12 +443,12 @@ function Workout(props: TrainingProps) {
         <Plus size={16} />{activities.find(activity => activity.id === key)?.name}</button>)}
       {!!changed && <button className="button" onClick={() => select('saveRoutine')}><Copy size={17} />Save routine</button>}
     </div>
-    {error && <p className="train-error" id="train-problem" role="alert" tabIndex={-1}>{error}</p>}
+    {problem && <p ref={reviewAlert} className="train-error" id="train-problem" role="alert" tabIndex={-1}>{problem.message}</p>}
     <div className="train-title train-finish">
       <button className="button quiet danger" onClick={() => select('discard')}>Discard draft</button>
       <button className="button primary" disabled={!hasInput || busy} onClick={review}>Finish workout</button>
     </div>
-    {mode === 'pick' && <Picker {...props} used={exerciseIds} replace={!!selected} close={close} add={choose} />}
+    {mode === 'pick' && <Picker {...props} used={exerciseIds} replaceWithNew={selected ? replaceWithNew : undefined} close={close} add={choose} />}
     {mode === 'saveRoutine' && <RoutineEditor {...props} source={activeRoutine} ids={exerciseIds} fromDraft close={close} />}
     {mode === 'discard' && <Confirm title="Discard this workout?" action="Discard workout" close={close} accept={async () => {
       await save({ ...state, draft: null }, 'Before discarding a draft')
@@ -429,18 +458,19 @@ function Workout(props: TrainingProps) {
       <p>Start {target.name} with blank sets? A recovery copy of the current workout will be saved.</p>
     </Confirm>}
     {mode === 'remove' && <Confirm title={'Remove ' + picked?.name + '?'} action="Remove exercise" close={close}
-      accept={() => setEntries(draft.entries.filter(entry => entry.id !== selected))}><p>This removes its sets and notes from the current workout.</p></Confirm>}
+      accept={() => setEntries(draft.entries.filter(entry => entry.id !== selected), true)}><p>This removes its sets and notes from the current workout.</p></Confirm>}
     {mode === 'removeCardio' && <Confirm title={'Remove ' + attached?.name + '?'} action="Remove activity" close={close}
-      accept={() => update({ ...draft, cardioEntries: draft.cardioEntries.filter(item => item.id !== selected) })}><p>Remove this activity from the workout?</p></Confirm>}
+      accept={() => update({ ...draft, cardioEntries: draft.cardioEntries.filter(item => item.id !== selected) }, { removed: true })}><p>Remove this activity from the workout?</p></Confirm>}
     {mode === 'replace' && <Sheet title={'Replace ' + picked?.name + '?'} close={close}><div className="stack">
       <p>Choosing a replacement clears this exercise’s sets and notes in the current workout.</p>
       <button className="button" onClick={close}>Cancel</button>
       <button className="button primary" onClick={() => setMode('pick')}>Choose replacement</button>
     </div></Sheet>}
-    {mode === 'review' && <Confirm title="Review workout" action={unmarked ? 'Confirm all and finish' : 'Save workout'} close={close} accept={complete} danger={false}>
+    {mode === 'review' && <Confirm title="Review workout" action={unmarked ? 'Confirm all and finish' : 'Save workout'}
+      cancelLabel={withNotes.length ? 'Continue logging' : 'Cancel'} close={close} accept={complete} danger={false}>
       <div className="train-list">
         {draft.entries.map(entry => {
-          const efforts = entry.efforts.filter(setStarted)
+          const efforts = entry.efforts.filter(effortStarted)
           if (!efforts.length) return null
           const exercise = state.exercises.find(item => item.id === entry.exerciseId)
           return <div className="train-line" key={entry.id}><span><strong>{exercise.name}</strong>
@@ -449,7 +479,14 @@ function Workout(props: TrainingProps) {
         {draft.cardioEntries?.map(item => <p key={item.id}>{item.name} · {formatDuration(item.duration)}</p>)}
       </div>
       {!!unmarked && <p>{unmarked} {unmarked === 1 ? 'entry is' : 'entries are'} unchecked. Confirm that you completed every listed effort to save them all.</p>}
-      {!!blank && <small>{blank} unlogged {blank === 1 ? 'exercise' : 'exercises'} will be skipped.</small>}
+      {!!skipped.length && <small>{skipped.length} unlogged {skipped.length === 1 ? 'exercise' : 'exercises'} will be skipped.</small>}
+      {!!withNotes.length && <div className="train-list">
+        <p>We’ll keep these notes in your workout notes without counting any sets.</p>
+        {withNotes.map(entry => <div className="train-line" key={entry.id}><span>
+          <strong>{state.exercises.find(item => item.id === entry.exerciseId)?.name}</strong>
+          <small>{entry.notes}</small>
+        </span></div>)}
+      </div>}
     </Confirm>}
   </div>
 }

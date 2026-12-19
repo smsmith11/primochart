@@ -382,19 +382,28 @@ function hasValue(raw) {
   return hasText(record(raw) ? raw.quantity : raw);
 }
 
+export function effortStarted(effort) {
+  return Object.values(effort.values).some(hasValue) || (hasText(effort.count) && Number(effort.count) !== 1);
+}
+
 function makeEntry(input, exercise) {
   const efforts = [];
   for (const effort of input.efforts) {
-    const started = Object.values(effort.values).some(hasValue) || (hasText(effort.count) && Number(effort.count) !== 1);
-    if (!started) continue;
+    if (!effortStarted(effort)) continue;
     const values = {};
     for (const key of exercise.measures) {
       const raw = effort.values[key];
       if (!hasValue(raw) && !exercise.tracking && MASS.includes(key)) continue;
-      values[key] = typedValue(key, raw, exercise);
+      try {
+        values[key] = typedValue(key, raw, exercise);
+      } catch (error) {
+        throw Object.assign(error, { effortId: effort.id, field: key });
+      }
     }
     const count = Number(effort.count ?? 1);
-    if (!Number.isSafeInteger(count) || count < 1) throw new Error('Enter a positive whole number of matching sets.');
+    if (!Number.isSafeInteger(count) || count < 1) {
+      throw Object.assign(new Error('Enter a positive whole number of matching sets.'), { effortId: effort.id, field: 'count' });
+    }
     efforts.push({ id: effort.id, values, count });
   }
   if (!efforts.length) return null;
@@ -424,23 +433,37 @@ export function hasValidDraftEffort(draft, exercises) {
   });
 }
 
+// A temporary blank while correcting an input must not reset the date.
+// Only an explicit removal can release the last automatically assigned date.
+export function datedDraft(draft, exercises, { removed = false, restoredDate = '' } = {}) {
+  if (draft.dateExplicit || (draft.date && !removed)) return draft;
+  if (restoredDate && !draft.date) return { ...draft, date: restoredDate };
+  const valid = draft.cardioEntries?.length || hasValidDraftEffort(draft, exercises);
+  const date = valid ? draft.date || today() : '';
+  return date === draft.date ? draft : { ...draft, date };
+}
+
 export function makeWorkout(draft, exercises) {
+  const notes = draft.notes ? [draft.notes] : [];
   const catalog = new Map(exercises.map(exercise => [exercise.id, exercise]));
   const entries = draft.entries.flatMap(input => {
     const exercise = catalog.get(input.exerciseId);
     if (!exercise) throw new Error('An exercise is missing from this workout.');
     try {
       const entry = makeEntry(input, exercise);
+      if (!entry && hasText(input.notes)) notes.push(exercise.name + ' — ' + input.notes.trim());
       return entry ? [entry] : [];
     } catch (error) {
-      throw new Error(exercise.name + ' — ' + error.message);
+      throw Object.assign(new Error(exercise.name + ' — ' + error.message), {
+        effortId: error.effortId, field: error.field, entryId: input.id
+      });
     }
   });
   if (!entries.length && !draft.cardioEntries?.length) throw new Error('Log at least one completed exercise to finish the workout.');
   const date = draft.date || today();
   if (!validDate(date)) throw new Error('Enter a valid workout date.');
   return {
-    id: draft.id, name: draft.name.trim() || 'Workout', date, notes: draft.notes || '',
+    id: draft.id, name: draft.name.trim() || 'Workout', date, notes: notes.join('\n\n'),
     routineId: draft.routineId ?? null, recordedAt: new Date().toISOString(), entries
   };
 }

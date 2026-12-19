@@ -35,6 +35,7 @@ export function DraftRecovery({uid, log, save, saving, children}: {
 
   if (!pending) return <>{children}</>
   const candidate = recoverDraft(log, pending)
+  const withoutRoutine = pending.draft.routineId != null && candidate?.draft.routineId == null
   function dismiss() {
     forgetCheckpoint(pending.key, pending.raw)
     setCopies(copies.slice(1))
@@ -75,7 +76,8 @@ export function DraftRecovery({uid, log, save, saving, children}: {
           {candidate.draft.notes && <p>{candidate.draft.notes}</p>}
         </details>
         <p>Recovering replaces only the open workout. Your completed history stays the same.</p>
-        <button className="button primary" disabled={busy} onClick={restore}>{busy?'Saving…':'Recover device draft'}</button>
+        {withoutRoutine && <p>The linked routine is missing from your account. You can recover this workout and save it as a new routine later.</p>}
+        <button className="button primary" disabled={busy} onClick={restore}>{busy?'Saving…':withoutRoutine?'Recover without routine':'Recover device draft'}</button>
         <button className="button" onClick={()=>exportLog(candidate)}>Download with device edits</button>
       </> : <>
         <p>The workout may already be complete or the exercise library has changed. Download the device draft for reference before continuing.</p>
