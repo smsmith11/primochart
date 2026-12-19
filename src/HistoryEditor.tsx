@@ -1,9 +1,9 @@
-import {useId, useRef, useState} from 'react';
+import {useId, useLayoutEffect, useRef, useState} from 'react';
 import {Plus, Trash2, X} from 'lucide-react';
-import {MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
+import {formatDuration, MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
 import {focusAddedRow} from './setEntry';
 import {CardioForm, Confirm, Sheet} from './TrainingControls';
-import {correctEntry, removePerformance, shortDate, type HistoryRow} from './reportData';
+import {correctEntry, effortCardio, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
 
 type EditorProps = ScreenProps & {row:HistoryRow, close:() => void};
@@ -15,10 +15,33 @@ export function HistoryEditor(props: EditorProps) {
   const [deleting,setDeleting] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const [input,setInput] = useState(row.entry);
+  // Bind legacy entry-level cardio to the original effort before the user
+  // changes the representative effort. Its splits belong to that row.
+  const [input,setInput] = useState(() => row.entry?.cardio ? {
+    ...row.entry, efforts:row.entry.efforts.map((effort:any) => {
+      const cardio = effortCardio(row.entry,effort);
+      return cardio ? {...effort,cardio} : effort;
+    }), cardio:undefined
+  } : row.entry);
   const [invalid,setInvalid] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   const errorId = useId();
+  // Focus once in the same commit as the row change. A deferred callback
+  // would steal the next tap or keystroke from a field the user chose.
+  const [focus,requestFocus] = useState<{index:number} | {field:string}>();
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!form || !focus) return;
+    if ('field' in focus) {
+      const target = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input,textarea'))
+        .find(node => node.name === focus.field);
+      (target || form.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+    } else {
+      const row = form.querySelectorAll('fieldset')[focus.index];
+      if (row) focusAddedRow(row,row.querySelector('input'));
+      else form.querySelector<HTMLElement>('[data-add]')?.focus();
+    }
+  },[focus]);
   function assertCurrent() {
     if (row.workout && !sameRecord(state.workouts.find((w:any) => w.id === row.workout.id),row.workout)) throw new Error(stale);
     if (row.cardio && !sameRecord(state.cardio.find((c:any) => c.id === row.cardio.id),row.cardio)) throw new Error(stale);
@@ -38,14 +61,6 @@ export function HistoryEditor(props: EditorProps) {
     close();
     if (id === row.cardio?.id || (id === row.workout?.id && !next.workouts.some((w:any) => w.id === id))) go('history');
     notify('Entry deleted.');
-  }
-  function focusEffort(index:number) {
-    requestAnimationFrame(() => {
-      const rows = formRef.current?.querySelectorAll('fieldset');
-      const row = rows?.[Math.max(0,index)];
-      if (row) focusAddedRow(row, row.querySelector('input'));
-      else formRef.current?.querySelector<HTMLElement>('[data-add]')?.focus();
-    });
   }
   function editEffort(index:number, updates:any) {
     setInput({...input,efforts:input.efforts.map((item:any,i:number) => i === index ? {...item,...updates} : item)});
@@ -74,14 +89,12 @@ export function HistoryEditor(props: EditorProps) {
       });
       await submitChange({...state,workouts});
     } catch (problem) {
-      const field = validateIssue();
+      const issue = problem as Error & {effortId?:string, field?:string};
+      const field = issue.effortId && issue.field ? issue.effortId + '-' + issue.field : validateIssue();
       setBusy(false);
       setInvalid(field);
-      setError((problem as Error).message);
-      requestAnimationFrame(() => {
-        const input = Array.from(formRef.current?.querySelectorAll('input') || []).find(node => node.name === field);
-        (input || formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
-      });
+      setError(issue.message);
+      requestFocus({field});
     }
   }
   function inputMeta(field:string) {
@@ -89,6 +102,9 @@ export function HistoryEditor(props: EditorProps) {
   }
   const sets = input?.measures.includes('reps');
   const manual = input && needsRepresentative(input);
+  const removesWorkout = deleting && row.workout &&
+    !row.workout.entries.some((entry:any) => entry.id !== row.entry?.id) &&
+    !state.cardio.some(activity => activity.workoutId === row.workout.id && activity.id !== row.cardio?.id);
   let selected = '';
   if (input) {
     try { selected = correctEntry(row.workout,input,row.exercise).selectedEffortId; }
@@ -99,10 +115,12 @@ export function HistoryEditor(props: EditorProps) {
       <div className="report-scope stack">
         <p className="muted">{shortDate(row.date)}{row.exercise?.convention && ' · ' + row.exercise.convention}</p>
         {row.cardio ? <CardioForm item={row.cardio} activityId={row.cardio.activityId} distanceUnit={state.settings.distanceUnit}
-          onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
+          onBusyChange={setBusy} onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
             cardio.id === item.id ? {...cardio,...item} : cardio)})} /> :
           <form className="stack" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
-            {input.efforts.map((effort:any,index:number) => <fieldset className="report-set" key={effort.id}>
+            {input.efforts.map((effort:any,index:number) => {
+              const cardio = effortCardio(input,effort);
+              return <fieldset className="report-set" disabled={busy} key={effort.id}>
               <legend>{sets ? 'Set ' : 'Effort '}{index + 1} {selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
               <div className="report-numbers">
                 {input.measures.map((key:string) => {
@@ -121,6 +139,12 @@ export function HistoryEditor(props: EditorProps) {
                 <label>Matching {sets ? 'sets' : 'efforts'}<input type="text" inputMode="numeric" value={effort.count}
                   {...inputMeta(effort.id + '-count')} onChange={event => editEffort(index,{count:event.target.value})} /></label>
               </div>
+              {cardio?.splits != null && <label>Mile splits
+                <textarea rows={3} {...inputMeta(effort.id + '-splits')}
+                  value={Array.isArray(cardio.splits) ? cardio.splits.map(formatDuration).join('\n') : cardio.splits}
+                  onChange={event => editEffort(index,{cardio:{...cardio,splits:event.target.value}})} />
+                <small>Enter one time per mile or clear the splits if they no longer apply.</small>
+              </label>}
               <div className="report-line">
                 {manual && <label className="report-radio">
                   <input type="radio" {...inputMeta('representative')} checked={input.selectedEffortId === effort.id}
@@ -128,16 +152,16 @@ export function HistoryEditor(props: EditorProps) {
                 <button type="button" className="button quiet" onClick={() => {
                   setInput({...input, efforts:input.efforts.filter((item:any) => item.id !== effort.id),
                     selectedEffortId:input.selectedEffortId === effort.id ? null : input.selectedEffortId});
-                  setError(''); setInvalid(''); focusEffort(Math.min(index,input.efforts.length - 2));
+                  setError(''); setInvalid(''); requestFocus({index:Math.min(index,input.efforts.length - 2)});
                 }}><X size={15} />Remove {sets ? 'set' : 'effort'}</button>
               </div>
-            </fieldset>)}
-            <div><button type="button" className="button" data-add onClick={() => {
+            </fieldset>})}
+            <div><button type="button" className="button" data-add disabled={busy} onClick={() => {
               const effort = newEffort(input.efforts.at(-1), input.measures);
               setInput({...input,efforts:[...input.efforts,effort]});
-              setError(''); setInvalid(''); focusEffort(input.efforts.length);
+              setError(''); setInvalid(''); requestFocus({index:input.efforts.length});
             }}><Plus size={16} />Add {sets ? 'set' : 'effort'}</button></div>
-            <label>Exercise notes<textarea rows={2} maxLength={3000} value={input.notes} onChange={event => setInput({...input,notes:event.target.value})} /></label>
+            <label>Exercise notes<textarea disabled={busy} rows={2} maxLength={3000} value={input.notes} onChange={event => setInput({...input,notes:event.target.value})} /></label>
             {error && <p role="alert" tabIndex={-1} id={errorId} className="train-error">{error}</p>}
             <div className="actions">
               <button className="button primary" disabled={busy}>Save changes</button>
@@ -148,7 +172,12 @@ export function HistoryEditor(props: EditorProps) {
       </div>
     </Sheet>
     {deleting && <Confirm title={'Delete ' + row.name + '?'} action="Delete entry" close={() => setDeleting(false)} accept={remove}>
-      <p>This removes all recorded efforts and notes for this entry on {shortDate(row.date)}. Other entries and exercise definitions are kept. Earlier backups may still contain it.</p>
+      {removesWorkout ? <>
+        <p>This is the last entry in <strong>{row.workout.name}</strong> on {shortDate(row.date)}. Deleting it also removes the entire workout, its duration and all notes.</p>
+        {row.workout.notes && <div><strong>Workout notes that will be removed</strong>
+          <p className="report-notes">{row.workout.notes}</p></div>}
+      </> : <p>This removes all recorded efforts and notes for this entry on {shortDate(row.date)}. Other entries are kept.</p>}
+      <p>Exercise definitions are kept. Earlier backups may still contain this entry.</p>
     </Confirm>}
   </>;
 }
@@ -201,9 +230,9 @@ export function EditWorkout({workout, state, save, close, notify, go}:ScreenProp
   return <>
     <Sheet title="Edit workout" close={() => {if (!busy) close();}}>
       <form className="stack" onSubmit={submit}>
-        <label>Workout name<input name="name" required maxLength={100} defaultValue={workout.name} /></label>
-        <label>Workout date<input name="date" type="date" required defaultValue={workout.date} /></label>
-        <label>Workout notes<textarea name="notes" maxLength={3000} defaultValue={workout.notes} /></label>
+        <label>Workout name<input disabled={busy} name="name" required maxLength={100} defaultValue={workout.name} /></label>
+        <label>Workout date<input disabled={busy} name="date" type="date" required defaultValue={workout.date} /></label>
+        <label>Workout notes<textarea disabled={busy} name="notes" maxLength={3000} defaultValue={workout.notes} /></label>
         {error && <p role="alert" className="train-error">{error}</p>}
         <div className="actions"><button className="button primary" disabled={busy}>Save changes</button>
           <button className="button" type="button" disabled={busy} onClick={close}>Cancel</button></div>

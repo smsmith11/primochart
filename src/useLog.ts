@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from './auth'
-import { saveLog, watchLog } from './cloud'
+import { saveLog, watchLog, type DamagedLog } from './cloud'
 import { checkpoint, checkpointKey, forgetCheckpoint } from './pendingDraft'
 import { rebaseDraft, sameWorkout } from './log-parts'
 import { recordFailure } from './diagnostics'
@@ -13,7 +13,7 @@ type Batch = {
   before?: Log
   requests: {resolve:()=>void, reject:(error:Error)=>void}[]
 }
-type Failure = {message:string, conflict:boolean, closing?:boolean, confirmedAction?:boolean}
+type Failure = {message:string, conflict:boolean, closing?:boolean, confirmedAction?:boolean, damaged?:DamagedLog}
 
 // One active session per mounted account. Only acknowledged versions become
 // bases for writes. Edits during a transaction go into the next batch.
@@ -24,6 +24,7 @@ export function useLog(uid:string) {
   const [failure,setFailure] = useState<Failure|null>(null)
   const [attempt,reconnect] = useState(0)
   const [remoteVersion,setRemoteVersion] = useState(0)
+  const [resetVersion,setResetVersion] = useState(0)
   const [workoutVersion,setWorkoutVersion] = useState(0)
   const session = useRef<{save:Save,flush:()=>void,retry:()=>void,reload:()=>void}|null>(null)
   useEffect(()=>{
@@ -41,7 +42,7 @@ export function useLog(uid:string) {
     const timeout = window.setTimeout(()=>{
       if (revision === undefined) setFailure({message:'Still waiting for your workout log. Check your connection and try again.',conflict:false})
     },12000)
-    function fail(error:unknown) {
+    function fail(error:unknown, damaged?:DamagedLog) {
       if (disposed) return
       window.clearTimeout(timeout)
       blocked = true
@@ -55,13 +56,14 @@ export function useLog(uid:string) {
         next.requests = []
         setLog(next.log)
       }
-      setFailure({message:errorMessage(error),conflict,closing:(error as any)?.code==='log/delete-incomplete',
+      setFailure({message:errorMessage(error),conflict,damaged,closing:(error as any)?.code==='log/delete-incomplete',
         confirmedAction:!!next?.reason})
       setSaving(false)
     }
     function receive(data:Log, version:string, discardLocal=false) {
       if (revision!==undefined) {
         setRemoteVersion(value=>value+1)
+        if (discardLocal) setResetVersion(value=>value+1)
         // Preferences and history can refresh while a workout form is open.
         // Undo relies on the identity of the unchanged exercise definition.
         if (!discardLocal && base && sameWorkout(base,data) && JSON.stringify(base.groups)===JSON.stringify(data.groups)) {
@@ -89,6 +91,8 @@ export function useLog(uid:string) {
     const unsubscribe = watchLog(uid,(data,version)=>{
       window.clearTimeout(timeout)
       if (version === revision) return
+      // An invalid first snapshot may have been repaired in another window.
+      if (revision === undefined && !next) blocked = false
       if (working || next || blocked) {
         newerCopy = {log:data, revision:version}
         wake?.()
@@ -234,5 +238,5 @@ export function useLog(uid:string) {
   },[uid,attempt])
   const save:Save = useCallback((data,reason)=>session.current?.save(data,reason) ??
     Promise.reject(new Error('Sign in again to save.')),[])
-  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion, workoutVersion}
+  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion, workoutVersion, resetVersion}
 }

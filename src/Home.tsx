@@ -48,10 +48,14 @@ export function Home(props:ScreenProps & {account:Account}) {
       </section>
       <section className="card">
         <div className="row"><h2>Saved routines</h2><button className="text-link" onClick={()=>go('routines')}>Manage <ChevronRight size={16}/></button></div>
-        {state.routines.slice(0,4).map(item=><div className="list-link" key={item.id}>
-          <button className="link-info" onClick={()=>go('routines',item.id)}><FolderOpen/><span><strong>{item.name}</strong><small>{item.exerciseIds.length} exercises</small></span></button>
-          <button className="text-link" onClick={()=>go('workout',item.id)} aria-label={'Start '+item.name}>Start <ArrowRight size={16}/></button>
-        </div>)}
+        {state.routines.slice(0,4).map(item=>{
+          const active=state.exercises.some(exercise=>!exercise.archived && item.exerciseIds.includes(exercise.id))
+          return <div className="list-link" key={item.id}>
+            <button className="link-info" onClick={()=>go('routines',item.id)}><FolderOpen/><span><strong>{item.name}</strong>
+              <small>{active ? item.exerciseIds.length+(item.exerciseIds.length===1?' exercise':' exercises') : 'Add or restore an exercise to start'}</small></span></button>
+            <button className="text-link" disabled={!active} onClick={()=>go('workout',item.id)} aria-label={'Start '+item.name}>Start <ArrowRight size={16}/></button>
+          </div>
+        })}
         {!state.routines.length && <p className="empty-copy">Save an exercise list to start your next session in one tap.</p>}
         <button className="text-link add-routine" onClick={()=>go('routines','new')}><Plus size={17}/>New routine</button>
       </section>

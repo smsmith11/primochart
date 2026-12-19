@@ -2,7 +2,7 @@ import { deleteUser } from 'firebase/auth'
 import { active, app, auth, emulate, failure, reauthenticate } from './auth'
 import {
   collection, connectFirestoreEmulator, doc, getDocFromServer, getDocsFromServer, getFirestore,
-  onSnapshot, runTransaction,
+  onSnapshot, runTransaction, type DocumentData,
 } from 'firebase/firestore'
 import { createState } from '../domain.js'
 import { logChanges, prepareLogSave, readManifest, unpackLog, type LogBase } from './log-parts'
@@ -18,8 +18,10 @@ type Confirmed = LogBase & { revision: string }
 const confirmed = new Map<string, Confirmed>()
 const ownWrites = new Set<string>()
 
+export type DamagedLog = {uid:string, records:Record<string,DocumentData>}
+
 export function watchLog(
-  uid: string, receive: (data: Log, revision: string) => void, report: (error: unknown) => void,
+  uid: string, receive: (data: Log, revision: string) => void, report: (error: unknown, damaged?: DamagedLog) => void,
 ) {
   active(uid)
   let disposed = false
@@ -55,7 +57,13 @@ export function watchLog(
       confirmed.set(uid, { log, source: log, revision, hashes })
       receive(log, revision)
     } catch (error) {
-      if (visible() && current === sequence) report(error)
+      if (visible() && current === sequence) {
+        // Only a verified, server-sourced, unreadable log qualifies for repair.
+        // A connection or permissions error must never offer to replace data.
+        if ((error as any)?.code === 'log/invalid' && lastSeen === undefined) {
+          report(error, {uid, records:Object.fromEntries(snapshot.docs.map(item=>[item.id,item.data()]))})
+        } else report(error)
+      }
     }
   }, async error => {
     if (!visible()) return
@@ -75,6 +83,39 @@ export function watchLog(
     stop()
     confirmed.delete(uid)
   }
+}
+
+// Firestore maps can arrive in a different key order on a fresh read.
+function recordText(item?:DocumentData) {
+  return JSON.stringify(item, (_,value)=>value && typeof value==='object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])) : value)
+}
+
+// This path is available before a usable revision exists. Check every reviewed
+// part, including the manifest, in one transaction so a concurrent repair wins.
+export async function repairLog(uid:string, damaged:DamagedLog, data:Log) {
+  active(uid)
+  if (damaged.uid !== uid || !Object.keys(damaged.records).length) throw failure('log/conflict')
+  const {parts, hashes} = await prepareLogSave(data)
+  const ids = new Set(['manifest', ...Object.keys(damaged.records), ...parts.keys()])
+  if (ids.size > 500 || parts.size > 450) throw failure('log/large')
+  const records = logRef(uid)
+  const revision = crypto.randomUUID()
+  await runTransaction(db, async tx => {
+    const current = await Promise.all([...ids].map(id => tx.get(doc(records,id))))
+    active(uid)
+    for (const item of current) {
+      const prior = Object.hasOwn(damaged.records,item.id) ? damaged.records[item.id] : undefined
+      if (recordText(item.data()) !== recordText(prior)) throw failure('log/conflict')
+    }
+    for (const item of current) {
+      if (item.id === 'manifest') continue
+      const payload = parts.get(item.id)
+      if (payload !== undefined) tx.set(item.ref, {payload})
+      else if (item.exists()) tx.delete(item.ref)
+    }
+    tx.set(doc(records,'manifest'), {revision, hashes})
+  })
 }
 
 export async function saveLog(uid: string, next: Log, expectedRevision: string, recoveryReason?: string, before?: Log) {

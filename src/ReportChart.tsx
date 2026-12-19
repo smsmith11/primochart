@@ -142,7 +142,8 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
       </div>;
     })}</div>
     <div className="report-chart-legend report-trends">
-      <span className="rp-improved">Improved</span><span className="rp-declined">Declined</span>
+      {series.every(item => item.neutral) ? <span className="rp-changed">Up or down</span> :
+        <><span className="rp-improved">Improved</span><span className="rp-declined">Declined</span></>}
       <span className="rp-equal">No change</span><span className="rp-first">First or changed conditions</span>
     </div>
     <details><summary>Plotted workouts ({total})</summary>
