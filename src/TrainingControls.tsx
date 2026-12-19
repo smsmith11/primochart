@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
+import { useCardioTracking } from './useCardioTracking'
+import type { ScreenProps } from './types'
 import './training.css'
 import './reorder.css'
 import { localWorkoutTime } from './healthSteps'
@@ -232,6 +234,8 @@ type CardioProps = {
   linked?: boolean
   workoutDate?: string
   separate?: boolean
+  guardNavigation?: ScreenProps['guardNavigation']
+  onBusyChange?: (busy: boolean) => void
   onCancel: () => void
   onSave: (item: any) => Promise<void> | void
 }
@@ -239,14 +243,20 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate, separate, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? activity.environments[0])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [tracking, setTracking] = useState(false)
+  const tracker = useCardioTracking()
+  const tracking = tracker.status !== 'idle'
+  const [captured, setCaptured] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  const [pendingLeave, setPendingLeave] = useState<() => void>()
+  const splitInput = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
   const attach = !separate && (linked || !!item?.workoutId)
+  const dateMode = attach ? 'linked' : item || captured ? 'existing' : 'new'
   const [date, setDate] = useState(() => (attach && workoutDate) || item?.date || today())
   const activityDate = attach && workoutDate ? workoutDate : date
   const [details, setDetails] = useState(!!item)
@@ -263,18 +273,62 @@ export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate
   const splits = ['walking', 'jogging', 'running'].includes(activityId)
   const gps = !item && outdoorTracking.has(activityId) && environment === 'Outdoor'
   const motion = !item && stepTracking.has(activityId)
+
+  // Keep a recording in this form until it is saved or explicitly discarded.
+  // Intercept the app's navigation and let the browser warn on reload/close.
+  const protect = !busy && (tracking || captured)
+  useLayoutEffect(() => {
+    if (!protect || !guardNavigation) return
+    const guard = (leave: () => void) => {
+      tracker.pause()
+      setReplacing(false)
+      setPendingLeave(() => leave)
+    }
+    guardNavigation.current = guard
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      if (guardNavigation.current === guard) guardNavigation.current = null
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [protect, guardNavigation, tracker.pause])
+
+  function applyRecording() {
+    const totals = tracker.finish()
+    const distance = Number((totals.distanceMeters / (km ? 1000 : 1609.344)).toFixed(4))
+    const gpsTotal = tracker.mode === 'gps'
+    setDuration(formatDuration(totals.elapsedSeconds))
+    setValues(previous => ({
+      ...previous,
+      distance: gpsTotal ? (distance ? String(distance) : '') : captured ? '' : previous.distance,
+      steps: !gpsTotal ? String(totals.steps) : captured ? '' : previous.steps ?? '',
+    }))
+    if (captured && splitInput.current) splitInput.current.value = ''
+    if (!gpsTotal) setDetails(true)
+    setCaptured(true)
+    tracker.reset()
+  }
+  function reviewRecording() {
+    setPendingLeave(undefined)
+    if (captured) {
+      tracker.pause()
+      setReplacing(true)
+    } else applyRecording()
+  }
   function input(key: string) {
     const field = CARDIO_FIELDS[key]
     const unit = key === 'distance' && km ? 'km' : field.unit
     return <label key={key}>{field.label}{unit && ' (' + unit + ')'}
-      <input type="text" inputMode={field.step === '1' ? 'numeric' : 'decimal'} maxLength={32}
+      <input disabled={busy} type="text" inputMode={field.step === '1' ? 'numeric' : 'decimal'} maxLength={32}
         value={values[key] ?? ''} onChange={event => setValues({ ...values, [key]: event.target.value })} />
     </label>
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || tracking || importingSteps) return
-    setBusy(true)
     try {
       const form = new FormData(event.currentTarget)
       const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value).trim().replace(',', '.')]))
@@ -287,10 +341,14 @@ export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate
         duration: elapsedSeconds(String(form.get('duration'))), date: activityDate,
         fields, notes: form.get('notes'), splits: form.get('splits')
       })
+      setBusy(true)
+      onBusyChange?.(true)
+      if (guardNavigation) guardNavigation.current = null
       await onSave(cardio)
     } catch (problem) {
       setError((problem as Error).message)
       setBusy(false)
+      onBusyChange?.(false)
     }
   }
   const primary = fields.filter(key => ['distance', 'distanceMeters', 'floors', 'poolLength', 'poolLengths', 'jumps', 'intervals'].includes(key))
@@ -299,43 +357,61 @@ export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate
     catch { return 0 }
   }
   return <><form onSubmit={submit} className="stack train-form">
-    {activityId === 'custom' && <label>Activity name<input maxLength={100} name="name" defaultValue={item?.name} required /></label>}
+    {activityId === 'custom' && <label>Activity name<input disabled={busy} maxLength={100} name="name" defaultValue={item?.name} required /></label>}
     <div className="train-columns">
-      {activity.environments.length > 1 && <label>Environment<select disabled={tracking} value={environment} onChange={event => setEnvironment(event.target.value)}>
+      {activity.environments.length > 1 && <label>Environment<select disabled={busy || tracking} value={environment} onChange={event => setEnvironment(event.target.value)}>
         {activity.environments.map(option => <option key={option}>{option}</option>)}
       </select></label>}
-      {!attach && <label>Date<input type="date" name="date" value={date} onChange={event => setDate(event.target.value)} required /></label>}
-      <label>Duration<input required name="duration" value={duration} onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
+      {!attach && <label>Date<input disabled={busy} type="date" name="date" value={date} onChange={event => setDate(event.target.value)} required /></label>}
+      <label>Duration<input disabled={busy} required name="duration" value={duration} onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
       {primary.map(input)}
     </div>
-    <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} setPending={setTracking} apply={totals => {
-      setDuration(formatDuration(totals.duration))
-      setValues(values => ({
-        ...values,
-        ...(totals.distance === undefined ? {} : { distance: totals.distance }),
-        ...(totals.steps === undefined ? {} : { steps: String(totals.steps) }),
-      }))
-      if (totals.steps !== undefined) setDetails(true)
-    }} />
+    <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} tracking={tracker} apply={reviewRecording} disabled={busy} />
     {fields.includes('steps') && <div className="actions">
       <button className="button" type="button" disabled={busy || tracking} onClick={() => setImportingSteps(true)}>Import Steps</button>
     </div>}
     <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
-      {splits && <label>Mile splits<textarea rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
+      {splits && <label>Mile splits<textarea disabled={busy} ref={splitInput} rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
     </details>
-    <label>Notes<textarea name="notes" rows={2} maxLength={3000} defaultValue={item?.notes} /></label>
+    <label>Notes<textarea disabled={busy} name="notes" rows={2} maxLength={3000} defaultValue={item?.notes} /></label>
     {error && <p className="train-error" role="alert">{error}</p>}
     <div className="actions">
       <button className="button primary" type="submit" disabled={busy || tracking}>{busy ? 'Saving…' : separate ? 'Save separately' : item ? 'Save changes' : attach ? 'Add to workout' : 'Save cardio'}</button>
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>
+    {pendingLeave && <Sheet title="Leave this activity?" close={() => setPendingLeave(undefined)}>
+      <div className="stack">
+        <p>{tracking ? 'Tracking is paused. You can continue or review the totals before saving.' : 'Your totals have not been saved yet.'}</p>
+        {tracker.elapsedSeconds > 0 && <strong>{formatDuration(tracker.elapsedSeconds)} · {tracker.mode === 'gps'
+          ? (tracker.distanceMeters / (km ? 1000 : 1609.344)).toFixed(2) + (km ? ' km' : ' mi')
+          : tracker.steps + ' steps'}</strong>}
+        <div className="actions">
+          {tracker.status === 'paused' ? <button className="button" onClick={() => {
+            setPendingLeave(undefined)
+            void tracker.resume()
+          }}>Resume tracking</button> : <button className="button" onClick={() => setPendingLeave(undefined)}>Keep editing</button>}
+          {tracker.elapsedSeconds > 0 && <button className="button primary" onClick={reviewRecording}>Use tracked totals</button>}
+          <button className="button danger" onClick={() => {
+            if (guardNavigation) guardNavigation.current = null
+            tracker.reset()
+            setCaptured(false)
+            setPendingLeave(undefined)
+            pendingLeave()
+          }}>Discard and leave</button>
+        </div>
+      </div>
+    </Sheet>}
+    {replacing && <Confirm title="Replace tracked totals?" action="Replace totals" close={() => setReplacing(false)} accept={applyRecording}>
+      <p>This replaces the previous duration, distance, steps and mile splits with this recording. Your notes stay on the form.</p>
+    </Confirm>}
     {importingSteps && <Sheet title="Import Steps" close={() => setImportingSteps(false)}>
-      <HealthStepsImport workoutDate={activityDate} linked={attach} suggestedDuration={durationForImport()} apply={(steps, { start, end }) => {
+      <HealthStepsImport workoutDate={activityDate} dateMode={dateMode} suggestedDuration={durationForImport()} apply={(steps, { start, end }, changeDate) => {
         setValues(values => ({ ...values, steps: String(steps) }))
         if (!duration.trim()) setDuration(formatDuration((Date.parse(end) - Date.parse(start)) / 1000))
-        if (!attach && !item) setDate(localWorkoutTime(new Date(start)).slice(0, 10))
+        if (dateMode === 'new' || changeDate) setDate(localWorkoutTime(new Date(start)).slice(0, 10))
+        setCaptured(true)
         setDetails(true)
         setImportingSteps(false)
       }} />

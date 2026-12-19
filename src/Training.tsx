@@ -241,17 +241,27 @@ function CardioChoices({ choose }: {choose: (id: string) => void}) {
 }
 
 function Cardio(props: ScreenProps) {
-  const { id, state, save, go, back, notify } = props
+  const { id, state, save, go, back, notify, guardNavigation } = props
   const [selected, setSelected] = useState(id)
+  const submitted = useRef<string | null>(null)
+  // A response belongs to one particular form, even when the user opens
+  // the same type of activity again before the first save completes.
+  useLayoutEffect(() => () => { submitted.current = null }, [selected])
   const activity = activities.find(item => item.id === selected)
-  const close = () => { if (id || !selected) back(); else setSelected('') }
+  function leave() {
+    submitted.current = null
+    if (id || !selected) back()
+    else setSelected('')
+  }
+  const close = () => guardNavigation?.current ? guardNavigation.current(leave) : leave()
   return <div className="stack training"><div><button className="button quiet" onClick={close}><ArrowLeft size={16} />Back</button></div>
     <h1>{activity?.name || 'Log cardio'}</h1>
     <section className="card">{activity ?
-      <CardioForm activityId={activity.id} distanceUnit={state.settings.distanceUnit} onCancel={close} onSave={async item => {
+      <CardioForm activityId={activity.id} distanceUnit={state.settings.distanceUnit} guardNavigation={guardNavigation} onCancel={close} onSave={async item => {
+        submitted.current = item.id
         await save({ ...state, cardio: [...state.cardio, item] }, 'Before logging cardio')
         notify('Cardio saved.')
-        go('history', item.id)
+        if (submitted.current === item.id) go('history', item.id)
       }} /> : <CardioChoices choose={setSelected} />}</section>
   </div>
 }
@@ -277,6 +287,13 @@ type TrainingProps = ScreenProps & { openCardio: (request:CardioRequest) => void
 // screen. Read the newest draft when adding totals, without replacing its sets.
 export function WorkoutCardio({state, save, request, close, notify}:ScreenProps & {request:CardioRequest, close:()=>void}) {
   const [selected,setSelected] = useState(request.activityId)
+  const [saving, setSaving] = useState(false)
+  const guard = useRef<((leave: () => void) => void) | null>(null)
+  const requestClose = () => {
+    if (saving) return
+    if (guard.current) guard.current(close)
+    else close()
+  }
   const activity = activities.find(item => item.id === selected)
   const {draft} = state
   const {original} = request
@@ -299,10 +316,10 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
     }
     close()
   }
-  return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={close}>
+  return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={requestClose}>
     {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
-    {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id}
-      workoutDate={separate ? undefined : draft.date || today()} distanceUnit={request.distanceUnit} onCancel={close} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
+    {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id} guardNavigation={guard} onBusyChange={setSaving}
+      workoutDate={separate ? undefined : draft.date || today()} distanceUnit={request.distanceUnit} onCancel={requestClose} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
   </Sheet></div>
 }
 

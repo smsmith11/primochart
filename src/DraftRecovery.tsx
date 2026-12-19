@@ -1,13 +1,47 @@
 import {useEffect, useState, type ReactNode} from 'react'
+import {draftSummary} from './backupReview'
+import {formatDuration, effortStarted} from '../domain.js'
 import {AccessFrame} from './Access'
 import {download, exportLog} from './Data'
 import {forgetCheckpoint, pendingDrafts, recoverDraft} from './pendingDraft'
 import type {Log, ScreenProps} from './types'
 
-function summary(draft: Log) {
-  const sets = draft.entries.reduce((count, entry) => count + entry.efforts.length, 0)
-  return [draft.name || 'Workout', draft.date, sets + (sets === 1 ? ' set' : ' sets'),
-    draft.cardioEntries?.length ? draft.cardioEntries.length + ' cardio' : ''].filter(Boolean).join(' · ')
+function DraftDetails({log, device=false}:{log:Log,device?:boolean}) {
+  const draft = log.draft
+  return <div>
+    <strong>{device ? 'On this device' : 'In your account'}</strong>
+    {draft ? <>
+      <p>{draftSummary(draft,log.exercises)}</p>
+      <details><summary>{device ? 'Review device edits' : 'Review account draft'}</summary>
+        {draft.entries.map(entry => {
+          const exercise = log.exercises.find(item => item.id === entry.exerciseId)
+          return <div key={entry.id}>
+            <strong>{exercise.name}</strong>
+            {entry.efforts.map(effort => <p key={effort.id}>
+              {!effortStarted(effort) ? 'Blank row' : <>
+                {Number(effort.count)>1 && effort.count+' × '}
+                {exercise.measures.map(key => {
+                  const value = effort.values[key]
+                  const unit = value?.unit || (['weight','assistance'].includes(key) ? exercise.unit :
+                    key === 'distance' ? exercise.distanceUnit : key === 'time' ? 's' : key)
+                  return String(value?.quantity ?? value ?? '–') + ' ' + unit
+                }).join(' × ')}
+              </>}
+            </p>)}
+            {entry.notes && <p>{entry.notes}</p>}
+          </div>
+        })}
+        {draft.cardioEntries?.map(item=><div key={item.id}>
+          <strong>{item.name} · {formatDuration(item.duration)}</strong>
+          {item.fields.steps != null && <p>{item.fields.steps} steps</p>}
+          {item.fields.distance != null && <p>{item.fields.distance} mi</p>}
+          {item.fields.distanceMeters != null && <p>{item.fields.distanceMeters} m</p>}
+          {item.notes && <p>{item.notes}</p>}
+        </div>)}
+        {draft.notes && <p>Workout notes · {draft.notes}</p>}
+      </details>
+    </> : <p>No open workout</p>}
+  </div>
 }
 
 // Only consult this device after receiving the verified account's server log.
@@ -60,21 +94,8 @@ export function DraftRecovery({uid, log, save, saving, children}: {
       <p>This device has changes from {new Date(pending.savedAt).toLocaleString()} that differ from your account.</p></header>
     <div className="stack">
       {candidate ? <>
-        <div><strong>On this device</strong><p>{summary(candidate.draft)}</p></div>
-        <div><strong>In your account</strong><p>{log.draft ? summary(log.draft) : 'No open workout'}</p></div>
-        <details><summary>Review device edits</summary>
-          {candidate.draft.entries.map(entry => {
-            const exercise = log.exercises.find(item => item.id === entry.exerciseId)
-            return <p key={entry.id}><strong>{exercise.name}</strong> {entry.efforts.map(effort =>
-              exercise.measures.map(key => {
-                const value = effort.values[key]
-                const unit = value?.unit || (['weight','assistance'].includes(key) ? exercise.unit :
-                  key === 'distance' ? exercise.distanceUnit : key === 'time' ? 's' : key)
-                return String(value?.quantity ?? value ?? '–') + ' ' + unit
-              }).join(' × ')).join(' / ')}</p>
-          })}
-          {candidate.draft.notes && <p>{candidate.draft.notes}</p>}
-        </details>
+        <DraftDetails log={candidate} device/>
+        <DraftDetails log={log}/>
         <p>Recovering replaces only the open workout. Your completed history stays the same.</p>
         {withoutRoutine && <p>The linked routine is missing from your account. You can recover this workout and save it as a new routine later.</p>}
         <button className="button primary" disabled={busy} onClick={restore}>{busy?'Saving…':withoutRoutine?'Recover without routine':'Recover device draft'}</button>

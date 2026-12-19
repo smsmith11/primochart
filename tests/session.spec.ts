@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', {name, exact:true})
+const accountIds = new WeakMap<Page,string>()
 const home = (page:Page) => page.getByRole('heading', {name:/, Jordan$/})
 
 test.beforeEach(async ({ page, request }) => {
@@ -11,6 +13,7 @@ test.beforeEach(async ({ page, request }) => {
     headers: { Authorization: 'Bearer owner' }, data: { email, password, emailVerified:true }
   })
   expect(user.ok()).toBe(true)
+  accountIds.set(page,(await user.json()).localId)
   await page.context().route('**/*', route =>
     new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort())
   await page.goto('/')
@@ -390,4 +393,97 @@ test('a conflicting device draft cannot silently overwrite an updated cloud work
   await other.reload()
   await button(other,'Resume workout').click()
   await expect(other.getByLabel('Workout name')).toHaveValue('Cloud edit')
+})
+
+
+async function backup(page:Page) {
+  await button(page,'Profile and settings').click()
+  const download=page.waitForEvent('download')
+  await button(page,'Export backup').click()
+  return JSON.parse(await readFile(await (await download).path(),'utf8'))
+}
+
+test('a backup restores a paused timer and recovery compares matching sets, notes and empty rows',async ({page})=>{
+  await button(page,'Start workout').click()
+  await button(page,'Add exercises').click()
+  for (const name of [/Bench press/,/Calf raise/]) await page.getByRole('checkbox',{name}).check()
+  await button(page,'Add selected (2)').click()
+  await page.getByLabel('Weight (lb)',{exact:true}).first().fill('60')
+  await page.getByLabel('Reps',{exact:true}).first().fill('25')
+  await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
+  const archive=await backup(page)
+  archive.savedAt='2025-02-01T12:10:00Z'
+  archive.data.draft.startedAt='2025-02-01T12:00:00Z'
+  await page.locator('input[accept*="json"]').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(archive))})
+  const modal=page.getByRole('dialog',{name:'Review your import'})
+  await expect(modal).toContainText('Workout timer will restore paused at 10:00')
+  await button(page,'Replace workout log').click()
+  await expect(button(page,'Resume workout timer')).toBeVisible()
+  await expect(page.getByRole('timer',{name:'Elapsed workout time'})).toHaveText('10:00')
+  const data=(await backup(page)).data
+  const draft=data.draft
+  const uid=accountIds.get(page)!
+  expect(uid).toBeTruthy()
+  draft.entries[0].efforts[0].count=4
+  draft.entries[0].notes='Remember the grip'
+  await page.evaluate(({uid,draft,data})=>{
+    const definitions=JSON.stringify(draft.entries.map(entry=>{
+      const e=data.exercises.find(item=>item.id===entry.exerciseId)
+      return [e.id,e.configurationId,e.unit,e.distanceUnit]
+    }))
+    localStorage.setItem('liftfolio:pending:'+encodeURIComponent(uid)+':example',JSON.stringify({
+      draft,definitions,datasetId:data.datasetId,savedAt:Date.now()
+    }))
+  },{uid,draft,data})
+  await page.reload()
+  await expect(page.getByText(/4 sets · 1 blank row/)).toBeVisible()
+  await expect(page.getByText(/1 set · 1 blank row/)).toBeVisible()
+  await page.getByText('Review device edits').click()
+  await expect(page.getByText('Remember the grip')).toBeVisible()
+  await expect(page.getByText(/4 × 60 lb × 25 reps/)).toBeVisible()
+  await page.getByText('Review account draft').click()
+  await expect(page.getByText('60 lb × 25 reps',{exact:true})).toBeVisible()
+  await button(page,'Keep cloud copy and discard device edits').click()
+  await expect(home(page)).toBeVisible()
+})
+
+test('remote preferences preserve unfinished forms outside Workout',async({page,context})=>{
+  await button(page,'Log cardio').click()
+  await page.getByRole('button',{name:/^Running/}).click()
+  await page.getByLabel('Duration').fill('20')
+  await button(page,'Save cardio').click()
+  await expect(page.getByRole('heading',{name:'Running'})).toBeVisible()
+  const other=await context.newPage()
+  await other.goto('/')
+  await button(other,'Profile and settings').click()
+  async function change(appearance:string) {
+    await button(other,'Profile and preferences').click()
+    await other.getByLabel('Appearance').selectOption(appearance)
+    await button(other,'Save preferences').click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme',appearance)
+  }
+  await button(page,'Exercises').click()
+  await button(page,'New exercise').click()
+  await page.getByLabel('Exercise name').fill('Incline curl')
+  await change('dark')
+  await expect(page.getByLabel('Exercise name')).toHaveValue('Incline curl')
+  await button(page,'Cancel').click()
+  await button(page,'History').click()
+  await page.getByRole('button',{name:/Edit entry for Running/}).click()
+  await page.getByLabel('Notes',{exact:true}).fill('Keep my note')
+  await change('light')
+  await expect(page.getByLabel('Notes',{exact:true})).toHaveValue('Keep my note')
+  await button(page,'Save changes').click()
+  await expect(page.getByText('Keep my note',{exact:true})).toBeVisible()
+  await button(page,'Profile and settings').click()
+  await button(page,'Profile and preferences').click()
+  await page.getByLabel('Display name').fill('Alex')
+  await change('dark')
+  await expect(page.getByLabel('Display name')).toHaveValue('Alex')
+  await button(page,'Save preferences').click()
+  await expect(page.getByRole('heading',{name:'Alex'})).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading',{name:/, Alex$/})).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  await other.close()
 })

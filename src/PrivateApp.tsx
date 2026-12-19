@@ -3,7 +3,7 @@ import {lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode
 import {AccessFrame, Brand, Launch, Welcome} from './Access'
 import {signOut, type Account} from './auth'
 import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Dumbbell, FolderOpen, House, Plus, Settings as Gear} from 'lucide-react'
-import {exportLog} from './Data'
+import {exportLog, RepairLog} from './Data'
 import {useLog} from './useLog'
 import {Home} from './Home'
 import {Avatar, SecurityForm, Settings} from './Settings'
@@ -33,7 +33,9 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const timer=useRef<number>(0)
   const content=useRef<HTMLElement>(null)
   const [session]=useState(()=>crypto.randomUUID())
-  const {save,saving,remoteVersion,workoutVersion}=store
+  const {save,saving,remoteVersion,workoutVersion,resetVersion}=store
+  const guardNavigation = useRef<null | ((leave: () => void) => void)>(null)
+  const position = useRef(0)
   const {tab,id}=route
   const hasDraft=useRef(false)
   hasDraft.current=!!log.draft
@@ -50,8 +52,28 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   },[])
   useEffect(()=>{
     history.replaceState({session,route:first,depth:0},'')
+    // Back/Forward has already moved the browser history when popstate fires.
+    // Return to the recording first. Only replay the move on explicit discard.
+    let restoring = 0
     function pop(event:PopStateEvent) {
-      const next=event.state?.session===session ? event.state.route : first
+      const local = event.state?.session === session
+      const depth = local ? event.state.depth : 0
+      const guard = guardNavigation.current
+      if (restoring) {
+        const delta = restoring
+        restoring = 0
+        const leave = () => history.go(delta)
+        if (guard) guard(leave)
+        else leave()
+        return
+      }
+      if (guard && depth !== position.current) {
+        restoring = depth - position.current
+        history.go(-restoring)
+        return
+      }
+      position.current = depth
+      const next=local ? event.state.route : first
       // Revisiting a completed workout must never start an empty session.
       setRoute(next.tab==='workout' ? (hasDraft.current ? {tab:'workout'} : first) : next)
     }
@@ -66,17 +88,24 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   useEffect(()=>{
     if(remoteVersion)notify('Workout log updated from another device.')
   },[remoteVersion,notify])
-  function go(tab:Tab,id?:string) {
-    const next={tab,id}
-    const depth=history.state?.session===session ? history.state.depth : 0
-    if(tab!==route.tab || id!==route.id) history.pushState({session,route:next,depth:depth+1},'')
-    setRoute(next)
+  function go(tab:Tab,id?:string,replace=false) {
+    if (tab===route.tab && id===route.id) return
+    const navigate = () => {
+      const next={tab,id}
+      const depth = position.current + (replace ? 0 : 1)
+      if (replace) history.replaceState({session,route:next,depth},'')
+      else history.pushState({session,route:next,depth},'')
+      position.current = depth
+      setRoute(next)
+    }
+    if (guardNavigation.current) guardNavigation.current(navigate)
+    else navigate()
   }
   function back() {
     if(history.state?.session===session && history.state.depth)history.back()
     else go('home')
   }
-  const props={tab,id,state:log,save,notify,go,back}
+  const props={tab,id,state:log,save,notify,go,back,guardNavigation}
   const nav=([key,label,Icon]:typeof primary[number] | typeof other[number])=>
     <button className={'nav-item nav-'+key} key={key} aria-current={tab===key?'page':undefined} onClick={()=>go(key)}>
       <span><Icon size={21}/></span>{label}
@@ -108,7 +137,9 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
         </WorkoutBar>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
-      <main key={tab==='cardio'?'cardio':tab==='workout'?workoutVersion:remoteVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
+      {/* Keep editors mounted through unrelated updates. Only a replaced log or
+          explicit conflict discard resets ordinary forms. */}
+      <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         {tab==='home'?<Home {...props} account={account}/>:
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:
@@ -152,6 +183,7 @@ export default function PrivateApp({account}:{account:Account}) {
     <header><h1>{failure.closing?'Finish account deletion':failure.conflict?'Your log changed':'Couldn’t sync your log'}</h1><p role="alert">{failure.message}</p></header>
     <div className="stack">
       {failure.closing?<SecurityForm action="delete" account={account} done={()=>{}}/>:<>
+        {failure.damaged && !log && <RepairLog account={account} damaged={failure.damaged} retry={store.retry}/>}
         {log && <button className="button" onClick={()=>exportLog(log)}>Download this copy</button>}
         {failure.conflict?<button className="button primary" onClick={store.reload}>Discard unsynced edits and use cloud copy</button>:
           <button className="button primary" onClick={store.retry}>Retry</button>}

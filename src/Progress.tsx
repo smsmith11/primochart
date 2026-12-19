@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star, Trophy} from 'lucide-react';
 import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, progressFor, today} from '../domain.js';
 import {
@@ -153,9 +153,15 @@ type DetailProps = ScreenProps & {options?:ChartOptions, onOptions:(options:Char
 export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:DetailProps) {
   const exercise = state.exercises.find((item:any) => item.id === id);
   const activity = CARDIO_ACTIVITIES.find(item => 'cardio:' + item.id === id);
-  if (!exercise && !activity) return <div className="report-empty">This chart is unavailable.<button className="button" onClick={back}>Back</button></div>;
   const cardio = activity ? state.cardio.filter((item:any) => item.activityId === activity.id) : [];
   const environments = [...new Set<string>(cardio.map((item:any) => item.environment))];
+  // An edit can remove the last activity matching a saved filter. Clear it
+  // immediately and forget it so it cannot reappear on a later recording.
+  const environment = options?.environment && environments.includes(options.environment) ? options.environment : '';
+  useEffect(() => {
+    if (options && options.environment !== environment) onOptions({...options,environment});
+  },[environment,options,onOptions]);
+  if (!exercise && !activity) return <div className="report-empty">This chart is unavailable.<button className="button" onClick={back}>Back</button></div>;
   const entries = rows.filter(row => activity ? row.cardio?.activityId === activity.id : row.exercise?.id === id);
   const combined = exercise?.measures.length > 1;
   const config = options || {key:combined ? 'combined' : exercise?.measures[0] || 'duration',
@@ -166,7 +172,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
   const key = config.key === 'combined' && combined || available.includes(config.key) ? config.key : available[0];
   const selected = key === 'combined' ? [...exercise.measures] : [key];
   if (selected.length === 2 && (selected[0] === 'reps' || selected[0] === 'time' && selected[1] === 'distance')) selected.reverse();
-  const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,config.environment) :
+  const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,environment) :
     exerciseSeries(state,exercise,name,key === 'combined'));
   const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to));
   const plots = plotted.length === 2 ? [plotted] : plotted.map(series=>[series]);
@@ -187,7 +193,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
           {combined && <option value="combined">{selected.length === 2 || exercise.measures.length === 2 ? exercise.measures.map(measurementLabel).join(' + ') : 'All measurements'}</option>}
           {available.map((item:string) => <option key={item} value={item}>{measurementLabel(item)}</option>)}
         </select></label>
-        {environments.length > 1 && <label>Environment<select value={config.environment} onChange={event => update({environment:event.target.value})}>
+        {environments.length > 1 && <label>Environment<select value={environment} onChange={event => update({environment:event.target.value})}>
           <option value="">All environments</option>{environments.map(place => <option key={place}>{place}</option>)}
         </select></label>}
         <label>Date range<select value={config.range} onChange={event=>update({range:event.target.value})}>

@@ -90,25 +90,53 @@ function Reminder() {
   </form>
 }
 
+const preferenceLabels = {
+  name:'Display name', avatar:'Photo', appearance:'Appearance', weightUnit:'Default weight',
+  distanceUnit:'Default distance', restSeconds:'Rest timer', autoRest:'Automatic rest', sound:'Timer sound'
+}
+type Preference = keyof typeof preferenceLabels
+function profileValues(settings:Log):Log {
+  return {
+    name:settings.name || '', avatar:settings.avatar || '', appearance:settings.appearance ?? 'system',
+    weightUnit:settings.weightUnit, distanceUnit:settings.distanceUnit ?? 'mi', restSeconds:settings.restSeconds ?? 90,
+    autoRest:settings.autoRest !== false, sound:settings.sound !== false
+  }
+}
+
 type Props=ScreenProps & {account:Account,saving:boolean}
 export function Settings(props:Props) {
   const {state,save,account,notify,saving}=props
   const settings=state.settings
   const [modal,setModal]=useState<Action|'preferences'|'reminder'|'help'|''>('')
   const [avatar,setAvatar]=useState(settings.avatar||'')
+  const [opened,setOpened]=useState(()=>profileValues(settings))
+  const [conflicts,setConflicts]=useState<Preference[]>([])
   const [problem,setProblem]=useState('')
   const [working,setWorking]=useState(false)
   const photo=useRef<HTMLInputElement>(null)
   async function preferences(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if(working)return
     const inputs=new FormData(event.currentTarget)
     const name=String(inputs.get('name')).trim()
     if(!name){setProblem('Enter a display name.');return}
+    const draft={name,avatar,appearance:inputs.get('appearance'),weightUnit:inputs.get('weightUnit'),
+      distanceUnit:inputs.get('distanceUnit'),restSeconds:Number(inputs.get('restSeconds')),
+      autoRest:inputs.has('autoRest'),sound:inputs.has('sound')}
+    const current=profileValues(settings)
+    const changes=(Object.keys(draft) as Preference[]).filter(key=>draft[key]!==opened[key])
+    const overlap=changes.filter(key=>current[key]!==opened[key] && current[key]!==draft[key])
+    if(overlap.length){
+      setConflicts(overlap)
+      setProblem('')
+      return
+    }
+    // Keep unrelated updates from another device even if the form was already open.
+    const next={...settings}
+    for(const key of changes)next[key]=draft[key]
     setWorking(true)
     try {
-      await save({...state,settings:{...settings,name,avatar,appearance:inputs.get('appearance'),
-        weightUnit:inputs.get('weightUnit'), distanceUnit:inputs.get('distanceUnit'),restSeconds:Number(inputs.get('restSeconds')),
-        autoRest:inputs.has('autoRest'),sound:inputs.has('sound')}})
+      await save({...state,settings:next})
       setModal('')
       notify('Preferences saved.')
     } catch(e) {setProblem((e as Error).message)}
@@ -117,6 +145,8 @@ export function Settings(props:Props) {
   const titles={email:'Change email',password:'Change password',delete:'Delete account',preferences:'Profile and preferences',reminder:'Workout reminder',help:'Help and feedback'}
   const item=(key:keyof typeof titles)=><button className={'list-link '+(key==='delete'?'danger':'')} disabled={saving && key==='delete'} onClick={()=>{
     setProblem('')
+    setConflicts([])
+    setOpened(profileValues(settings))
     setAvatar(settings.avatar||'')
     setModal(key)
   }}>{titles[key]}<ChevronRight size={18}/></button>
@@ -140,6 +170,7 @@ export function Settings(props:Props) {
     {modal && <Modal close={()=>{if(!working)setModal('')}} title={titles[modal]}>
       {modal==='help' ? <Help/> : modal==='reminder' ? <Reminder/> : modal==='preferences' ?
       <form className="stack" onSubmit={preferences}>
+        <fieldset disabled={working} className="stack" style={{border:0,padding:0,margin:0}}>
         <div className="actions"><Avatar settings={{...settings,avatar}}/>
           <input ref={photo} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
             const file=e.currentTarget.files?.[0]
@@ -151,18 +182,28 @@ export function Settings(props:Props) {
           }}/>
           <button className="button" type="button" onClick={()=>photo.current?.click()}>Choose photo</button>
           {avatar && <button className="text-link" type="button" onClick={()=>setAvatar('')}>Remove</button>}</div>
-        <label>Display name<input name="name" defaultValue={settings.name} maxLength={48} required/></label>
-        <label>Appearance<select name="appearance" defaultValue={settings.appearance}><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label>Display name<input name="name" defaultValue={opened.name} maxLength={48} required/></label>
+        <label>Appearance<select name="appearance" defaultValue={opened.appearance}><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <div className="pair">
-          <label>Default weight<select name="weightUnit" defaultValue={settings.weightUnit}><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select></label>
-          <label>Default distance<select name="distanceUnit" defaultValue={settings.distanceUnit}><option value="mi">Miles (mi)</option><option value="km">Kilometers (km)</option></select></label>
+          <label>Default weight<select name="weightUnit" defaultValue={opened.weightUnit}><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select></label>
+          <label>Default distance<select name="distanceUnit" defaultValue={opened.distanceUnit}><option value="mi">Miles (mi)</option><option value="km">Kilometers (km)</option></select></label>
         </div>
         <small>Defaults apply to new exercises. Edit an existing exercise to change its units.</small>
-        <label>Rest timer (seconds)<input type="number" name="restSeconds" min="5" max="3600" required defaultValue={settings.restSeconds||90}/></label>
-        <label className="check"><input name="autoRest" type="checkbox" defaultChecked={settings.autoRest!==false}/>Start rest after each set</label>
-        <label className="check"><input name="sound" type="checkbox" defaultChecked={settings.sound!==false}/>Play timer sound</label>
+        <label>Rest timer (seconds)<input type="number" name="restSeconds" min="5" max="3600" required defaultValue={opened.restSeconds}/></label>
+        <label className="check"><input name="autoRest" type="checkbox" defaultChecked={opened.autoRest}/>Start rest after each set</label>
+        <label className="check"><input name="sound" type="checkbox" defaultChecked={opened.sound}/>Play timer sound</label>
+        {conflicts.length>0 && <div role="alert" className="problem">
+          Another device changed these preferences. Review the saved values before replacing them.
+          {conflicts.map(key=><p key={key}>{preferenceLabels[key]} · {key==='avatar' ? <Avatar settings={settings}/> : String(profileValues(settings)[key])}</p>)}
+          <button type="button" className="button" onClick={()=>{
+            const current=profileValues(settings)
+            setOpened(values=>({...values,...Object.fromEntries(conflicts.map(key=>[key,current[key]]))}))
+            setConflicts([])
+          }}>Keep my edits and review</button>
+        </div>}
         {problem && <p role="alert" className="problem">{problem}</p>}
         <button className="button primary" disabled={working}><Settings2/>Save preferences</button>
+        </fieldset>
       </form> :
       <>{modal==='delete' && <button className="button" onClick={()=>exportLog(state)}>Export backup first</button>}
         <SecurityForm action={modal} account={account} done={message=>{setModal('');notify(message)}}/></>}

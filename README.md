@@ -67,6 +67,10 @@ Open Liftfolio in the **same browser or installed web app on the same device and
 
 In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Existing backups are still compatible. Device recovery copies are specific to the browser and account.
 
+Review the backup timestamp, workout counts and incoming draft before replacing your log. On restore, a running timer pauses at the snapshot time. For an older copy without a reliable capture time, only previously accumulated timer segments are kept.
+
+If Liftfolio cannot read a damaged log at startup, a verified owner can review an exported backup or a local recovery copy. Download the damaged data for reference and keep it private. The downloaded raw parts cannot be imported directly. Confirm replacement only after checking the incoming data. Liftfolio rechecks the reviewed cloud records before replacing them. Connection or permission errors do not offer this option.
+
 ## Recover interrupted workouts
 
 While an open workout is saving, Liftfolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.

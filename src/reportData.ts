@@ -1,7 +1,7 @@
 import {
   CARDIO_FIELDS, MEASUREMENTS, cardioDistance, cardioProgressFor, compareChronology,
   compareRatio, comparisonContext, direction, formatDuration, formatMeasurement,
-  makeWorkout, metric, progressFor, sameQuantity, today,
+  makeWorkout, metric, mileSplits, progressFor, sameQuantity, today,
 } from '../domain.js';
 import type {Log} from './types';
 
@@ -31,6 +31,7 @@ export type Series = {
   unit: string;
   points: Point[];
   lowerIsBetter?: boolean;
+  neutral?: boolean;
 };
 export type HistoryRow = {
   id: string;
@@ -57,7 +58,10 @@ export const weekdayIndex = (day: string) => (new Date(day + 'T12:00:00Z').getUT
 export const weekStart = (day: string) => offsetDay(day, -weekdayIndex(day));
 export const numberOfDays = (start: string, end: string) =>
   Math.round((Date.parse(end) - Date.parse(start)) / calendarDay) + 1;
-export const latestFirst = (a: any, b: any) => compareChronology(b, a);
+// Standalone cardio has no workout sequence number. Sort the combined activity
+// feed by recorded time within each training date, retaining order for older logs.
+export const latestFirst = (a: any, b: any) => b.date.localeCompare(a.date) ||
+  (Date.parse(b.recordedAt) || 0) - (Date.parse(a.recordedAt) || 0) || (b.order ?? 0) - (a.order ?? 0);
 export const measurementLabel = (key: string) =>
   ({pace:'Pace', speed:'Speed', duration:'Duration'}[key] ?? MEASUREMENTS[key]?.label ?? CARDIO_FIELDS[key]?.label ?? key);
 
@@ -131,7 +135,7 @@ export function getAchievements(state: Log): Achievement[] {
       entry.measures.length === exercise.measures.length &&
       exercise.measures.every((key: string) => entry.measures.includes(key)) &&
       (!entry.measures.includes('time') || entry.timeGoal === exercise.timeGoal)
-    ).sort((a,b) => latestFirst(a.workout,b.workout));
+    ).sort((a,b) => compareChronology(b.workout,a.workout));
     const recent = history[0];
     if (!recent) continue;
     for (const key of exercise.measures) {
@@ -192,6 +196,7 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
   const activityById = new Map<string,any>(rows.map((row: any) => [row.id,row]));
   const measure = key === 'duration' ? 'time' : key;
   const useRates = ['distance','time','pace','speed'].includes(measure);
+  const neutral = ['heartRate','poolLength','incline','cadence','strokeRate','resistance'].includes(key);
   const distanceUnit = state.settings.distanceUnit === 'km' ? 'km' : 'mi';
   const unit = ({distance:distanceUnit, duration:'min:sec', pace:'min:sec/' + distanceUnit, speed:distanceUnit + '/h'})[key] ??
     CARDIO_FIELDS[key]?.unit ?? '';
@@ -211,15 +216,21 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
     const format = (n: number) => time ? formatDuration(n) : n.toLocaleString('en-US',{maximumFractionDigits:3});
     const changed = previous && (priorRow.environment !== row.environment || priorRow.name !== row.name ||
       (key === 'duration' && priorRow.fields.floors !== row.fields.floors) || point.status === 'changed');
-    const status = !previous ? 'first' : changed ? 'changed' : !delta ? 'equal' :
+    // Preserve the exact ratio comparison. A unit conversion can also add
+    // rounding noise, so never label a displayed zero as a gain or loss.
+    const difference = format(Math.abs(delta));
+    const equal = point.status === 'equal' || difference === format(0) ||
+      (previous && format(value) === format(previous.value));
+    const status = !previous ? 'first' : changed ? 'changed' : equal ? 'equal' : neutral ? 'changed' :
       (key === 'pace' ? delta < 0 : delta > 0) ? 'improved' : 'declined';
-    const changeLabel = status === 'first' ? 'First entry' : changed ? 'Conditions changed' : !delta ? 'No change' :
-      (delta > 0 ? '+' : '−') + format(Math.abs(delta));
+    const changeLabel = status === 'first' ? 'First entry' : changed ? 'Conditions changed' : equal ? 'No change' :
+      neutral ? (delta > 0 ? 'Up ' : 'Down ') + difference + (unit ? ' ' + unit : '') :
+      (delta > 0 ? '+' : '−') + difference;
     const suffix = key === 'pace' ? '/' + distanceUnit : unit && !time ? ' ' + unit : '';
     points.push({date:row.date, workoutId:row.id, value, formatted:format(value) + suffix, changeLabel, status,
       context:[row.name,row.environment].join(' · ')});
   }
-  return {key, name:measurementLabel(key), unit, points, lowerIsBetter:key === 'pace'};
+  return {key, name:measurementLabel(key), unit, points, lowerIsBetter:key === 'pace', neutral};
 }
 
 export function filterSeries(series: Series, window: string, from: string, to: string): Series {
@@ -231,19 +242,45 @@ export function filterSeries(series: Series, window: string, from: string, to: s
     .map((point,index) => ({...point, comparisonOutsideRange:index === 0 && point !== series.points[0]}))};
 }
 
+// Preview files stored cardio on the effort and mirrored the representative
+// effort on its entry. Read the mirror only as a fallback for that one effort.
+export function effortCardio(entry:any, effort:any) {
+  return effort.cardio ?? (entry.selectedEffortId === effort.id ? entry.cardio : undefined);
+}
+
+function effortMiles(values:any) {
+  const distance = values.distance;
+  return Number(distance?.quantity ?? 0) /
+    (distance?.unit === 'km' ? 1.609344 : distance?.unit === 'm' ? 1609.344 : 1);
+}
+
+export function entryTotals(entries:any[], distanceUnit = 'mi') {
+  let sets = 0, cardioDuration = 0, distance = 0;
+  for (const entry of entries) {
+    for (const effort of entry.efforts) {
+      const count = effort.count || 1;
+      if (effortCardio(entry,effort)) {
+        cardioDuration += Number(effort.values.time?.quantity ?? 0) * count;
+        distance += effortMiles(effort.values) * count;
+      } else sets += count;
+    }
+  }
+  return {sets, cardioDuration, distance:distanceUnit === 'km' ? distance * 1.609344 : distance};
+}
+
 export function periodSummary(state:Log, start:string, end:string) {
   const within = (row: any) => row.date >= start && row.date <= end;
   const workouts = state.workouts.filter(within);
   const cardio = state.cardio.filter(within);
   const visits = [...workouts, ...cardio.filter((item:any) => !item.workoutId)];
+  const totals = entryTotals(workouts.flatMap(workout => workout.entries),state.settings.distanceUnit);
   return {
     start, end,
     sessions:visits.length,
     activeDays:new Set(visits.map(item => item.date)).size,
-    sets:workouts.reduce((total:number,workout:any) => total + workout.entries.reduce((sum:number,entry:any) =>
-      sum + entry.efforts.reduce((count:number,effort:any) => count + (effort.count || 1),0),0),0),
-    cardioDuration:cardio.reduce((total:number,item:any) => total + item.duration,0),
-    distance:cardio.reduce((total:number,item:any) => total + cardioStats(item,state.settings.distanceUnit).distance,0),
+    sets:totals.sets,
+    cardioDuration:cardio.reduce((total:number,item:any) => total + item.duration,totals.cardioDuration),
+    distance:cardio.reduce((total:number,item:any) => total + cardioStats(item,state.settings.distanceUnit).distance,totals.distance),
   };
 }
 
@@ -254,13 +291,24 @@ export function correctEntry(workout:any, input:any, definition:any) {
   if (!input.efforts.length) throw new Error('Add a completed effort or delete this entry.');
   const corrected = makeWorkout({...workout,entries:[input]},[exercise]).entries[0];
   if (corrected.efforts.length !== input.efforts.length) throw new Error('Complete or remove each blank effort.');
-  const efforts = corrected.efforts.map((effort:any) => ({...input.efforts.find((item:any) => item.id === effort.id),...effort}));
+  const efforts = corrected.efforts.map((effort:any,index:number) => {
+    const original = input.efforts[index];
+    const result = {...original,...effort};
+    const cardio = effortCardio(input,original);
+    if (cardio?.splits != null) {
+      try {
+        const splits = mileSplits(cardio.splits,effortMiles(effort.values),Number(effort.values.time?.quantity));
+        result.cardio = {...cardio,splits};
+      } catch (error) {
+        throw Object.assign(error as Error, {effortId:effort.id,field:'splits'});
+      }
+    }
+    return result;
+  });
   const result = {...input,...corrected,efforts};
-  if (input.cardio) {
-    const representative = efforts.find((effort:any) => effort.id === corrected.selectedEffortId);
-    if (representative.cardio) result.cardio = representative.cardio;
-    else delete result.cardio;
-  }
+  const representative = efforts.find((effort:any) => effort.id === corrected.selectedEffortId);
+  if (representative.cardio) result.cardio = representative.cardio;
+  else delete result.cardio;
   return result;
 }
 

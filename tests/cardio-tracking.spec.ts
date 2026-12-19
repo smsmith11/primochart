@@ -276,3 +276,103 @@ test('motion permission supports a treadmill step estimate without requesting lo
   expect(entries[0].fields.distance).toBeUndefined()
   expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
 })
+
+test('a delayed cardio save locks the submitted form and leaves the next activity alone', async ({page}) => {
+  await expect(page.getByText('Saved to account', {exact:true})).toBeAttached()
+  await openCardio(page, 'Running')
+  const duration = page.getByLabel('Duration')
+  const distance = page.getByLabel('Distance (mi)', {exact:true})
+  const notes = page.getByLabel('Notes', {exact:true})
+  await duration.fill('15')
+  await distance.fill('1')
+  await notes.fill('First run')
+  let release!: () => void
+  const wait = new Promise<void>(resolve => { release = resolve })
+  let held = false
+  await page.route('http://127.0.0.1:8080/**/documents:commit*', async route => {
+    held = true
+    await wait
+    await route.continue()
+  }, {times:1})
+  try {
+    await button(page, 'Save cardio').click()
+    await expect.poll(() => held).toBe(true)
+    for (const control of [duration, distance, notes, page.getByLabel('Date', {exact:true}),
+      page.getByLabel('Environment'), button(page,'Track outdoors'), button(page,'Import Steps')]) {
+      await expect(control).toBeDisabled()
+    }
+    await button(page, 'Back').click()
+    await page.getByRole('button', { name:/^Walking/ }).click()
+    await duration.fill('25')
+    await notes.fill('Second activity')
+  } finally {
+    release()
+  }
+  await expect(page.getByText('Cardio saved.', {exact:true})).toBeVisible()
+  await expect(page.getByRole('heading', {name:'Walking', exact:true})).toBeVisible()
+  await expect(duration).toHaveValue('25')
+  await expect(notes).toHaveValue('Second activity')
+  await button(page, 'Save cardio').click()
+  await expect(button(page, 'Repeat activity')).toBeVisible()
+  const {data} = JSON.parse(await downloadBackup(page))
+  expect(data.cardio).toMatchObject([
+    {activityId:'running', duration:900, fields:{distance:1}, notes:'First run'},
+    {activityId:'walking', duration:1500, notes:'Second activity'}
+  ])
+})
+
+test('Back, tab changes and browser history protect live and applied totals', async ({page}) => {
+  await openCardio(page, 'Running')
+  await startGpsRun(page)
+  const warning = page.getByRole('dialog', {name:'Leave this activity?'})
+  await button(page, 'Back').click()
+  await expect(warning).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  await warning.getByRole('button', {name:'Resume tracking'}).click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
+  await page.evaluate(() => window.cardioSensors.locate(42.931756))
+  await page.clock.fastForward(5000)
+  await page.evaluate(() => window.cardioSensors.locate(42.932056))
+  await button(page, 'History').click()
+  await warning.getByRole('button', {name:'Use tracked totals'}).click()
+  const distance = page.getByLabel('Distance (mi)', {exact:true})
+  await expect(distance).toHaveValue('0.0415')
+  await page.evaluate(() => history.back())
+  await warning.getByRole('button', {name:'Keep editing'}).click()
+  await expect(distance).toHaveValue('0.0415')
+  await page.evaluate(() => history.back())
+  await warning.getByRole('button', {name:'Discard and leave'}).click()
+  await expect(button(page, 'Log cardio')).toBeVisible()
+  await openCardio(page, 'Running')
+  await expect(distance).toHaveValue('')
+  await expect(page.getByLabel('Duration')).toHaveValue('')
+})
+
+test('replacing a GPS capture with a motion capture cannot carry over the old distance', async ({page}) => {
+  await openCardio(page, 'Running')
+  await page.getByLabel('Notes', {exact:true}).fill('Preserve these notes')
+  await startGpsRun(page)
+  await button(page, 'Use tracked totals').click()
+  const distance = page.getByLabel('Distance (mi)', {exact:true})
+  await expect(distance).not.toHaveValue('')
+  await button(page, 'Count steps').click()
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.motionPermissionRequests())).toBe(1)
+  for (let step = 0; step < 4; step++) {
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(0))
+    await page.clock.fastForward(480)
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(5))
+  }
+  await button(page, 'Use tracked totals').click()
+  const replace = page.getByRole('dialog', {name:'Replace tracked totals?'})
+  await replace.getByRole('button', {name:'Cancel'}).click()
+  await expect(distance).not.toHaveValue('')
+  await button(page, 'Use tracked totals').click()
+  await replace.getByRole('button', {name:'Replace totals'}).click()
+  await expect(distance).toHaveValue('')
+  await expect(page.getByLabel('Workout steps')).toHaveValue('4')
+  await button(page, 'Save cardio').click()
+  await expect(button(page, 'Repeat activity')).toBeVisible()
+  const {data} = JSON.parse(await downloadBackup(page))
+  expect(data.cardio[0].fields).toEqual({steps:4})
+  expect(data.cardio[0].notes).toBe('Preserve these notes')
+})

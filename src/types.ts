@@ -7,7 +7,8 @@ export interface ScreenProps {
   save: (next: Log, recoveryReason?: string) => Promise<void>
   tab: Tab
   id?: string
-  go: (tab: Tab, id?: string) => void
+  go: (tab: Tab, id?: string, replace?: boolean) => void
+  guardNavigation?: {current: null | ((leave: () => void) => void)}
   back: () => void
   notify: (text: string) => void
 }

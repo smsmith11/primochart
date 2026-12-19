@@ -494,6 +494,18 @@ function splitSeconds(value) {
   return parts.reduce((total, part) => total * 60 + Number(part), 0);
 }
 
+// Current activities and imported exercise efforts share the same split rules.
+export function mileSplits(input, miles, duration) {
+  const rows = Array.isArray(input) ? input : String(input || '').split(/\r?\n/).filter(hasText);
+  const splits = rows.map(splitSeconds);
+  if (splits.some(split => !Number.isSafeInteger(split) || split <= 0)
+      || splits.length > Math.floor(miles || 0)
+      || splits.reduce((total, split) => total + split, 0) > (duration || 0)) {
+    throw new Error('Enter at most one split per whole mile. Their sum must fit within the elapsed time.');
+  }
+  return splits;
+}
+
 export function makeCardio(input) {
   const activity = CARDIO_ACTIVITIES.find(item => item.id === input.activityId);
   if (!activity) throw new Error('Choose a cardio activity.');
@@ -520,17 +532,9 @@ export function makeCardio(input) {
     }
     fields[key] = value;
   }
-  const splitInput = Array.isArray(input.splits) ? input.splits : String(input.splits || '').split(/\r?\n/).filter(hasText);
-  const splits = splitInput.map(splitSeconds);
-  if (splits.length) {
-    if (!FOOT_ENVIRONMENTS.includes(environment) || !['walking', 'jogging', 'running'].includes(activity.id)) {
-      throw new Error('Mile splits are available for walking, jogging and running.');
-    }
-    if (splits.some(split => !Number.isSafeInteger(split) || split <= 0)
-        || splits.length > Math.floor(fields.distance || 0)
-        || splits.reduce((total, split) => total + split, 0) > duration) {
-      throw new Error('Enter at most one split per whole mile. Their sum must fit within the elapsed time.');
-    }
+  const splits = mileSplits(input.splits, fields.distance, duration);
+  if (splits.length && (!FOOT_ENVIRONMENTS.includes(environment) || !['walking', 'jogging', 'running'].includes(activity.id))) {
+    throw new Error('Mile splits are available for walking, jogging and running.');
   }
   return {
     id: input.id ?? newId(), name: activity.id === 'custom' && hasText(input.name) ? input.name.trim() : activity.name,
