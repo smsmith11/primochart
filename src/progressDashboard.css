@@ -1,0 +1,105 @@
+.progress-overview {
+  --progress-blue:light-dark(#2365ed,#78a8ff);
+  --progress-purple:light-dark(#8458df,#bc9aff);
+  --progress-mint:light-dark(#008977,#42d7b0);
+  --progress-good:light-dark(#047657,#5de0b5);
+  --progress-bad:light-dark(#bc2444,#ff90a4);
+  --progress-gold:light-dark(#b77600,#f7c34e);
+  --progress-soft:light-dark(#eff3fa,#202c40);
+  container:progress / inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+}
+.progress-overview > h1 {
+  font-size:clamp(25px,3.2vw,31px);
+  letter-spacing:-.044em;
+  margin-bottom:14px;
+}
+/* The title shares the desktop toolbar row only when the clocks are absent. */
+@media(min-width:881px){
+  .toolbar:not(.in-session) + .workspace .progress-overview > h1 {
+    margin:-76px 0 0;
+    min-height:76px;
+    display:flex;
+    align-items:center;
+    width:fit-content;
+    max-width:50%;
+  }
+}
+.progress-dashboard {
+  display:grid;
+  grid-template-columns:minmax(0,1.48fr) minmax(282px,1fr);
+  gap:clamp(12px,2cqi,18px);
+  align-items:start;
+  font-size:.875rem;
+  line-height:1.4;
+  letter-spacing:-.012em;
+  color:light-dark(#142039,#f1f5ff);
+  --panel:light-dark(#fff,#171f2f);
+  --border:light-dark(#dae3f0,#303d53);
+  --muted:light-dark(#566881,#a7b8d1);
+}
+.progress-dashboard .weekly-goals{grid-column:1 / -1}
+.progress-panel {
+  container:progress-panel / inline-size;
+  padding:clamp(12px,2.5cqi,21px);
+  scroll-margin-block:calc(var(--workout-bar-height) + 12px) 84px;
+}
+.progress-panel h2{font-size:1.125rem;font-weight:680;letter-spacing:-.032em;line-height:1.22}
+.progress-panel h3{font-size:.9375rem;font-weight:650}
+.progress-panel small{font-size:.75rem;font-weight:480;line-height:1.45}
+.progress-panel .text-link{font-size:.8125rem;min-height:36px;gap:6px;font-weight:615}
+.progress-panel :is(button,input,select){letter-spacing:inherit}
+.progress-summary{margin:12px 0}
+.progress-summary summary{color:var(--brand);min-height:44px}
+.progress-summary[open] summary{margin-bottom:6px}
+
+.personal-records .row{flex-wrap:wrap;gap:5px;min-height:36px}
+.personal-records h2,.record-highlight>strong{display:flex;align-items:center;gap:9px}
+.personal-records .lucide-trophy{color:var(--progress-gold);margin:0;width:21px;height:21px}
+.record-list{margin:10px 0 -9px}
+.record-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  gap:9px;
+  padding:11px 0;
+  min-height:69px;
+  line-height:1.35;
+  text-align:left;
+  font-weight:610;
+  overflow-wrap:anywhere;
+}
+.record-row+.record-row{border-top:1px solid var(--border)}
+.record-row>span{min-width:0;display:grid;gap:3px}
+.record-row>.record-result{margin-left:auto;justify-items:end;text-align:right;flex:none;max-width:47%}
+.record-row>b{max-width:47%;text-align:right}
+.record-row b{font-size:.9375rem;font-weight:680;letter-spacing:-.022em}
+.record-row>svg{color:var(--muted)}
+.record-detail{display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}
+.record-detail h2{font-size:1.3125rem}
+.record-highlight{display:grid;gap:8px;background:var(--progress-soft);padding:14px;border-radius:13px}
+.record-value{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.record-value b{font-size:1.35rem;font-weight:710;letter-spacing:-.045em}
+.record-value small{font-size:.83rem;letter-spacing:-.01em}
+.record-detail .button{font-size:.8125rem}
+.record-past .record-row{font-size:.8125rem;min-height:46px;padding:9px 0}
+@media(hover:hover){
+  button.record-row:hover{color:var(--brand)}
+}
+@media(pointer:coarse){
+  .progress-panel .text-link{min-height:44px}
+}
+@container progress (min-width:676px){
+  .progress-panel:is(.exercise-comparison,.personal-records):not(:has(.report-empty)){min-height:432px}
+}
+@container progress (max-width:675px){
+  .progress-dashboard{grid-template-columns:minmax(0,1fr)}
+}
+@container progress-panel (max-width:345px){
+  .progress-panel h2{font-size:1rem}
+  .personal-records h2{gap:6px}
+  .personal-records .lucide-trophy{width:18px;height:18px}
+  .record-detail h2{font-size:1.2rem}
+}

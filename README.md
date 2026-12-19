@@ -79,6 +79,16 @@ In the workout bar, tap the time under **Rest** to choose a preset or enter minu
 
 **Discard Workout** asks for confirmation before removing an unfinished workout. **Keep workout** returns to your entries.
 
+## Track progress
+
+**Progress** starts with weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.
+
+Select two tracked exercises and choose weight, reps, volume or assistance. The 4, 8 and 12 week views use the preferred weight unit. Tap or drag across the chart to inspect a week. Missing weeks appear as gaps. A lower assistance value is an improvement.
+
+Select a record to see its date, the workout and previous bests. Ties retain the original date. A volume record uses one session, while weekly volume includes every completed set across that week. Four sets of 25 reps at 60 lb contribute 6,000 lb. Assisted lifts use assistance and reps instead of volume.
+
+Open **Training summary** below the dashboard to compare periods. The searchable exercise and cardio charts still show detailed sessions and existing comparisons by training phase and load.
+
 ## Recover interrupted workouts
 
 While an open workout is saving, Liftfolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.

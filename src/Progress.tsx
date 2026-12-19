@@ -1,11 +1,16 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star, Trophy} from 'lucide-react';
+import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
 import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, progressFor, today} from '../domain.js';
 import {
   cardioSeries, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, measurementLabel,
   numberOfDays, offsetDay, periodSummary, shortDate, showEffort, weekStart, type HistoryRow,
 } from './reportData';
 import {ReportChart} from './ReportChart';
+import {WeeklyGoals} from './WeeklyGoals';
+import {ExerciseComparison} from './ExerciseComparison';
+import {PersonalRecords} from './PersonalRecords';
+import {progressLifts, type ProgressMetric} from './progressData';
+import './progressDashboard.css';
 import type {Log,ScreenProps} from './types';
 
 export type ChartOptions = {key:string, range:string, bars:boolean, from:string, to:string, environment:string};
@@ -37,7 +42,7 @@ function Summary({state}:{state:Log}) {
   ];
   return <section className="card stack">
     <div className="report-line">
-      <h2>Training summary</h2>
+      <h2>Compare periods</h2>
       <div className="report-segments" aria-label="Summary period" role="group">
         {['Week','Month','Custom'].map(label => <button key={label} aria-pressed={period === label}
           onClick={() => setPeriod(label)}>{label}</button>)}
@@ -60,11 +65,14 @@ function DateInputs({from,to,change}:{from:string,to:string,change:(range:{from:
   </div>;
 }
 
-export function ProgressDashboard({state,go}:ScreenProps) {
+export function ProgressDashboard(props:ScreenProps) {
+  const {state,go} = props;
+  const end = today();
+  const unit = state.settings.weightUnit;
+  const lifts = useMemo(() => progressLifts(state,end),[state.workouts,state.exercises,unit,end]);
+  const [request,compare] = useState<{id:string,metric:ProgressMetric}>();
   const [view,setView] = useState('All');
   const [search,setSearch] = useState('');
-  const achievements = useMemo(() => getAchievements(state),[state.exercises,state.workouts]);
-  const bests = achievements.filter(item => item.kind !== 'first');
   const activityCodes = new Set(state.cardio.map((item:any) => item.activityId));
   const logged = new Set(state.workouts.flatMap((item:any) => item.entries.map((entry:any) => entry.exerciseId)));
   const exercises = state.exercises.filter((item:any) => item.tracking && (!item.archived || logged.has(item.id)));
@@ -76,35 +84,35 @@ export function ProgressDashboard({state,go}:ScreenProps) {
   ].filter(item => (view === 'All' || (view === 'Favorites' ? item.favorite : item.cardio)) &&
     item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim())).sort((a,b) =>
       Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name));
-  return <div className="stack">
+  return <div className="progress-overview">
     <h1>Progress</h1>
-    <div className="report-columns">
-      <Summary state={state} />
-      <section className="card"><h2 className="report-title-icon"><Trophy size={19} />Personal records</h2>
-        {bests.length ? <div className="report-records">{bests.map(record =>
-          <button className="report-data-row" key={record.exerciseId + ':' + record.measure} onClick={() => go('progress',record.exerciseId)}>
-            <span><strong>{record.exerciseName}</strong><small>{[measurementLabel(record.measure),record.context].filter(Boolean).join(' · ')}</small></span>
-            <span><strong>{record.formatted}</strong><small>{shortDate(record.date)}</small></span>
-          </button>)}</div> :
-          <div className="report-empty"><Trophy size={27} /><p>Repeat a tracked exercise under matching conditions to see your first comparison.</p></div>}
+    <div className="progress-dashboard">
+      <WeeklyGoals {...props}/>
+      <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
+      <PersonalRecords lifts={lifts} today={end} unit={unit} compare={compare}/>
+    </div>
+    <details className="progress-summary">
+      <summary>Training summary</summary>
+      <Summary state={state}/>
+    </details>
+    <div className="stack">
+      <div className="report-filterbar">
+        <input type="search" placeholder="Find a progress chart" aria-label="Search progress" value={search} onChange={event=>setSearch(event.target.value)} />
+        <div className="report-segments" role="group" aria-label="Progress filter">
+          {['All','Favorites','Cardio'].map(label=><button key={label} aria-pressed={view===label} onClick={()=>setView(label)}>{label}</button>)}
+        </div>
+      </div>
+      <section className="card report-catalog">
+        {links.map(item => <button key={item.id} className="report-data-row" onClick={()=>go('progress',item.id)}>
+          <span className="report-session-icon">{item.favorite ? <Star size={18} fill="currentColor" /> : item.cardio ? <Activity size={18} /> : <Dumbbell size={18} />}</span>
+          <span><strong>{item.name}</strong><small>{item.summary}</small></span><ChevronRight size={18} />
+        </button>)}
+        {!links.length && <div className="report-empty">
+          {search ? 'No matching charts.' : view === 'Favorites' ? 'Star an exercise to pin its chart here.' : 'Log a session to see your charts.'}
+          <button className="button" onClick={() => go(view === 'Cardio' ? 'cardio' : 'exercises')}>{view === 'Cardio' ? 'Log cardio' : 'Browse exercises'}</button>
+        </div>}
       </section>
     </div>
-    <div className="report-filterbar">
-      <input type="search" placeholder="Find a progress chart" aria-label="Search progress" value={search} onChange={event=>setSearch(event.target.value)} />
-      <div className="report-segments" role="group" aria-label="Progress filter">
-        {['All','Favorites','Cardio'].map(label=><button key={label} aria-pressed={view===label} onClick={()=>setView(label)}>{label}</button>)}
-      </div>
-    </div>
-    <section className="card report-catalog">
-      {links.map(item => <button key={item.id} className="report-data-row" onClick={()=>go('progress',item.id)}>
-        <span className="report-session-icon">{item.favorite ? <Star size={18} fill="currentColor" /> : item.cardio ? <Activity size={18} /> : <Dumbbell size={18} />}</span>
-        <span><strong>{item.name}</strong><small>{item.summary}</small></span><ChevronRight size={18} />
-      </button>)}
-      {!links.length && <div className="report-empty">
-        {search ? 'No matching charts.' : view === 'Favorites' ? 'Star an exercise to pin its chart here.' : 'Log a session to see your charts.'}
-        <button className="button" onClick={() => go(view === 'Cardio' ? 'cardio' : 'exercises')}>{view === 'Cardio' ? 'Log cardio' : 'Browse exercises'}</button>
-      </div>}
-    </section>
   </div>;
 }
 
