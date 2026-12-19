@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { makeCardio } from '../domain.js'
+import { createState, exportBackup, makeCardio, makeWorkout, newDraft } from '../domain.js'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', {name, exact:true})
@@ -27,6 +27,85 @@ test.beforeEach(async ({ page, request }) => {
   await expect(page.getByText('Saved to account')).toBeVisible()
 })
 
+test('Home keeps its calendar beside training on desktop and between training and routines on a phone',async ({page})=>{
+  const calendar = page.getByRole('region',{name:'Workout calendar'})
+  const picker = calendar.getByRole('group',{name:'Calendar view'})
+  const box = async (element:Locator)=>element.evaluate(el=>{
+    const {left,top,right,bottom} = el.getBoundingClientRect()
+    return {left,top,right,bottom}
+  })
+  const hero = page.locator('.training-hero')
+  await page.setViewportSize({width:1280,height:840})
+  // Wait for Home's slide-in and font metrics before comparing the two layouts.
+  await expect(page.locator('.workspace > .home')).toHaveCSS('transform','none')
+  await page.evaluate(async () => { await document.fonts.ready })
+  const initial = await box(calendar)
+  const training = await box(hero)
+  expect(initial.left).toBeGreaterThan(training.right)
+  expect(initial.top).toBeCloseTo(training.top,0)
+  await button(calendar,'This Week').click()
+  await expect(picker).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await button(calendar,'This Week').click()
+  await button(picker,'This Month').click()
+  await expect(button(calendar,'Next month')).toBeDisabled()
+  expect((await box(calendar)).top).toBeCloseTo(initial.top,0)
+  expect((await box(hero)).bottom).toBeCloseTo(training.bottom,0)
+  await page.setViewportSize({width:320,height:568})
+  const mobile = await box(calendar)
+  expect(mobile.top).toBeGreaterThan((await box(hero)).bottom)
+  expect(mobile.bottom).toBeLessThan((await box(page.getByRole('heading',{name:'Saved routines'}))).top)
+  await button(calendar,'This Month').click()
+  await button(picker,'This Year').click()
+  expect(await calendar.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  await button(calendar,'Previous year').click()
+  await expect(button(calendar,'Next year')).toBeEnabled()
+  await button(calendar,'Today').click()
+  await expect(button(calendar,'This Year')).toBeVisible()
+  await button(calendar,'Progress').click()
+  await expect(page.getByRole('heading',{name:'Progress',exact:true})).toBeVisible()
+})
+
+test('calendar drills into leap day and counts linked cardio only once across month and year views',async({page})=>{
+  const state = createState()
+  const draft = newDraft(['bench-press'])
+  draft.name = 'Leap day lifts'
+  draft.date = '2024-02-29'
+  Object.assign(draft.entries[0].efforts[0],{count:'4',values:{weight:'60',reps:'25'}})
+  state.workouts.push(makeWorkout(draft,state.exercises))
+  state.cardio.push(
+    makeCardio({date:draft.date,activityId:'walking',duration:600,workoutId:draft.id}),
+    makeCardio({date:draft.date,activityId:'running',duration:300}),
+    makeCardio({date:'2024-03-01',activityId:'cycling',duration:1800})
+  )
+  await button(page,'Profile and settings').click()
+  await page.locator('input[accept*="json"]').setInputFiles({
+    name:'calendar.json',mimeType:'application/json',buffer:Buffer.from(exportBackup(state))
+  })
+  await button(page,'Replace workout log').click()
+  await expect(page.getByText('Workout log restored to your account.')).toBeVisible()
+  await button(page,'Home').click()
+  const calendar=page.getByRole('region',{name:'Workout calendar'})
+  const totals=(period:string)=>calendar.getByRole('group',{name:period+' totals'})
+  await button(calendar,'This Week').click()
+  await button(calendar,'This Year').click()
+  await calendar.getByRole('combobox',{name:'Choose year'}).selectOption('2024')
+  await expect(totals('Year')).toHaveText(/3\s*Workouts\s*4\s*Sets\s*45\s*Cardio min/)
+  await button(calendar,'February 2024, 2 workouts').click()
+  await expect(totals('Month')).toHaveText(/2\s*Workouts\s*4\s*Sets\s*15\s*Cardio min/)
+  await calendar.getByRole('button',{name:/^Thursday, February 29, 2024/}).click()
+  const day=calendar.getByRole('region',{name:'Selected day'})
+  for(const name of ['Leap day lifts','Bench press','Walking','Running'])await expect(day).toContainText(name)
+  await button(day,'Close day details').click()
+  await expect(day).toHaveCount(0)
+  await button(calendar,'Next month').click()
+  await expect(totals('Month')).toHaveText(/1\s*Workouts?\s*0\s*Sets\s*30\s*Cardio min/)
+  await button(calendar,'Today').click()
+  await expect(button(calendar,'This Month')).toBeVisible()
+})
+
 test('a draft follows the session, discarding it closes it elsewhere, and a recovery copy keeps the final edit', async ({page, context}) => {
   await button(page,'Start workout').click()
   await page.getByLabel('Workout name').fill('Lunch break')
@@ -35,9 +114,20 @@ test('a draft follows the session, discarding it closes it elsewhere, and a reco
   await other.goto('/')
   await button(other,'Resume workout').click()
   await expect(other.getByLabel('Workout name')).toHaveValue('Lunch break')
+  await page.setViewportSize({width:320,height:568})
+  const discard = button(page,'Discard Workout')
+  const prompt = page.getByRole('dialog',{name:'Discard this workout?'})
+  await expect(discard).toHaveCSS('border-top-style','solid')
+  await expect(discard).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+  await discard.click()
+  await expect(prompt).toContainText('Your completed workouts will stay in History.')
+  await button(prompt,'Keep workout').click()
+  await expect(page.getByLabel('Workout name')).toHaveValue('Lunch break')
+  await expect(other.getByLabel('Workout name')).toHaveValue('Lunch break')
+  // Submit before the last edit's debounced write to check the recovery copy.
   await page.getByLabel('Workout name').fill('Last edit')
-  await button(page,'Discard draft').click()
-  await button(page,'Discard workout').click()
+  await discard.click()
+  await button(prompt,'Discard Workout').click()
   await expect(home(page)).toBeVisible()
   await expect(home(other)).toBeVisible()
   await expect(button(other,'Start workout')).toBeVisible()

@@ -87,8 +87,15 @@ export function Help() {
     <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Drag the handle beside an exercise or use the arrows to change its position. Choose Save routine to use the same order next time.</p>
       <p>Enter your weight and reps and check off the set. <strong>Add set</strong> repeats those values so you can edit them. Tap <strong>Previous</strong> to copy that set from your last session. If you remove a set by mistake, tap Undo.</p>
       <p>When you finish, Liftfolio keeps notes from skipped exercises in your workout notes. Choose <strong>Continue logging</strong> to add a set before saving.</p>
-      <p>Tap the workout timer to start it when you’re ready. Tap either timer to pause or resume it. Only time the workout clock spends running counts toward your workout duration.</p>
-      <p>Rest can start automatically when you check off a set. To start it yourself every time, turn off <strong>Start rest after each set</strong> in Profile and preferences. Use +15 to extend a rest or × to end it.</p></details>
+      <p>Tap the workout timer to start it when you’re ready. Only time the workout clock spends running counts toward your workout duration.</p>
+      <p>Choose <strong>Discard Workout</strong> to remove the unfinished workout, or <strong>Keep workout</strong> to return to it. Completed workouts stay in History.</p></details>
+    <details><summary>Adjust your rest timer</summary>
+      <p>Tap the time under <strong>Rest</strong> in the top bar. Pick a preset, enter minutes and seconds or adjust by 15 seconds. Choose <strong>Set time</strong> for your next rest or <strong>Start rest</strong> to begin now. Select <strong>Use as my default rest time</strong> to use that duration for future rests.</p>
+      <p>The play and pause buttons beside the time control the countdown. While resting, tap the time to adjust what’s left. Use +15 to extend a rest or × to end it.</p>
+      <p>Rest can start automatically when you check off a set. To start it yourself every time, turn off <strong>Start rest after each set</strong> in Profile and preferences.</p></details>
+    <details><summary>Browse your workout calendar</summary>
+      <p>On Home, tap <strong>This Week</strong> to switch to a month or year. Use the arrows to move between periods or tap the year to jump back. Choose a month, then a day to see its workouts. Tap <strong>Today</strong> to return.</p>
+    </details>
     <details><summary>Organize exercises into groups</summary>
       <p>Choose Create/Edit Groups in Exercises or while adding or editing an exercise. Tap New group or the pencil beside a group. Check the exercises you want, then choose Create group or Save changes.</p>
       <p>When you create a group from New exercise, it’s checked for you. Uncheck it to leave the exercise out of that group.</p>

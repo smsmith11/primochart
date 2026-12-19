@@ -731,6 +731,8 @@ function validateDraft(draft, exerciseIds, routineIds) {
     && (draft.restUntil == null || Number.isSafeInteger(draft.restUntil))
     && (draft.restRemainingMs == null || (draft.restUntil == null
       && Number.isSafeInteger(draft.restRemainingMs) && draft.restRemainingMs > 0))
+    && (draft.restReadySeconds == null || (draft.restUntil == null && draft.restRemainingMs == null
+      && Number.isSafeInteger(draft.restReadySeconds) && draft.restReadySeconds >= 5 && draft.restReadySeconds <= 3600))
     && (draft.plannedCardioIds == null || listed(draft.plannedCardioIds, CARDIO_ACTIVITIES.map(item => item.id))));
   checkedIds(draft.entries);
   requireBackup(distinct(draft.entries.map(entry => entry.exerciseId)));

@@ -50,16 +50,6 @@
 .training-hero h2{font-size:clamp(1.66rem,2.2vw,2.2rem);letter-spacing:-.045em;max-width:95%}
 .training-hero .actions{margin-top:12px}
 .training-hero .button:not(.primary){color:white;background:#071b3880;border-color:#ffffff69;backdrop-filter:blur(10px)}
-.week{display:grid;align-content:space-between;gap:16px}
-.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.weekdays>div{display:grid;justify-items:center;gap:6px;font-size:.75rem;color:var(--muted)}
-.weekdays span{display:grid;place-items:center;background:var(--bg);color:var(--ink);width:32px;height:32px;border-radius:50%;font-size:.825rem;font-weight:630}
-.weekdays [aria-current] span{box-shadow:0 0 0 1.5px var(--brand);color:var(--brand)}
-.weekdays .trained span{background:var(--action);color:white}
-.week-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:4px 0}
-.week-metrics>div+div{border-left:1px solid var(--border)}
-.week-metrics strong{font-size:1.45rem;letter-spacing:-.04em;display:block;line-height:1.2}
-.week-metrics small{font-size:.8rem}
 .add-routine{margin-top:5px}
 .preferences{max-width:760px;margin-inline:auto}
 .preferences .card{padding:20px}
@@ -133,7 +123,6 @@
  .workout-bar .button{font-size:.8rem}
  .toolbar-links{gap:6px}
  .nav-item{font-size:.68rem}
- .weekdays span{width:28px;height:28px}
  .training-hero .button{font-size:.8rem;padding-inline:9px}
  .training-hero .actions{gap:6px}
 }
