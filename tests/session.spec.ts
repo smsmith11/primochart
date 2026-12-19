@@ -36,6 +36,9 @@ test('Home keeps its calendar beside training on desktop and between training an
   })
   const hero = page.locator('.training-hero')
   await page.setViewportSize({width:1280,height:840})
+  // Wait for Home's slide-in and font metrics before comparing the two layouts.
+  await expect(page.locator('.workspace > .home')).toHaveCSS('transform','none')
+  await page.evaluate(async () => { await document.fonts.ready })
   const initial = await box(calendar)
   const training = await box(hero)
   expect(initial.left).toBeGreaterThan(training.right)
