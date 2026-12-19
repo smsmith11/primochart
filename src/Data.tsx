@@ -53,8 +53,8 @@ function SnapshotDetails({review}:{review:Review}) {
   return <div>
     <p>{savedAt === null ? 'Backup date unknown' : 'Saved '+new Date(savedAt).toLocaleString()}</p>
     <p>Incoming draft · {draft ? draftSummary(draft,data.exercises) : 'No open workout'}</p>
-    {running && <p>Workout timer will restore paused at {formatDuration(Math.floor(draft.workoutElapsedMs/1000))}.</p>}
-    {resting && <p>{draft.restRemainingMs ? 'Rest timer will restore paused with '+formatDuration(Math.ceil(draft.restRemainingMs/1000))+' remaining.' : 'Rest timer has ended.'}</p>}
+    {(running || draft?.workoutElapsedMs > 0) && <p>Workout timer will restore paused at {formatDuration(Math.floor(draft.workoutElapsedMs/1000))}.</p>}
+    {(resting || draft?.restRemainingMs > 0) && <p>{draft.restRemainingMs ? 'Rest timer will restore paused with '+formatDuration(Math.ceil(draft.restRemainingMs/1000))+' remaining.' : 'Rest timer has ended.'}</p>}
     {running && savedAt === null && <p>Only time accumulated before the last start is available.</p>}
   </div>
 }

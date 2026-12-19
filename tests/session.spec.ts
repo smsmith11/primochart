@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { makeCardio } from '../domain.js'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', {name, exact:true})
@@ -414,6 +415,10 @@ test('a backup restores a paused timer and recovery compares matching sets, note
   const archive=await backup(page)
   archive.savedAt='2025-02-01T12:10:00Z'
   archive.data.draft.startedAt='2025-02-01T12:00:00Z'
+  archive.data.draft.cardioEntries=[makeCardio({
+    activityId:'running',workoutId:archive.data.draft.id,date:archive.data.draft.date,
+    duration:600,fields:{distance:1,heartRate:135},splits:[600]
+  })]
   await page.locator('input[accept*="json"]').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(archive))})
   const modal=page.getByRole('dialog',{name:'Review your import'})
   await expect(modal).toContainText('Workout timer will restore paused at 10:00')
@@ -426,6 +431,9 @@ test('a backup restores a paused timer and recovery compares matching sets, note
   expect(uid).toBeTruthy()
   draft.entries[0].efforts[0].count=4
   draft.entries[0].notes='Remember the grip'
+  draft.cardioEntries[0].fields.heartRate=143
+  draft.cardioEntries[0].environment='Treadmill'
+  draft.cardioEntries[0].splits=[590]
   await page.evaluate(({uid,draft,data})=>{
     const definitions=JSON.stringify(draft.entries.map(entry=>{
       const e=data.exercises.find(item=>item.id===entry.exerciseId)
@@ -441,7 +449,13 @@ test('a backup restores a paused timer and recovery compares matching sets, note
   await page.getByText('Review device edits').click()
   await expect(page.getByText('Remember the grip')).toBeVisible()
   await expect(page.getByText(/4 × 60 lb × 25 reps/)).toBeVisible()
+  await expect(page.getByText('Running · Treadmill · 10:00')).toBeVisible()
+  await expect(page.getByText('Average heart rate · 143 bpm')).toBeVisible()
+  await expect(page.getByText('Mile splits · 9:50')).toBeVisible()
   await page.getByText('Review account draft').click()
+  await expect(page.getByText('Running · Outdoor · 10:00')).toBeVisible()
+  await expect(page.getByText('Average heart rate · 135 bpm')).toBeVisible()
+  await expect(page.getByText('Mile splits · 10:00')).toBeVisible()
   await expect(page.getByText('60 lb × 25 reps',{exact:true})).toBeVisible()
   await button(page,'Keep cloud copy and discard device edits').click()
   await expect(home(page)).toBeVisible()
@@ -481,7 +495,10 @@ test('remote preferences preserve unfinished forms outside Workout',async({page,
   await change('dark')
   await expect(page.getByLabel('Display name')).toHaveValue('Alex')
   await button(page,'Save preferences').click()
+  // The profile heading reflects the local edit before the server confirms it.
+  await expect(page.getByText('Preferences saved.')).toBeVisible()
   await expect(page.getByRole('heading',{name:'Alex'})).toBeVisible()
+  await expect(other.getByRole('heading',{name:'Alex'})).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading',{name:/, Alex$/})).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark')

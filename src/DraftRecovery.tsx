@@ -1,6 +1,6 @@
 import {useEffect, useState, type ReactNode} from 'react'
 import {draftSummary} from './backupReview'
-import {formatDuration, effortStarted} from '../domain.js'
+import {CARDIO_FIELDS, formatDuration, effortStarted} from '../domain.js'
 import {AccessFrame} from './Access'
 import {download, exportLog} from './Data'
 import {forgetCheckpoint, pendingDrafts, recoverDraft} from './pendingDraft'
@@ -32,10 +32,12 @@ function DraftDetails({log, device=false}:{log:Log,device?:boolean}) {
           </div>
         })}
         {draft.cardioEntries?.map(item=><div key={item.id}>
-          <strong>{item.name} · {formatDuration(item.duration)}</strong>
-          {item.fields.steps != null && <p>{item.fields.steps} steps</p>}
-          {item.fields.distance != null && <p>{item.fields.distance} mi</p>}
-          {item.fields.distanceMeters != null && <p>{item.fields.distanceMeters} m</p>}
+          <strong>{item.name} · {item.environment} · {formatDuration(item.duration)}</strong>
+          {Object.entries(item.fields).map(([key,value]) => {
+            const field = CARDIO_FIELDS[key]
+            return <p key={key}>{field.label} · {String(value)} {field.unit}</p>
+          })}
+          {!!item.splits?.length && <p>Mile splits · {item.splits.map(formatDuration).join(', ')}</p>}
           {item.notes && <p>{item.notes}</p>}
         </div>)}
         {draft.notes && <p>Workout notes · {draft.notes}</p>}
