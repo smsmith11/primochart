@@ -30,6 +30,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const [cardio,setCardio]=useState<CardioRequest>()
   const [route,setRoute]=useState<Route>(first)
   const [notice,setNotice]=useState('')
+  const [editingRest,setEditingRest]=useState(false)
   const timer=useRef<number>(0)
   const content=useRef<HTMLElement>(null)
   const [session]=useState(()=>crypto.randomUUID())
@@ -111,11 +112,17 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       <span><Icon size={21}/></span>{label}
     </button>
   const draft=log.draft
+  useEffect(()=>setEditingRest(false),[tab,id,draft?.id,log.datasetId])
   const status=<SaveStatus saving={saving} failed={!!store.failure}/>
   const restSeconds = Number(log.settings.restSeconds) || 90
   function controlTimer(action: TimerAction) {
     const next = changeTimer(draft, action, restSeconds, Date.now())
-    if (next !== draft) void save({...log,draft:next}).catch(error=>notify(error.message))
+    const settings = typeof action === 'object' && action.makeDefault && action.seconds !== restSeconds
+      ? {...log.settings,restSeconds:action.seconds} : log.settings
+    if (next !== draft || settings !== log.settings) {
+      void save({...log,draft:next,settings}).catch(error=>notify(error.message))
+    }
+    return next
   }
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to content</a>
@@ -131,6 +138,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
         {draft && <WorkoutBar draft={draft} restSeconds={restSeconds}
+          editingRest={editingRest} setEditingRest={setEditingRest}
           controlTimer={controlTimer} showRestActions={tab==='workout'}
           resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}>
           {status}
@@ -139,7 +147,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
           explicit conflict discard resets ordinary forms. */}
-      <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
+      <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         {tab==='home'?<Home {...props} account={account}/>:
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:

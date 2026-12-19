@@ -43,13 +43,14 @@ type ConfirmProps = {
   title: string
   action: string
   cancelLabel?: string
+  className?: string
   children: ReactNode
   close: () => void
   accept: () => Promise<void> | void
   danger?: boolean
 }
 
-export function Confirm({ title, action, cancelLabel = 'Cancel', close, accept, danger = true, children }: ConfirmProps) {
+export function Confirm({ title, action, cancelLabel = 'Cancel', className = '', close, accept, danger = true, children }: ConfirmProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function proceed() {
@@ -64,7 +65,7 @@ export function Confirm({ title, action, cancelLabel = 'Cancel', close, accept, 
     }
   }
   return <Sheet title={title} close={() => { if (!busy) close() }}>
-    <div className="stack">
+    <div className={('stack ' + className).trim()}>
       {children}
       {error && <p className="train-error" role="alert">{error}</p>}
       <div className="actions">

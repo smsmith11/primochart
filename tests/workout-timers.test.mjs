@@ -1,10 +1,65 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, newDraft, withValidatedDraft } from '../domain.js'
-import { changeTimer, freshRest, remainingRestMs, workoutSeconds } from '../src/workoutTimers.ts'
+import { changeTimer, freshRest, remainingRestMs, restDuration, workoutSeconds } from '../src/workoutTimers.ts'
 
 const base = Date.parse('2026-12-17T14:00:00Z')
 const change = (draft, action, offset) => changeTimer(draft, action, 90, base + offset)
+const edit = (seconds, options = {}) => ({seconds, edited:true, start:false, makeDefault:false, ...options})
+
+test('custom rest accepts whole minutes and seconds from 0:05 through 60:00', () => {
+  for (const [minutes,seconds,result] of [['0','05',5],['1','12',72],['59','59',3599],['60','00',3600]]) {
+    assert.equal(restDuration(minutes,seconds),result)
+  }
+  for (const [minutes,seconds] of [['1',''],['0','4'],['','30'],['-1','30'],['1','60'],['1','2.3'],['60','1'],['1e1','00']]) {
+    assert.equal(restDuration(minutes,seconds),null)
+  }
+})
+
+test('a one-time selection survives backup without ticking and is consumed by one manual or automatic rest', () => {
+  const ready = change(newDraft(),edit(72),0)
+  assert.equal(remainingRestMs(ready,base+30000),0)
+  const {draft} = importBackup(exportBackup({...createState(),draft:ready}))
+  assert.equal(draft.restReadySeconds,72)
+  assert.equal(change(draft,edit(60,{makeDefault:true}),0).restReadySeconds,null)
+  for (const running of [change(draft,'startRest',5000), {...draft,...freshRest(draft.restReadySeconds,base+5000)}]) {
+    assert.equal(running.restReadySeconds,null)
+    assert.equal(remainingRestMs(running,base+5000),72000)
+    assert.equal(remainingRestMs(change(running,'startRest',78000),base+78000),90000)
+    assert.equal(remainingRestMs(change(change(running,'endRest',9000),'startRest',10000),base+10000),90000)
+    assert.equal(workoutSeconds(running,base+5000),0)
+  }
+})
+
+test('rest edits preserve playback, fractional remainders when untouched and the independent workout clock', () => {
+  const clock = change(newDraft(),'startWorkout',0)
+  const running = change(clock,edit(120,{start:true}),2000)
+  assert.equal(remainingRestMs(running,base+3650),118350)
+  assert.equal(change(running,edit(119,{edited:false}),3650),running)
+  const applied = change(running,edit(30),4000)
+  assert.equal(applied.restUntil,base+34000)
+  const paused = change(applied,'pauseRest',5150)
+  assert.equal(remainingRestMs(change(paused,edit(29,{edited:false,start:true}),8700),base+8700),28850)
+  const updated = change(paused,edit(50),9000)
+  assert.equal(updated.restUntil,null)
+  assert.equal(remainingRestMs(updated,base+14000),50000)
+  const resumed = change(updated,edit(60,{start:true}),14000)
+  assert.equal(workoutSeconds(resumed,base+15000),15)
+  assert.equal(remainingRestMs(resumed,base+15000),59000)
+  assert.equal(change(resumed,edit(4),15000),resumed)
+})
+
+test('quick rest extension respects the hour limit, and invalid or conflicting ready values cannot be imported', () => {
+  const running = change(newDraft(),edit(3599,{start:true}),0)
+  assert.equal(change(running,'extendRest',100).restUntil,base+3600100)
+  const paused = change(running,'pauseRest',2000)
+  assert.equal(change(paused,'extendRest',2100).restRemainingMs,3600000)
+  const ready = change(newDraft(),edit(60),0)
+  for (const invalid of [{restReadySeconds:4},{restReadySeconds:3601},{restReadySeconds:5.2},{restReadySeconds:'60'},
+    {restUntil:base+3000},{restRemainingMs:60000}]) {
+    assert.throws(()=>withValidatedDraft(createState(),{...ready,...invalid}),/invalid or missing data/)
+  }
+})
 
 test('the clock starts manually and retains fractional seconds across pauses and backup restores', () => {
   const idle = newDraft()

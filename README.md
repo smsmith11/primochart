@@ -71,6 +71,14 @@ Review the backup timestamp, workout counts and incoming draft before replacing 
 
 If Liftfolio cannot read a damaged log at startup, a verified owner can review an exported backup or a local recovery copy. Download the damaged data for reference and keep it private. The downloaded raw parts cannot be imported directly. Confirm replacement only after checking the incoming data. Liftfolio rechecks the reviewed cloud records before replacing them. Connection or permission errors do not offer this option.
 
+## Browse workouts and adjust rest
+
+On Home, select **This Week** to switch to a month or year. Use the arrows to move back and forward or choose an earlier year directly. Select a month to see its days, then a day to see the activities. Strength sessions with attached cardio count as one workout, and their cardio minutes still count toward the total.
+
+In the workout bar, tap the time under **Rest** to choose a preset or enter minutes and seconds. Set the next rest without starting it, start immediately or adjust a countdown in progress. Check **Use as my default rest time** to change future rests too. The separate play and pause controls operate independently of the workout clock.
+
+**Discard Workout** asks for confirmation before removing an unfinished workout. **Keep workout** returns to your entries.
+
 ## Recover interrupted workouts
 
 While an open workout is saving, Liftfolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.

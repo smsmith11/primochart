@@ -185,7 +185,24 @@ label.train-check input, .train-checks input { accent-color: var(--action); widt
 .train-tools summary { overflow-wrap: anywhere; }
 .train-tools details[open] { grid-column: 1 / -1; }
 .train-tools details[open] + button { grid-column: 2; }
-.train-finish { padding-bottom: 8px; }
+.train-finish { border-top: 1px solid var(--border); padding: 14px 0 8px; }
+.button.discard-workout {
+  color: light-dark(#bb2642,#ff8798); border-color: light-dark(#ebafbc,#884354);
+  background: light-dark(#ffeff1,#381e2b); gap: 7px;
+}
+.discard-confirm .actions { justify-content: flex-end; }
+.discard-confirm .button.danger { background: #c62443; border-color: transparent; color: white; }
+@media (hover:hover) {
+  .train-finish .button.discard-workout:hover { background: light-dark(#ffe1e6,#502535); }
+  .discard-confirm .button.danger:hover { background: #ac1c39; }
+}
+@media (max-width: 505px) {
+  .train-finish .button, .discard-confirm .button { padding-inline: 10px; font-size: .8125rem; }
+}
+@media (max-width: 381px) {
+  .train-finish .button, .discard-confirm .button { flex: 1; padding-inline: 5px; }
+  .train-finish .discard-workout svg { display: none; }
+}
 @media (min-width: 760px) {
   .train-effort { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; gap: 10px 20px; padding-block: 12px; }
   .train-set-heading { margin: 0; }

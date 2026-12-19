@@ -344,7 +344,7 @@ function Workout(props: TrainingProps) {
       distanceUnit:state.settings.distanceUnit, original})
   }
   const activeRoutine = state.routines.find(item => item.id === draft?.routineId)
-  const rest = Number(state.settings.restSeconds) || 90
+  const rest = Number(draft?.restReadySeconds ?? state.settings.restSeconds) || 90
   const workoutDate = draft?.date || today()
   const previousByExercise = useMemo(() => previousEntries(state.workouts, workoutDate), [state.workouts, workoutDate])
 
@@ -357,7 +357,7 @@ function Workout(props: TrainingProps) {
     if (initial.current) return
     initial.current = true
     const inProgress = draft && (draft.entries.length || draft.cardioEntries?.length || draft.name || draft.notes ||
-      draft.startedAt || draft.workoutElapsedMs != null || draft.restRemainingMs || draft.restUntil > Date.now())
+      draft.startedAt || draft.workoutElapsedMs != null || draft.restReadySeconds || draft.restRemainingMs || draft.restUntil > Date.now())
     if (target && inProgress) {
       setMode('replaceDraft')
     } else if (!draft || target) {
@@ -462,15 +462,18 @@ function Workout(props: TrainingProps) {
     </div>
     {problem && <p ref={reviewAlert} className="train-error" id="train-problem" role="alert" tabIndex={-1}>{problem.message}</p>}
     <div className="train-title train-finish">
-      <button className="button quiet danger" onClick={() => select('discard')}>Discard draft</button>
+      <button type="button" className="button discard-workout" disabled={busy} onClick={() => select('discard')}>
+        <Trash2 aria-hidden="true" />Discard Workout
+      </button>
       <button className="button primary" disabled={!hasInput || busy} onClick={review}>Finish workout</button>
     </div>
     {mode === 'pick' && <Picker {...props} used={exerciseIds} replaceWithNew={selected ? replaceWithNew : undefined} close={close} add={choose} />}
     {mode === 'saveRoutine' && <RoutineEditor {...props} source={activeRoutine} ids={exerciseIds} fromDraft close={close} />}
-    {mode === 'discard' && <Confirm title="Discard this workout?" action="Discard workout" close={close} accept={async () => {
+    {mode === 'discard' && <Confirm title="Discard this workout?" action="Discard Workout" cancelLabel="Keep workout"
+      className="discard-confirm" close={close} accept={async () => {
       await save({ ...state, draft: null }, 'Before discarding a draft')
       go('home')
-    }}><p>Remove this unfinished workout and its entries?</p></Confirm>}
+    }}><p>You’ll lose the sets in this workout. Your completed workouts will stay in History.</p></Confirm>}
     {mode === 'replaceDraft' && target && <Confirm title="Replace your workout?" action="Start routine" close={close} accept={begin}>
       <p>Start {target.name} with blank sets? A recovery copy of the current workout will be saved.</p>
     </Confirm>}
