@@ -689,6 +689,11 @@ const optionalFlag = value => value == null || typeof value === 'boolean';
 const optionalTimestamp = value => value == null || (text(value) && Number.isFinite(Date.parse(value)));
 const inputValue = value => text(value) || Number.isFinite(value);
 
+export const WEEKLY_GOAL_LIMITS = { workouts: 50, sets: 999, cardioMinutes: 9999 };
+export function validWeeklyGoal(key, value) {
+  return Number.isSafeInteger(value) && value >= 1 && value <= WEEKLY_GOAL_LIMITS[key];
+}
+
 function validateSettings(settings) {
   requireBackup(record(settings) && MASS_UNITS.includes(settings.weightUnit)
     && (settings.distanceUnit == null || ['mi', 'km'].includes(settings.distanceUnit))
@@ -698,6 +703,10 @@ function validateSettings(settings) {
     && (settings.restSeconds == null || (Number.isSafeInteger(settings.restSeconds)
       && settings.restSeconds >= 5 && settings.restSeconds <= 3600))
     && [settings.autoRest, settings.sound, settings.onboarded].every(optionalFlag));
+  const goals = settings.weeklyGoals;
+  if (goals != null) {
+    requireBackup(record(goals) && Object.keys(WEEKLY_GOAL_LIMITS).every(key => validWeeklyGoal(key, goals[key])));
+  }
 }
 
 function validateSavedEntry(entry, exerciseIds) {

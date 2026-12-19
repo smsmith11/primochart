@@ -7,10 +7,10 @@
   overflow-wrap: anywhere;
 }
 .report-scope [hidden] { display: none; }
-.report-scope :where(.card, .stack, label, .report-records, .report-columns, .report-chart) { min-width: 0; }
+.report-scope :where(.card, .stack, label, .report-chart) { min-width: 0; }
 .report-scope :where(small, .report-count) { color: var(--muted); font-size: .83rem; font-weight: 500; }
 .report-scope :where(th, td, button) { font-variant-numeric: tabular-nums; }
-.report-line, .report-title-icon, .report-link, .report-row-actions, .report-filterbar,
+.report-line, .report-link, .report-row-actions, .report-filterbar,
 .report-chart-legend, .report-efforts > div { display: flex; align-items: center; gap: .65rem; }
 .report-line, .report-filterbar, .report-efforts > div {
   flex-wrap: wrap;
@@ -19,9 +19,7 @@
 .report-line h1, .report-line h2 { margin: 0; }
 .report-filterbar { align-items: flex-end; }
 .report-filterbar > label, .report-filterbar > input { flex: 1 1 155px; min-width: 0; }
-.report-title-icon svg { color: var(--brand); }
-.report-columns { display: grid; gap: 1rem; grid-template-columns: 1fr; }
-.report-title-icon, .report-table { margin: 0; }
+.report-table { margin: 0; }
 .report-search { position: relative; }
 .report-search > svg {
   position: absolute;
@@ -152,7 +150,6 @@
 .report-table tbody tr { border-top: 1px solid var(--border); }
 .report-table td { font-weight: 670; }
 .report-table td:last-child { color: var(--muted); font-weight: 500; }
-.report-records { max-height: 20rem; overflow-y: auto; }
 .report-stat-grid, .report-point-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 1rem; }
 .report-stat-grid { margin-top: 1rem; }
 .report-point-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,120px),1fr)); text-align: center; }
@@ -187,10 +184,7 @@
   .report-segments { flex: 1 1 100%; }
   .report-filterbar > label, .report-filterbar > input { flex-basis: 120px; }
   .report-line-item { gap: .58rem; }
-  .report-catalog .report-data-row, .report-records .report-data-row { gap: .55rem; }
+  .report-catalog .report-data-row { gap: .55rem; }
   .report-table { font-size: .84rem; }
   .report-table thead th { font-size: .75rem; }
-}
-@media (min-width: 1030px) {
-  .report-columns { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
 }
