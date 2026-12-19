@@ -27,9 +27,10 @@ function exerciseRemoved(state: Log, id: string) {
   }
 }
 
-type EditorProps = ScreenProps & { existing?: Log, close: (id?: string) => void }
+type ReplaceWithNew = (next: Log, id: string) => Promise<void>
+type EditorProps = ScreenProps & { existing?: Log, close: (id?: string) => void, replaceWithNew?: ReplaceWithNew }
 
-function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
+function ExerciseEditor({ existing, state, save, close, notify, replaceWithNew }: EditorProps) {
   const [measures, setMeasures] = useState<string[]>(existing?.measures ?? ['weight', 'reps'])
   const [preset, setPreset] = useState(Object.keys(PRESETS).find(key => PRESETS[key].measures.join() === measures.join()) ?? 'custom')
   const [error, setError] = useState('')
@@ -70,7 +71,10 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
           efforts: entry.efforts.map(effort => ({ ...effort, done: false }))
         }) }
       }
-      await save({ ...state, exercises, draft }, existing ? 'Before changing exercise settings' : undefined)
+      const next = { ...state, exercises, draft }
+      // The replacement and its new library entry must reach the account together.
+      if (replaceWithNew) await replaceWithNew(next, item.id)
+      else await save(next, existing ? 'Before changing exercise settings' : undefined)
       close(item.id)
       notify(existing ? 'Exercise updated.' : 'Exercise created.')
     } catch (problem) {
@@ -95,12 +99,12 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
   }
   return <Sheet title={existing ? 'Exercise settings' : 'New exercise'} close={() => { if (!busy) close() }}>
     <form className="stack train-form exercise-form" onSubmit={submit}>
-      <label>Exercise name<input name="name" maxLength={100} defaultValue={existing?.name} placeholder="e.g. Overhead press" required /></label>
-      <label>Measurements<select value={preset} onChange={event => {
+      <label>Exercise name<input disabled={busy} name="name" maxLength={100} defaultValue={existing?.name} placeholder="e.g. Overhead press" required /></label>
+      <label>Measurements<select disabled={busy} value={preset} onChange={event => {
         setPreset(event.target.value)
         if (event.target.value !== 'custom') setMeasures(PRESETS[event.target.value].measures)
       }}>{Object.entries(PRESETS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select></label>
-      {preset === 'custom' && <fieldset className="train-checks"><legend>Record together</legend>
+      {preset === 'custom' && <fieldset className="train-checks" disabled={busy}><legend>Record together</legend>
         {Object.entries(MEASUREMENTS).map(([key, item]) => <label key={key}>
           <input type="checkbox" checked={measures.includes(key)} onChange={event => setMeasures(event.target.checked ? [...measures, key] : measures.filter(k => k !== key))} />{item.label}
         </label>)}
@@ -109,17 +113,17 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
         <TrendingUp size={17} aria-hidden="true" />Less assistance means progress
       </span>}
       <div className="train-columns">
-        {mass && <label>Weight unit<select name="unit" defaultValue={existing?.unit ?? state.settings.weightUnit}>{options(['lb', 'kg'])}</select></label>}
-        {measures.includes('distance') && <label>Distance unit<select name="distanceUnit" defaultValue={existing?.distanceUnit ?? state.settings.distanceUnit}>{options(['mi', 'km', 'm'])}</select></label>}
-        {measures.includes('time') && <label>Time goal<select name="timeGoal" defaultValue={existing?.timeGoal}>
+        {mass && <label>Weight unit<select disabled={busy} name="unit" defaultValue={existing?.unit ?? state.settings.weightUnit}>{options(['lb', 'kg'])}</select></label>}
+        {measures.includes('distance') && <label>Distance unit<select disabled={busy} name="distanceUnit" defaultValue={existing?.distanceUnit ?? state.settings.distanceUnit}>{options(['mi', 'km', 'm'])}</select></label>}
+        {measures.includes('time') && <label>Time goal<select disabled={busy} name="timeGoal" defaultValue={existing?.timeGoal}>
           <option value="longer">Longer time</option><option value="shorter">Shorter time</option>
         </select></label>}
       </div>
-      <label className="train-check"><input type="checkbox" checked={tracking} onChange={event => setTracking(event.target.checked)} />Track performance and records</label>
+      <label className="train-check"><input type="checkbox" disabled={busy} checked={tracking} onChange={event => setTracking(event.target.checked)} />Track performance and records</label>
       {existing && (tracking !== existing.tracking || changedMeasures) && <small>This starts a new tracking phase and keeps your history.</small>}
       <div className="exercise-groups">
         <div className="train-title">
-          <button type="button" className="groups-toggle" aria-expanded={groupsOpen} aria-controls={groupListId}
+          <button type="button" className="groups-toggle" disabled={busy} aria-expanded={groupsOpen} aria-controls={groupListId}
             onClick={() => setGroupsOpen(open => !open)}>Groups</button>
           <button type="button" className="button groups-manage" disabled={busy} onClick={() => setManageGroups(true)}>
             <Pencil aria-hidden="true" />Create/Edit Groups
@@ -127,7 +131,7 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
         </div>
         <div id={groupListId} className="train-checks" hidden={!groupsOpen}>
           {state.groups.map(group => <label key={group.id}>
-            <input type="checkbox" value={group.id} name="group"
+            <input type="checkbox" disabled={busy} value={group.id} name="group"
               checked={groupChoices.get(group.id) ?? existing?.groupIds.includes(group.id) ?? false}
               onChange={event => chooseGroup(group.id, event.target.checked)} />{group.name}
           </label>)}
@@ -149,7 +153,7 @@ function ExerciseEditor({ existing, state, save, close, notify }: EditorProps) {
           chooseGroup(id, members.has(existing.id))
         }
       }} />}
-    {existing && <section className="train-manage stack"><h3>Manage exercise</h3>
+    {existing && <section className="train-manage stack" inert={busy}><h3>Manage exercise</h3>
       {existing.tracking && <button type="button" className="button" onClick={() => setAction('break')}>Record a training break</button>}
       <button className="button" onClick={() => setAction('archive')}>{existing.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}{existing.archived ? 'Restore exercise' : 'Archive exercise'}</button>
       <button className="button danger" onClick={() => setAction('delete')}>Delete exercise</button>
@@ -212,10 +216,11 @@ export function ExerciseLibrary(props: ScreenProps) {
   </div>
 }
 
-type PickerProps = ScreenProps & { used: string[], close: () => void, add: (ids: string[]) => void, replace?: boolean }
+type PickerProps = ScreenProps & { used: string[], close: () => void, add: (ids: string[]) => void, replaceWithNew?: ReplaceWithNew }
 
-export function Picker({ used, close, add, replace, ...props }: PickerProps) {
+export function Picker({ used, close, add, ...props }: PickerProps) {
   const { state } = props
+  const replace = !!props.replaceWithNew
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('')
   const [selected, setSelected] = useState<string[]>([])
@@ -225,7 +230,6 @@ export function Picker({ used, close, add, replace, ...props }: PickerProps) {
   const activeGroup = groups.some(item => item.id === group) ? group : ''
   const available = candidates.filter(item => (!activeGroup || item.groupIds.includes(activeGroup)) && matches(state, item, query))
   function toggle(id: string) {
-    if (replace) { add([id]); return }
     setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
   }
   return <Sheet title={replace ? 'Replace exercise' : 'Add exercises'} close={close}>
@@ -251,7 +255,11 @@ export function Picker({ used, close, add, replace, ...props }: PickerProps) {
     </div>
     {creating && <ExerciseEditor {...props} close={id => {
       setCreating(false)
-      if (id) { setQuery(''); setGroup(''); toggle(id) }
+      if (!id) return
+      if (replace) { close(); return }
+      setQuery('')
+      setGroup('')
+      toggle(id)
     }} />}
   </Sheet>
 }
@@ -294,13 +302,13 @@ export function RoutineEditor({ source, ids, fromDraft, duplicate, close, ...pro
   return <Sheet title={fromDraft ? 'Save routine' : duplicate ? 'Duplicate routine' : source ? 'Edit routine' : 'New routine'} close={() => { if (!busy) close() }}>
     <form className="stack train-form" onSubmit={submit}>
       {source && fromDraft && <div className="train-segment">
-        <button type="button" aria-pressed={!createNew} onClick={() => { setCreateNew(false); setName(source.name) }}>Update original</button>
-        <button type="button" aria-pressed={createNew} onClick={() => { setCreateNew(true); setName('') }}>Save as new</button>
+        <button type="button" disabled={busy} aria-pressed={!createNew} onClick={() => { setCreateNew(false); setName(source.name) }}>Update original</button>
+        <button type="button" disabled={busy} aria-pressed={createNew} onClick={() => { setCreateNew(true); setName('') }}>Save as new</button>
       </div>}
-      <label>Routine name<input value={name} onChange={event => setName(event.target.value)} required maxLength={100} /></label>
-      <label>Folder (optional)<input value={folder} onChange={event => setFolder(event.target.value)} list="train-folders" maxLength={60} placeholder="Choose or name a folder" /></label>
+      <label>Routine name<input disabled={busy} value={name} onChange={event => setName(event.target.value)} required maxLength={100} /></label>
+      <label>Folder (optional)<input disabled={busy} value={folder} onChange={event => setFolder(event.target.value)} list="train-folders" maxLength={60} placeholder="Choose or name a folder" /></label>
       <datalist id="train-folders">{options(folders)}</datalist>
-      <div className="train-list">
+      <div className="train-list" inert={busy}>
         {order.map((id, index) => {
           const item = state.exercises.find(current => current.id === id)
           return <div key={id} className="train-line" data-order={index}>
@@ -310,7 +318,7 @@ export function RoutineEditor({ source, ids, fromDraft, duplicate, close, ...pro
           </div>
         })}
       </div>
-      {!fromDraft && <button type="button" className="button" onClick={() => setPicker(true)}><Plus size={16} />Add exercises</button>}
+      {!fromDraft && <button type="button" className="button" disabled={busy} onClick={() => setPicker(true)}><Plus size={16} />Add exercises</button>}
       {fromDraft && <small>Only the exercise list and its order are saved to this routine.</small>}
       {error && <p role="alert" className="train-error">{error}</p>}
       <div className="actions"><button className="button primary" disabled={busy || (createNew && !order.length)}>{busy ? 'Saving…' : createNew ? 'Save routine' : 'Update routine'}</button>

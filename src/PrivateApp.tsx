@@ -33,13 +33,13 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const timer=useRef<number>(0)
   const content=useRef<HTMLElement>(null)
   const [session]=useState(()=>crypto.randomUUID())
-  const {save,saving,remoteVersion}=store
+  const {save,saving,remoteVersion,workoutVersion}=store
   const {tab,id}=route
   const hasDraft=useRef(false)
   hasDraft.current=!!log.draft
-  const [displayedVersion,setDisplayedVersion]=useState(remoteVersion)
-  if(displayedVersion!==remoteVersion){
-    setDisplayedVersion(remoteVersion)
+  const [displayedVersion,setDisplayedVersion]=useState(workoutVersion)
+  if(displayedVersion!==workoutVersion){
+    setDisplayedVersion(workoutVersion)
     // A remote completion must not start another draft or replay a routine.
     if(tab==='workout')setRoute(log.draft ? {tab:'workout'} : first)
   }
@@ -108,7 +108,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
         </WorkoutBar>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
-      <main key={tab==='cardio'?'cardio':remoteVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
+      <main key={tab==='cardio'?'cardio':tab==='workout'?workoutVersion:remoteVersion} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         {tab==='home'?<Home {...props} account={account}/>:
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:

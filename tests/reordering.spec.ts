@@ -82,6 +82,38 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
   await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('24')
 })
 
+test('moving a workout exercise in either direction leaves an immediate weight edit focused', async ({page}) => {
+  await button(page,'Start workout').click()
+  await button(page,'Add exercises').click()
+  await page.getByRole('checkbox',{name:/Bench press/}).check()
+  await page.getByRole('checkbox',{name:/Leg press/}).check()
+  await button(page,'Add selected (2)').click()
+  const bench = page.locator('.train-exercise').filter({has:button(page,'Collapse Bench press')})
+  const weight = bench.getByLabel('Weight (lb)',{exact:true})
+  await weight.fill('60')
+
+  for (const [direction, order, value] of [['down','1','55'], ['up','0','65']]) {
+    // Begin the edit in the interval between React moving the card and the next frame.
+    await bench.evaluate(card => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        const input = card.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!
+        input.focus()
+        input.select()
+      })
+      observer.observe(card, {attributes:true, attributeFilter:['data-order']})
+    })
+    await button(page,'Move Bench press ' + direction).click()
+    await expect(bench).toHaveAttribute('data-order',order)
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(weight).toBeFocused()
+    await page.keyboard.type(value)
+    await expect(weight).toHaveValue(value)
+  }
+  await expect(page.locator('.train-exercise').filter({has:button(page,'Collapse Leg press')})
+    .getByLabel('Weight (lb)',{exact:true})).toHaveValue('')
+})
+
 test('edge dragging scrolls the group sheet, releasing outside cancels and buttons still work', async ({page}) => {
   await page.setViewportSize({width:320,height:530})
   await button(page,'Exercises').click()

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createState, exportBackup, importBackup, makeCardio, makeRoutine, makeWorkout,
+  createState, datedDraft, exportBackup, importBackup, makeCardio, makeRoutine, makeWorkout, today,
   newDraft, newEffort, newExercise, preserveDraftUnits, progressFor, updateExercise,
 } from '../domain.js'
 import {
@@ -210,4 +210,65 @@ test('a legacy preview archive survives migration, repeated import, and a portab
   invalid.data.workouts[0].entries[0].selectedEffortId = 'warmup'
   assert.throws(() => importBackup(invalid), /representative effort/)
   assert.equal(restored.workouts[0].entries[0].selectedEffortId, 'heavy')
+})
+
+test('corrections and Undo keep the original day while an intentional reset releases the date', () => {
+  const {exercises} = createState()
+  const draft = newDraft([bench])
+  const day = '2025-02-03'
+  const row = draft.entries[0]
+  const effort = row.efforts[0]
+  effort.values = {weight:'60'}
+  assert.equal(datedDraft(draft, exercises).date, '')
+  effort.values.reps = '25'
+  assert.equal(datedDraft(draft, exercises).date, today())
+  draft.date = day
+  effort.values.weight = ''
+  assert.equal(datedDraft(draft, exercises).date, day)
+  effort.values.weight = '55'
+  assert.equal(datedDraft(draft, exercises).date, day)
+  const removed = datedDraft({...draft, entries:[{...row, efforts:[]}]}, exercises, {removed:true})
+  assert.equal(removed.date, '')
+  assert.equal(datedDraft({...removed,entries:[row]}, exercises, {restoredDate:day}).date, day)
+  assert.equal(datedDraft({...removed,entries:[row]}, exercises).date, today())
+  assert.equal(datedDraft({...draft,entries:[],dateExplicit:true}, exercises, {removed:true}).date, day)
+  assert.equal(datedDraft({...draft,date:'2025-03-04',dateExplicit:true}, exercises, {restoredDate:day}).date, '2025-03-04')
+  assert.equal(datedDraft({...draft,entries:[],cardioEntries:[makeCardio({activityId:'walking',duration:300})]}, exercises, {removed:true}).date, day)
+})
+
+test('review points to the exact missing field, including a second row or an invalid count', () => {
+  const {exercises} = createState()
+  const draft = newDraft([bench])
+  const entry = draft.entries[0]
+  entry.efforts[0].values = set(60,25)
+  const effort = newEffort()
+  effort.values.weight = '55'
+  entry.efforts.push(effort)
+  const locate = field => assert.throws(() => makeWorkout(draft,exercises), {
+    entryId:entry.id, effortId:effort.id, field
+  })
+  locate('reps')
+  effort.values.reps = '20'
+  effort.count = '0'
+  locate('count')
+})
+
+test('notes from skipped exercises survive completion and backup without generating extra performances', () => {
+  const log = createState()
+  const draft = newDraft([bench, 'leg-press', 'calf-raise'])
+  draft.notes = 'Morning session'
+  draft.entries[0].notes = 'Close grip'
+  draft.entries[1].notes = 'Seat position 3'
+  draft.entries[2].notes = 'Try next time'
+  assert.throws(() => makeWorkout(draft, log.exercises), /completed exercise/)
+  draft.entries[0].efforts[0].values = set(60,25)
+  const workout = makeWorkout(draft, log.exercises)
+  assert.deepEqual(makeWorkout(draft,log.exercises).notes, workout.notes)
+  assert.equal(draft.notes, 'Morning session')
+  assert.equal(workout.entries.length, 1)
+  assert.equal(workout.entries[0].notes, 'Close grip')
+  assert.equal(workout.notes, 'Morning session\n\nLeg press — Seat position 3\n\nCalf raise — Try next time')
+  log.workouts.push(workout)
+  assert.deepEqual(importBackup(exportBackup(log)),log)
+  assert.equal(progressFor(log,'leg-press','reps').sessionCount,0)
 })

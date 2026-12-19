@@ -77,6 +77,11 @@ export function recoverDraft(cloud: Log, pending: PendingDraft): Log | null {
     // workout, or transplant a draft into a different imported log.
     if (pending.datasetId !== cloud.datasetId ||
         pending.definitions !== definitions(cloud, pending.draft)) return null
-    return withValidatedDraft(cloud, pending.draft)
+    // A newly saved routine may not have reached the account before the
+    // window closed. Offer the sets separately, still validating the full draft.
+    const {draft} = pending
+    const missing = typeof draft.routineId === 'string' && draft.routineId.trim() &&
+      !cloud.routines.some(routine => routine.id === draft.routineId)
+    return withValidatedDraft(cloud, missing ? {...draft, routineId:null} : draft)
   } catch { return null }
 }

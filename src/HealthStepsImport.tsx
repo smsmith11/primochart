@@ -4,11 +4,12 @@ import { localWorkoutTime, readStepResult, stepShortcutUrl, stepWindow, type Ste
 
 type Props = {
   workoutDate: string
+  linked: boolean
   suggestedDuration: number
   apply: (steps: number, window: StepWindow) => void
 }
 
-export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Props) {
+export function HealthStepsImport({ workoutDate, linked, suggestedDuration, apply }: Props) {
   const resultId = useId()
   const [initialEnd] = useState(() => new Date(Math.floor(Date.now() / 60_000) * 60_000))
   const [end, setEnd] = useState(() => {
@@ -19,7 +20,12 @@ export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Pro
     ? localWorkoutTime(new Date(initialEnd.getTime() - suggestedDuration * 1000)) : '')
   const [result, setResult] = useState('')
   const [reviewed, setReviewed] = useState<number | null>(null)
+  const [confirmedDate, setConfirmedDate] = useState('')
   const [problem, setProblem] = useState('')
+  // Compare the local calendar day shown in the picker, before conversion to UTC.
+  const startDate = start.slice(0, 10)
+  const differentDay = linked && !!startDate && startDate !== workoutDate
+  const canApply = !differentDay || confirmedDate === workoutDate
   let window: StepWindow | undefined
   let timeProblem = ''
   if (start && end) {
@@ -29,6 +35,7 @@ export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Pro
 
   function clearReview() {
     setReviewed(null)
+    setConfirmedDate('')
     setProblem('')
   }
 
@@ -56,6 +63,7 @@ export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Pro
 
   return <div className="stack">
     <p>Choose the workout times and run the shortcut on the iPhone that recorded the steps. If Apple Health asks, allow the shortcut to read Steps.</p>
+    {linked && <p>Workout date <strong>{workoutDate}</strong></p>}
     <div className="train-columns">
       <label>Workout start<input type="datetime-local" value={start} onChange={event => {
         setStart(event.target.value)
@@ -67,6 +75,9 @@ export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Pro
       }} /></label>
     </div>
     {timeProblem && <p className="train-error" role="alert">{timeProblem}</p>}
+    {differentDay && <p className="train-error" role="alert">
+      These steps start on {startDate}, but the workout is dated {workoutDate}. Check the start and end times.
+    </p>}
     <div className="actions">
       {window
         ? <a className="button primary" href={stepShortcutUrl(window)} onClick={clearReview}><ExternalLink size={16} />Run Shortcut</a>
@@ -88,8 +99,13 @@ export function HealthStepsImport({ workoutDate, suggestedDuration, apply }: Pro
     {problem && <p className="train-error" role="alert">{problem}</p>}
     {reviewed !== null && window && <>
       <p role="status"><strong>{reviewed.toLocaleString()} steps</strong> from Apple Health for the times shown.</p>
-      <button className="button primary" type="button" onClick={() => {
-        if (window) apply(reviewed, window)
+      {differentDay && <label className="train-check">
+        <input type="checkbox" checked={confirmedDate === workoutDate}
+          onChange={event => setConfirmedDate(event.target.checked ? workoutDate : '')} />
+        Use steps from {startDate} for the workout on {workoutDate}
+      </label>}
+      <button className="button primary" type="button" disabled={!canApply} onClick={() => {
+        if (window && canApply) apply(reviewed, window)
       }}>Use imported steps</button>
     </>}
   </div>

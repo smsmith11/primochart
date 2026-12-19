@@ -40,13 +40,14 @@ export function Sheet({ title, children, close }: {title: string, children: Reac
 type ConfirmProps = {
   title: string
   action: string
+  cancelLabel?: string
   children: ReactNode
   close: () => void
   accept: () => Promise<void> | void
   danger?: boolean
 }
 
-export function Confirm({ title, action, close, accept, danger = true, children }: ConfirmProps) {
+export function Confirm({ title, action, cancelLabel = 'Cancel', close, accept, danger = true, children }: ConfirmProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function proceed() {
@@ -65,7 +66,7 @@ export function Confirm({ title, action, close, accept, danger = true, children 
       {children}
       {error && <p className="train-error" role="alert">{error}</p>}
       <div className="actions">
-        <button className="button" disabled={busy} onClick={close}>Cancel</button>
+        <button className="button" disabled={busy} onClick={close}>{cancelLabel}</button>
         <button className={'button ' + (danger ? 'danger' : 'primary')} disabled={busy} onClick={proceed}>{busy ? 'Saving…' : action}</button>
       </div>
     </div>
@@ -91,18 +92,23 @@ export function Reorder({ name, index, count, move }: {
   useLayoutEffect(() => { latestMove.current = move }, [move])
   useLayoutEffect(() => () => cancel.current?.(), [index, count])
 
+  // Restore the keyboard target during the move, before a new edit can begin.
+  // Dragging already scrolls the list and should leave it where the user dropped.
+  const pendingArrow = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    const button = pendingArrow.current
+    if (!button) return
+    pendingArrow.current = null
+    const focus = button.disabled ? controls.current?.querySelector<HTMLButtonElement>('button:enabled') : button
+    focus?.focus({preventScroll:true})
+    controls.current?.scrollIntoView({block:'nearest', behavior:'instant'})
+  }, [index, announcement])
+
   function commit(to: number, button?: HTMLButtonElement) {
     if (to === index || to < 0 || to >= count) return
+    pendingArrow.current = button ?? null
     latestMove.current(to)
     announce(name + ' moved to position ' + (to + 1) + ' of ' + count)
-    requestAnimationFrame(() => {
-      // Reordering can move the focused DOM node or disable its last action.
-      if (button) {
-        const focus = button.disabled ? controls.current?.querySelector<HTMLButtonElement>('button:enabled') : button
-        focus?.focus({preventScroll:true})
-      }
-      controls.current?.scrollIntoView({block:'nearest'})
-    })
   }
 
   function start(event: React.PointerEvent<HTMLSpanElement>) {
@@ -224,6 +230,7 @@ type CardioProps = {
   item?: any
   distanceUnit?: string
   linked?: boolean
+  workoutDate?: string
   separate?: boolean
   onCancel: () => void
   onSave: (item: any) => Promise<void> | void
@@ -232,17 +239,18 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, item, distanceUnit, linked, separate, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate, separate, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? activity.environments[0])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [tracking, setTracking] = useState(false)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
-  const [date, setDate] = useState(() => item?.date || today())
+  const attach = !separate && (linked || !!item?.workoutId)
+  const [date, setDate] = useState(() => (attach && workoutDate) || item?.date || today())
+  const activityDate = attach && workoutDate ? workoutDate : date
   const [details, setDetails] = useState(!!item)
   const [importingSteps, setImportingSteps] = useState(false)
-  const attach = !separate && (linked || !!item?.workoutId)
   // Changing preferences on another device must not relabel a distance
   // already entered or change the units used by an active GPS session.
   const [km] = useState(distanceUnit === 'km')
@@ -276,7 +284,7 @@ export function CardioForm({ activityId, item, distanceUnit, linked, separate, o
       }
       const cardio = makeCardio({
         ...item, name: form.get('name'), activityId, environment,
-        duration: elapsedSeconds(String(form.get('duration'))), date: attach ? item?.date || today() : form.get('date'),
+        duration: elapsedSeconds(String(form.get('duration'))), date: activityDate,
         fields, notes: form.get('notes'), splits: form.get('splits')
       })
       await onSave(cardio)
@@ -324,7 +332,7 @@ export function CardioForm({ activityId, item, distanceUnit, linked, separate, o
     </div>
   </form>
     {importingSteps && <Sheet title="Import Steps" close={() => setImportingSteps(false)}>
-      <HealthStepsImport workoutDate={date} suggestedDuration={durationForImport()} apply={(steps, { start, end }) => {
+      <HealthStepsImport workoutDate={activityDate} linked={attach} suggestedDuration={durationForImport()} apply={(steps, { start, end }) => {
         setValues(values => ({ ...values, steps: String(steps) }))
         if (!duration.trim()) setDuration(formatDuration((Date.parse(end) - Date.parse(start)) / 1000))
         if (!attach && !item) setDate(localWorkoutTime(new Date(start)).slice(0, 10))

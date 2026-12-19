@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createState, newDraft, makeWorkout, makeCardio } from '../domain.js'
-import { rebaseDraft } from '../src/log-parts.ts'
+import { createState, newDraft, makeWorkout, makeCardio, makeRoutine } from '../domain.js'
+import { rebaseDraft, sameWorkout } from '../src/log-parts.ts'
 import { checkpointKey, checkpoint, pendingDrafts, forgetCheckpoint, recoverDraft, removeAccountCheckpoints } from '../src/pendingDraft.ts'
 
 function fixture() {
@@ -62,16 +62,39 @@ test('manual recovery preserves cloud history, checks units and rejects complete
   assert.equal(cloud.draft,null)
 })
 
+test('a missing routine can be detached during recovery without weakening other checks', () => {
+  const cloud = fixture()
+  const local = structuredClone(cloud)
+  const routine = makeRoutine('Push', ['bench-press'], local)
+  local.routines.push(routine)
+  local.draft.routineId = routine.id
+  local.draft.entries[0].efforts[0].values = {weight:'55', reps:'20'}
+  checkpoint(checkpointKey('owner'), local)
+  const [candidate] = pendingDrafts('owner', cloud)
+  const restored = recoverDraft(cloud, candidate)
+  assert.deepEqual(restored, {...cloud,draft:{...local.draft,routineId:null}})
+  assert.equal(candidate.draft.routineId, routine.id)
+  assert.deepEqual(recoverDraft({...cloud,routines:[routine]}, candidate).draft, local.draft)
+  const changed = structuredClone(cloud)
+  changed.exercises.find(item=>item.id==='bench-press').unit = 'kg'
+  assert.equal(recoverDraft(changed, candidate), null)
+  assert.equal(recoverDraft({...cloud,datasetId:'another'},candidate), null)
+  assert.equal(recoverDraft({...cloud,draft:null,workouts:[makeWorkout(cloud.draft,cloud.exercises)]},candidate), null)
+  assert.equal(recoverDraft(cloud,{...candidate,draft:{...local.draft,restUntil:'invalid'}}), null)
+})
+
 test('only unrelated updates may merge with a pending draft save', () => {
   const cloud = fixture()
   const local = {...cloud, draft:{...cloud.draft, name:'Monday'}}
   const remote = structuredClone(cloud)
   remote.settings.sound = false
   remote.cardio.push(makeCardio({activityId:'walking',duration:900}))
+  assert.equal(sameWorkout(cloud,remote),true)
   assert.deepEqual(rebaseDraft(cloud,local,remote),{...remote,draft:local.draft})
   assert.equal(rebaseDraft(cloud,{...local, groups:[]},remote),null)
-  for (const changes of [{draft:null},{draft:{...cloud.draft,notes:'Tuesday'}},
+  for (const changes of [{draft:null},{draft:newDraft(['bench-press'])},{draft:{...cloud.draft,notes:'Tuesday'}},
     {datasetId:'imported'},{exercises:[]},{routines:[{id:'new'}]}]) {
+    assert.equal(sameWorkout(cloud,{...remote,...changes}),false)
     assert.equal(rebaseDraft(cloud,local,{...remote,...changes}),null)
   }
 })

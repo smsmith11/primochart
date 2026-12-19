@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from './auth'
 import { saveLog, watchLog } from './cloud'
 import { checkpoint, checkpointKey, forgetCheckpoint } from './pendingDraft'
-import { rebaseDraft } from './log-parts'
+import { rebaseDraft, sameWorkout } from './log-parts'
 import { recordFailure } from './diagnostics'
 import type { Log, ScreenProps } from './types'
 
@@ -24,6 +24,7 @@ export function useLog(uid:string) {
   const [failure,setFailure] = useState<Failure|null>(null)
   const [attempt,reconnect] = useState(0)
   const [remoteVersion,setRemoteVersion] = useState(0)
+  const [workoutVersion,setWorkoutVersion] = useState(0)
   const session = useRef<{save:Save,flush:()=>void,retry:()=>void,reload:()=>void}|null>(null)
   useEffect(()=>{
     const key = checkpointKey(uid)
@@ -58,12 +59,20 @@ export function useLog(uid:string) {
         confirmedAction:!!next?.reason})
       setSaving(false)
     }
-    function receive(data:Log, version:string) {
-      if (revision!==undefined) setRemoteVersion(value=>value+1)
+    function receive(data:Log, version:string, discardLocal=false) {
+      if (revision!==undefined) {
+        setRemoteVersion(value=>value+1)
+        // Preferences and history can refresh while a workout form is open.
+        // Undo relies on the identity of the unchanged exercise definition.
+        if (!discardLocal && base && sameWorkout(base,data) && JSON.stringify(base.groups)===JSON.stringify(data.groups)) {
+          data = {...data, exercises:base.exercises}
+        } else setWorkoutVersion(value=>value+1)
+      }
       revision = version
       base = data
       setLog(data)
       setFailure(null)
+      return data
     }
     // Only replay draft-only edits over a server update that left the draft
     // and its exercise definitions untouched. All other collisions need review.
@@ -71,10 +80,10 @@ export function useLog(uid:string) {
       if (!newerCopy || !base || batch.reason) return false
       const merged = rebaseDraft(base, batch.log, newerCopy.log)
       if (!merged) return false
-      receive(newerCopy.log, newerCopy.revision)
+      const received = receive(newerCopy.log, newerCopy.revision)
       newerCopy = undefined
-      next = {...batch, log:merged}
-      setLog(merged)
+      next = {...batch, log:{...received, draft:merged.draft}}
+      setLog(next.log)
       return true
     }
     const unsubscribe = watchLog(uid,(data,version)=>{
@@ -193,7 +202,7 @@ export function useLog(uid:string) {
         blocked = false
         confirming = false
         next = undefined
-        receive(newerCopy.log, newerCopy.revision)
+        receive(newerCopy.log, newerCopy.revision, true)
         newerCopy = undefined
       } else {
         setLog(null)
@@ -225,5 +234,5 @@ export function useLog(uid:string) {
   },[uid,attempt])
   const save:Save = useCallback((data,reason)=>session.current?.save(data,reason) ??
     Promise.reject(new Error('Sign in again to save.')),[])
-  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion}
+  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion, workoutVersion}
 }

@@ -60,12 +60,16 @@ function onlyDraftChanged(source: Log, next: Log) {
     keys.every(key => Object.hasOwn(next, key) && next[key] === source[key])
 }
 
+// Compare the acknowledged revisions, before reapplying any local keystrokes.
+export function sameWorkout(base: Log, remote: Log) {
+  return base.datasetId === remote.datasetId && base.version === remote.version &&
+    ['draft', 'exercises', 'routines'].every(key => JSON.stringify(base[key]) === JSON.stringify(remote[key]))
+}
+
 // A local set edit and an unrelated remote change can coexist. A new
 // exercise configuration or a different draft requires an explicit choice.
 export function rebaseDraft(base: Log, local: Log, remote: Log): Log | null {
-  if (!local.draft || !onlyDraftChanged(base, local) ||
-      base.datasetId !== remote.datasetId || base.version !== remote.version ||
-      ['draft', 'exercises', 'routines'].some(key => JSON.stringify(base[key]) !== JSON.stringify(remote[key]))) return null
+  if (!local.draft || !onlyDraftChanged(base, local) || !sameWorkout(base, remote)) return null
   try { return withValidatedDraft(remote, local.draft) }
   catch { return null }
 }
