@@ -5,6 +5,8 @@ import {offsetDay} from '../src/reportData'
 
 const button=(scope:Page|Locator,name:string)=>scope.getByRole('button',{name,exact:true})
 const panel=(page:Page,name:string)=>page.getByRole('region',{name,exact:true})
+// Home also has a Progress shortcut in the calendar. Use the active navigation bar.
+const openProgress=(page:Page)=>button(page.getByRole('navigation',{name:'Main'}),'Progress').click()
 const saved=(page:Page)=>expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
 const fits=async (page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 
@@ -53,12 +55,12 @@ async function loadHistory(page:Page){
   })
   await button(page,'Replace workout log').click()
   await expect(page.getByText('Workout log restored to your account.')).toBeVisible()
-  await button(page,'Progress').click()
+  await openProgress(page)
 }
 
 test('weekly targets validate, cancel and sync without sample sessions or a workout draft',async({page})=>{
   await page.setViewportSize({width:320,height:670})
-  await button(page,'Progress').click()
+  await openProgress(page)
   const goals=panel(page,'Weekly goals')
   const total=(text:string)=>goals.getByRole('group',{name:text,exact:true})
   await expect(total('Workouts, 0 of 4')).toBeVisible()
@@ -81,7 +83,7 @@ test('weekly targets validate, cancel and sync without sample sessions or a work
   await expect(total('Sets, 0 of 40')).toBeVisible()
   await saved(page)
   await page.reload()
-  await button(page,'Progress').click()
+  await openProgress(page)
   for(const name of ['Workouts, 0 of 3','Sets, 0 of 40','Cardio min, 0 of 95'])await expect(total(name)).toBeVisible()
   await expect(panel(page,'Workout in progress')).toHaveCount(0)
 })
