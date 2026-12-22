@@ -4,6 +4,8 @@ import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, pre
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
+import './routinePicker.css'
+import { useVisitState } from './visit'
 
 const clean = (text: string) => text.trim().toLocaleLowerCase()
 const options = (options: string[]) => options.map(option => <option key={option}>{option}</option>)
@@ -207,9 +209,9 @@ function SearchField({ query, setQuery }: { query: string, setQuery: (value: str
 
 export function ExerciseLibrary(props: ScreenProps) {
   const { id, state, go, save, notify, back } = props
-  const [query, setQuery] = useState('')
-  const [group, setGroup] = useState('')
-  const [mode, setMode] = useState(id === 'archived' ? 'Archived' : 'All')
+  const [query, setQuery] = useVisitState<string>('exerciseSearch','')
+  const [group, setGroup] = useVisitState<string>('exerciseGroup','')
+  const [mode, setMode] = useVisitState<string>('exerciseFilter',id === 'archived' ? 'Archived' : 'All')
   const [editor, setEditor] = useState<Log | 'new' | undefined>(() => state.exercises.find(item => item.id === id))
   const [manage, setManage] = useState(false)
   const activeGroup = state.groups.some(item => item.id === group) ? group : ''
@@ -248,40 +250,84 @@ export function ExerciseLibrary(props: ScreenProps) {
   </div>
 }
 
-type PickerProps = ScreenProps & { used: string[], close: () => void, add: (ids: string[]) => void, replaceWithNew?: ReplaceWithNew }
+type PickerProps = ScreenProps & {
+  used: string[], close: () => void, add: (ids: string[]) => void,
+  replaceWithNew?: ReplaceWithNew, fromRoutines?: boolean
+}
 
-export function Picker({ used, close, add, ...props }: PickerProps) {
+export function Picker({ used, close, add, fromRoutines, ...props }: PickerProps) {
   const { state } = props
   const replace = !!props.replaceWithNew
+  const workout = fromRoutines && !replace
+  const [view, setView] = useState<'exercises' | 'routines' | 'selected'>('exercises')
+  const [routineQuery, setRoutineQuery] = useState('')
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
-  const candidates = state.exercises.filter(item => !item.archived && !used.includes(item.id))
+  const candidates: Log[] = state.exercises.filter(item => !item.archived && !used.includes(item.id))
+  const eligible = new Map(candidates.map(item => [item.id, item]))
+  // A selection can outlive a filter change or a library update on another device.
+  const ids = selected.filter(id => eligible.has(id))
   const groups = state.groups.filter(item => candidates.some(exercise => exercise.groupIds.includes(item.id)))
   const activeGroup = groups.some(item => item.id === group) ? group : ''
   const available = candidates.filter(item => (!activeGroup || item.groupIds.includes(activeGroup)) && matches(state, item, query))
   function toggle(id: string) {
     setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
   }
+  function choice(item: Log) {
+    if (replace) return <button key={item.id} className="train-line train-text" onClick={() => add([item.id])}>{item.name}</button>
+    const unavailable = !eligible.has(item.id)
+    return <label key={item.id} className="train-line train-check">
+      <input type="checkbox" disabled={unavailable} checked={ids.includes(item.id)} onChange={() => toggle(item.id)} />
+      <span><strong>{item.name}</strong><small>{unavailable ? (item.archived ? 'Archived' : 'In workout') : exerciseMeasures(item)}</small></span>
+    </label>
+  }
+  function routines() {
+    const exercises = new Map<string, Log>(state.exercises.map(item => [item.id, item]))
+    const results = state.routines.map(routine => {
+      const members: Log[] = routine.exerciseIds.map(id => exercises.get(id)).filter(Boolean)
+      const match = [routine.name, routine.folder || ''].some(label => clean(label).includes(clean(routineQuery)))
+      if (!match && !members.some(item => matches(state, item, routineQuery))) return null
+      const additions = members.map(item => item.id).filter(id => eligible.has(id) && !ids.includes(id))
+      return <section key={routine.id} aria-label={routine.name}>
+        <div className="train-title">
+          <div><h3>{routine.name}</h3>{routine.folder && <small>{routine.folder}</small>}</div>
+          <button type="button" className="text-link" disabled={!additions.length}
+            onClick={() => setSelected(current => [...new Set([...current, ...additions])])}>Select all</button>
+        </div>
+        {members.length ? members.map(choice) : <p className="muted">This routine has no exercises.</p>}
+      </section>
+    })
+    return results.some(Boolean) ? results : <p className="muted">{state.routines.length
+      ? 'No matching routines.' : 'Save a routine to use its exercises here.'}</p>
+  }
+  const shown = view === 'selected' ? ids.map(id => eligible.get(id)!) : available
+  const list = view === 'routines' ? routines() : <>
+    {view === 'exercises' && groups.length > 0 && <div className="train-pills" role="group" aria-label="Filter by exercise group">
+      <button type="button" aria-pressed={!activeGroup} onClick={() => setGroup('')}>All groups</button>
+      {groups.map(item => <button key={item.id} type="button" aria-pressed={activeGroup === item.id}
+        onClick={() => setGroup(item.id)}>{item.name}</button>)}
+    </div>}
+    <div className="train-list">
+      {shown.map(choice)}
+      {!shown.length && <p className="muted">{view === 'selected' ? 'No exercises selected.' : 'No matching exercises to add.'}</p>}
+    </div>
+  </>
   return <Sheet title={replace ? 'Replace exercise' : 'Add exercises'} close={close}>
-    <div className="stack">
-      <SearchField query={query} setQuery={setQuery} />
-      {groups.length > 0 && <div className="train-pills" role="group" aria-label="Filter by exercise group">
-        <button type="button" aria-pressed={!activeGroup} onClick={() => setGroup('')}>All groups</button>
-        {groups.map(item => <button key={item.id} type="button" aria-pressed={activeGroup === item.id}
-          onClick={() => setGroup(item.id)}>{item.name}</button>)}
+    <div className={workout ? 'stack routine-picker' : 'stack'}>
+      {workout && <div className="train-segment" role="group" aria-label="Exercise source">
+        <button type="button" aria-pressed={view === 'exercises'} onClick={() => setView('exercises')}>Exercises</button>
+        <button type="button" aria-pressed={view === 'routines'} onClick={() => setView('routines')}>Saved routines</button>
+        <button type="button" aria-pressed={view === 'selected'} onClick={() => setView('selected')}>Selected ({ids.length})</button>
       </div>}
-      <div className="train-list">
-        {available.map(item => replace ? <button key={item.id} className="train-line train-text" onClick={() => add([item.id])}>{item.name}</button>
-          : <label key={item.id} className="train-line train-check">
-            <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item.id)} />
-            <span><strong>{item.name}</strong><small>{exerciseMeasures(item)}</small></span>
-          </label>)}
-        {!available.length && <p className="muted">No matching exercises to add.</p>}
-      </div>
+      {view === 'exercises' && <SearchField query={query} setQuery={setQuery} />}
+      {view === 'routines' && <label className="train-search"><Search size={18} />
+        <input type="search" aria-label="Search saved routines" placeholder="Search routines or exercises" value={routineQuery}
+          onChange={event => setRoutineQuery(event.target.value)} /></label>}
+      {workout ? <div key={view} className="picker-options">{list}</div> : list}
       <div className="actions train-sticky">
-        {!replace && <button className="button primary" disabled={!selected.length} onClick={() => add(selected)}>Add selected ({selected.length})</button>}
+        {!replace && <button className="button primary" disabled={!ids.length} onClick={() => add(ids)}>Add selected ({ids.length})</button>}
         <button className="button" onClick={() => setCreating(true)}>New exercise</button>
       </div>
     </div>
@@ -289,6 +335,7 @@ export function Picker({ used, close, add, ...props }: PickerProps) {
       setCreating(false)
       if (!id) return
       if (replace) { close(); return }
+      setView('exercises')
       setQuery('')
       setGroup('')
       toggle(id)

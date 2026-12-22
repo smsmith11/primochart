@@ -11,6 +11,10 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Print the affected steps and errors before a failing run can hit the
+  // job timeout. A successful run still exercises every browser and test.
+  reporter: process.env.CI ? 'list' : undefined,
+  maxFailures: process.env.CI ? 3 : 0,
   use: { baseURL: url, serviceWorkers: 'block' },
   projects: [
     { name: 'Chromium', use: { browserName: 'chromium', launchOptions: { executablePath } } },

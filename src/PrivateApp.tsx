@@ -1,5 +1,5 @@
 import './shell.css'
-import {lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode} from 'react'
+import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {AccessFrame, Brand, Launch, Welcome} from './Access'
 import {signOut, type Account} from './auth'
 import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Dumbbell, FolderOpen, House, Plus, Settings as Gear} from 'lucide-react'
@@ -12,6 +12,7 @@ import type {CardioRequest} from './Training'
 import {RestAlarm} from './RestAlarm'
 import {SaveStatus, WorkoutBar} from './WorkoutBar'
 import {changeTimer, type TimerAction} from './workoutTimers'
+import {newVisit, VisitContext} from './visit'
 import type {Tab, ScreenProps} from './types'
 
 const Training = lazy(() => import('./Training').then(module => ({default:module.Training})))
@@ -23,8 +24,19 @@ const primary = [
   ['history','History',Clock3], ['progress','Progress',ChartNoAxesCombined]
 ] as const
 const other = [['routines','Routines',FolderOpen],['cardio','Cardio',Activity],['settings','Settings',Gear]] as const
-type Route = {tab:Tab,id?:string}
+type Route = {tab:Tab,id?:string,restoreY?:number}
 const first:Route={tab:'home'}
+
+// Commit with the destination inside Suspense. A short loading fallback would
+// clamp a saved offset before the actual list has been laid out.
+function RouteScroll({route}:{route:Route}) {
+  useLayoutEffect(()=>{
+    // A browser can return a promise from scrollTo. Never hand that value
+    // to React as the cleanup function for this screen.
+    window.scrollTo(0,route.restoreY ?? 0)
+  },[route])
+  return null
+}
 
 function Workspace({account,log,store}:{account:Account,log:ScreenProps['state'],store:ReturnType<typeof useLog>}) {
   const [cardio,setCardio]=useState<CardioRequest>()
@@ -37,6 +49,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const {save,saving,remoteVersion,workoutVersion,resetVersion}=store
   const guardNavigation = useRef<null | ((leave: () => void) => void)>(null)
   const position = useRef(0)
+  const visits = useRef([newVisit()])
   const {tab,id}=route
   const hasDraft=useRef(false)
   hasDraft.current=!!log.draft
@@ -52,6 +65,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
     timer.current=window.setTimeout(()=>setNotice(''),4000)
   },[])
   useEffect(()=>{
+    const previousRestoration=history.scrollRestoration
+    history.scrollRestoration='manual'
     history.replaceState({session,route:first,depth:0},'')
     // Back/Forward has already moved the browser history when popstate fires.
     // Return to the recording first. Only replay the move on explicit discard.
@@ -73,16 +88,23 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
         history.go(-restoring)
         return
       }
+      // Only record a departure once the recording guard lets it proceed.
+      visits.current[position.current].offset=window.scrollY
       position.current = depth
+      const visit = visits.current[depth] ??= newVisit()
       const next=local ? event.state.route : first
       // Revisiting a completed workout must never start an empty session.
-      setRoute(next.tab==='workout' ? (hasDraft.current ? {tab:'workout'} : first) : next)
+      if (!local || (next.tab==='workout' && !hasDraft.current)) setRoute({...first})
+      else setRoute({...(next.tab==='workout' ? {tab:'workout'} : next),restoreY:visit.offset})
     }
     window.addEventListener('popstate',pop)
-    return ()=>{window.removeEventListener('popstate',pop);window.clearTimeout(timer.current)}
+    return ()=>{
+      window.removeEventListener('popstate',pop)
+      history.scrollRestoration=previousRestoration
+      window.clearTimeout(timer.current)
+    }
   },[session])
   useEffect(()=>{
-    window.scrollTo(0,0)
     content.current?.focus({preventScroll:true})
     document.title=([...primary,...other].find(([value])=>value===tab)?.[1] || 'Home')+' · Liftfolio'
   },[tab,id])
@@ -95,7 +117,12 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       const next={tab,id}
       const depth = position.current + (replace ? 0 : 1)
       if (replace) history.replaceState({session,route:next,depth},'')
-      else history.pushState({session,route:next,depth},'')
+      else {
+        visits.current[position.current].offset=window.scrollY
+        visits.current.length=depth
+        history.pushState({session,route:next,depth},'')
+      }
+      visits.current[depth]=newVisit()
       position.current = depth
       setRoute(next)
     }
@@ -149,10 +176,13 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
           explicit conflict discard resets ordinary forms. */}
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
+        <VisitContext.Provider value={visits.current[position.current].controls}>
         {tab==='home'?<Home {...props} account={account}/>:
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:
           tab==='history'||tab==='progress'?<Reports {...props}/>:
           <Training key={tab+':'+(id||'')} {...props} openCardio={setCardio}/>}
+        <RouteScroll route={route}/>
+        </VisitContext.Provider>
         </Suspense>
       </main>
     </div>

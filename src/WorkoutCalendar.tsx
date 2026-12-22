@@ -5,6 +5,7 @@ import { activityDays, firstYear, monthDates, moveMonths, type CalendarDay } fro
 import { cardioStats, entryTotals, latestFirst, offsetDay, periodSummary, shortDate, weekdayIndex, weekStart } from './reportData'
 import type { Log, ScreenProps } from './types'
 import './calendar.css'
+import { useVisitState } from './visit'
 
 const views = {Week:CalendarRange, Month:CalendarDays, Year:CalendarFold}
 type View = keyof typeof views
@@ -131,9 +132,9 @@ function DayDetails({date,day,state,close}:{date:string,day?:CalendarDay,state:L
 
 type Props = Pick<ScreenProps,'state'|'go'> & {today:string}
 export function WorkoutCalendar({state,today,go}:Props) {
-  const [view,setView]=useState<View>('Week')
-  const [anchor,setAnchor]=useState('')
-  const [showDay,setShowDay]=useState(false)
+  const [view,setView]=useVisitState<View>('calendarView','Week')
+  const [anchor,setAnchor]=useVisitState<string>('calendarAnchor','')
+  const [showDay,setShowDay]=useVisitState<boolean>('calendarDay',false)
   const selectedButton=useRef<HTMLButtonElement>(null)
   const week=view==='Week'
   const date=anchor || today

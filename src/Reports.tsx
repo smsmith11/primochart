@@ -1,7 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
 import {CARDIO_FIELDS, formatDuration, today} from '../domain.js';
-import {Confirm, startDraft} from './TrainingControls';
+import {Confirm} from './TrainingControls';
+import {repeatDraft} from './repeatWorkout';
+import {setRows} from './groupedSets';
+import {useVisitState} from './visit';
 import {EditWorkout, HistoryEditor} from './HistoryEditor';
 import {ProgressDashboard, ProgressDetail, type ChartOptions} from './Progress';
 import {cardioStats, createHistorySearch, historyRows, offsetDay, shortDate, showEffort, weekdayIndex, type HistoryRow} from './reportData';
@@ -11,7 +14,7 @@ import './reports.css';
 function MonthCalendar({dates, selected, select}: {
   dates:Set<string>, selected:string, select:(date:string) => void
 }) {
-  const [month,setMonth] = useState((selected || today()).slice(0,7) + '-01');
+  const [month,setMonth] = useVisitState<string>('historyMonth',(selected || today()).slice(0,7) + '-01');
   const next = offsetDay(month,32).slice(0,7) + '-01';
   const days = Number(offsetDay(next,-1).slice(-2));
   return <section className="card report-calendar">
@@ -68,8 +71,8 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
     {!full && many && <button className="report-link report-more" aria-expanded={expanded}
       onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide details' : 'View all sets'}</button>}
     {(full || expanded) && saved && <div className="report-efforts">
-      {saved.efforts.map((effort:any,i:number) => <div key={effort.id}>
-        <span>{saved.measures.includes('reps') ? 'Set ' : 'Effort '}{i+1}
+      {setRows(saved.efforts,[],saved.measures.includes('reps')).map(({effort,label}) => <div key={effort.id}>
+        <span>{label}
           {saved.tracking && saved.selectedEffortId === effort.id && many ? ' · For progress' : ''}</span>
         <strong>{effort.count > 1 && effort.count+' × '}{showEffort(effort.values,row.exercise)}</strong>
         {effort.cardio && <small>{legacyCardio(effort.cardio)}</small>}
@@ -91,11 +94,11 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
 }
 
 function HistoryList({rows,go,state,edit}:ReportProps) {
-  const [query,setQuery] = useState('');
-  const [kind,setKind] = useState('all');
-  const [calendar,setCalendar] = useState(false);
-  const [date,setDate] = useState('');
-  const [limit,setLimit] = useState(25);
+  const [query,setQuery] = useVisitState<string>('historySearch','');
+  const [kind,setKind] = useVisitState<string>('historyFilter','all');
+  const [calendar,setCalendar] = useVisitState<boolean>('historyCalendar',false);
+  const [date,setDate] = useVisitState<string>('historyDate','');
+  const [limit,setLimit] = useVisitState<number>('historyLimit',25);
   const panel = useRef<HTMLDivElement>(null);
   const search = useMemo(() => createHistorySearch(rows),[rows]);
   const matching = useMemo(() => search(query,kind),[search,query,kind]);
@@ -162,7 +165,7 @@ function WorkoutDetail(props:ReportProps) {
       go('cardio',cardioIds[0]);
       return;
     }
-    const draft = {...startDraft(ids,null,workout.name),plannedCardioIds:cardioIds};
+    const draft = repeatDraft(state,workout,false);
     await save({...state,draft},state.draft ? 'Before repeating workout' : undefined);
     go('workout');
   }

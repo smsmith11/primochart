@@ -734,6 +734,7 @@ function validateSavedEntry(entry, exerciseIds) {
 
 function validateDraft(draft, exerciseIds, routineIds) {
   requireBackup(record(draft) && isId(draft.id) && text(draft.name) && text(draft.notes)
+    && (draft.repeatSourceId == null || isId(draft.repeatSourceId))
     && (!draft.date || validDate(draft.date)) && (draft.routineId == null || routineIds.includes(draft.routineId))
     && optionalTimestamp(draft.startedAt) && optionalFlag(draft.dateExplicit)
     && (draft.workoutElapsedMs == null || (Number.isSafeInteger(draft.workoutElapsedMs) && draft.workoutElapsedMs >= 0))

@@ -2,6 +2,14 @@
 
 Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
+## Workout shortcuts
+
+- Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.
+- Use **Repeat** next to a recent workout to start with blank results. You can copy compatible sets into untouched exercises later. Starting a routine always gives you blank sets.
+- Use **Start** next to a favorite exercise, **Add** to include it in the current workout or **Resume** if it is already there.
+- Enter **4** in **Sets** and **25** in **Reps** to log four matching sets. Use **Edit by set** to change individual sets.
+- In a workout, open **Add exercises → Saved routines** to choose individual exercises or select all available ones. Review **Selected** before adding. The original routines stay unchanged.
+
 ## Run a local test project
 
 Use Node.js 24, pnpm 11.25.0 and a Java runtime for the Firestore emulator. CI uses Temurin 25. Run these commands from the folder containing `package.json`.

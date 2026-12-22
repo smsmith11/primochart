@@ -9,8 +9,11 @@ import { activities, CardioForm, Confirm, Reorder, Sheet, moved, startDraft } fr
 import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibrary'
 import { shortDate } from './reportData'
 import { effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
+import { separateSets, setCount, setRows, splitLimit } from './groupedSets'
+import './groupedSets.css'
 import { records, Summary } from './WorkoutSummary'
 import { freshRest, workoutSeconds } from './workoutTimers'
+import { copyableEntries, copyWorkoutSets } from './repeatWorkout'
 
 export { CardioForm, startDraft }
 
@@ -61,7 +64,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   const [collapsed, setCollapsed] = useState(false)
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState<RemovedEffort>()
-  const [editingCount, setEditingCount] = useState<string | null>(null)
   const focusedProblem = useRef<ReviewProblem | null>(null)
   useLayoutEffect(() => {
     if (!problem?.field || focusedProblem.current === problem) return
@@ -78,9 +80,12 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   const canCopy = previous && previous.entry.measures.join() === exercise.measures.join()
   const previousEfforts = canCopy ? previous.entry.efforts : []
   const automatic = !needsRepresentative(exercise)
-  const done = entry.efforts.filter(effort => effort.done).length
   const hasReps = exercise.measures.includes('reps')
   const noun = hasReps ? 'set' : 'effort'
+  const rows = setRows(entry.efforts, previousEfforts, hasReps)
+  const total = rows.reduce((n, row) => n + row.count, 0)
+  const done = rows.reduce((n, row, i) => n + (entry.efforts[i].done ? row.count : 0), 0)
+  const threeColumns = hasReps && exercise.measures.filter(key => key !== 'time').length === 2
   let top: string | undefined
   if (automatic && entry.efforts.some(effortStarted)) {
     try { top = recorded(entry, exercise)?.selectedEffortId } catch { /* A partial row is valid while typing. */ }
@@ -122,6 +127,17 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     pendingFocus.current = { action: 'add', id: effort.id }
     patch({ ...entry, efforts: [...entry.efforts, effort] })
   }
+  function splitGroup(index: number) {
+    const effort = entry.efforts[index]
+    const split = separateSets(effort)
+    if (split.length < 2) return
+    const efforts = [...entry.efforts]
+    efforts.splice(index, 1, ...split)
+    if (removed && removed.index > index) setRemoved({...removed, index: removed.index + split.length - 1})
+    pendingFocus.current = {action: 'add', id: effort.id}
+    setError('')
+    patch({...entry, efforts})
+  }
   function removeEffort(effort: Log, index: number) {
     const selected = effort.id === entry.selectedEffortId
     pendingFocus.current = { action: 'remove' }
@@ -142,11 +158,13 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   }
   // Local draft edits retain exercise identity. A new cloud copy or changed
   // measurement settings invalidate the old row, including its original units.
+  const removedStart = removed ? rows[removed.index]?.start ?? total + 1 : 0
+  const removedEnd = removed && hasReps ? removedStart + setCount(removed.effort) - 1 : removedStart
   const undo = removed && removed.draftId === state.draft.id && removed.exercise === exercise &&
     !entry.efforts.some(row => row.id === removed.effort.id) && <div className="train-title train-undo">
-      <span role="status">{hasReps ? 'Set' : 'Effort'} {removed.index + 1} removed</span>
+      <span role="status">{removedEnd > removedStart ? 'Sets ' + removedStart + '–' + removedEnd : (hasReps ? 'Set ' : 'Effort ') + removedStart} removed</span>
       <div className="actions">
-        <button className="button quiet" ref={undoButton} aria-label={'Undo removal of ' + exercise.name + ' ' + noun + ' ' + (removed.index + 1)}
+        <button className="button quiet" ref={undoButton} aria-label={'Undo removal of ' + exercise.name + ' ' + noun + ' ' + removedStart}
           onClick={() => restore(removed)}><Undo2 size={17} />Undo</button>
         <button className="icon-button" aria-label={'Dismiss undo for ' + exercise.name} onClick={() => setRemoved(undefined)}><X /></button>
       </div>
@@ -155,9 +173,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     <div className="train-title">
       <button className="train-text" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
         aria-label={(collapsed ? 'Expand ' : 'Collapse ') + exercise.name}
-        aria-description={done + ' of ' + entry.efforts.length + ' completed'}>
+        aria-description={done + ' of ' + total + ' completed'}>
         <span><strong>{exercise.name}{exercise.archived && ' (archived)'}</strong>
-          <small>{done} of {entry.efforts.length} completed</small></span>
+          <small>{done} of {total} completed</small></span>
         {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
       </button>
       <Reorder name={exercise.name} index={index} count={state.draft.entries.length} move={move} />
@@ -169,26 +187,27 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       </div>}
       {entry.review && <p className="train-error">Check these sets after changing settings. Confirm each completed effort.</p>}
       {entry.efforts.map((effort, i) => {
-        const prior = previousEfforts[i] || previousEfforts.at(-1)
+        const {start, count, label, prior, priorEnd} = rows[i]
+        const group = count > 1 ? label : ''
         const priorLabel = prior && effortLabel(prior, exercise)
-        const source = previousEfforts[i] ? 'Previous' : 'Last ' + noun + ' (' + previousEfforts.length + ')'
+        const source = start <= priorEnd ? 'Previous' : 'Last ' + noun + ' (' + priorEnd + ')'
         const row = <div className="train-effort" id={'effort-' + effort.id} role="group"
-          aria-label={exercise.name + ', ' + noun + ' ' + (i + 1)} data-done={!!effort.done}>
+          aria-label={exercise.name + ', ' + (group || noun + ' ' + start)} data-done={!!effort.done}>
           <div className="train-set-heading">
             <div className="train-set-number">
-              <strong>{hasReps ? 'Set' : 'Effort'} {i + 1}</strong>
+              <strong>{label}</strong>
               {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={13} />{hasReps ? 'Top set' : 'For progress'}</small>}
             </div>
-            {prior && <button className="train-prior" aria-label={'Copy last session into ' + noun + ' ' + (i + 1)}
+            {prior && <button className="train-prior" aria-label={'Copy last session into ' + noun + ' ' + start}
               aria-description={exercise.name + ' · ' + source + ' · ' + priorLabel} title={'Copy ' + priorLabel}
               onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}>
               <span><small>{source}</small><strong>{priorLabel}</strong></span><ClipboardCopy size={16} />
             </button>}
-            <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + noun + ' ' + (i + 1)}
+            <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + (group || noun + ' ' + start)}
               onClick={() => removeEffort(effort, i)}><Trash2 size={17} /></button>
           </div>
           <div className="train-setline">
-            <div className="train-columns">
+            <div className={'train-columns' + (threeColumns ? ' train-three-fields' : '')}>
               {exercise.measures.map(key => {
                 if (key === 'time') return <TimeFields key={key} effort={effort} update={fields => change(effort, fields)} />
                 const unit = unitFor(key, exercise)
@@ -200,13 +219,21 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
                     onChange={event => change(effort, { values: { ...effort.values, [key]: event.target.value.replace(',', '.') } })} />
                 </label>
               })}
-              {hasReps && (!exercise.tracking || Number(effort.count) !== 1 || editingCount === effort.id) &&
-                <label>Matching sets<input data-field="count" inputMode="numeric" type="text" maxLength={5}
-                onFocus={() => setEditingCount(effort.id)} onBlur={() => setEditingCount(null)}
+              {hasReps &&
+                <label>Sets<input aria-label="Matching sets" data-field="count" inputMode="numeric" type="text" maxLength={5}
+                onFocus={event => { if (event.currentTarget.value === '1') event.currentTarget.select() }}
                 value={effort.count ?? 1} onChange={event => change(effort, { count: event.target.value })} /></label>}
             </div>
-            <button className="train-checkmark" aria-pressed={!!effort.done} aria-label={'Complete ' + exercise.name + ' ' + noun + ' ' + (i + 1)} onClick={() => toggle(effort)}><Check size={19} /></button>
+            <button className="train-checkmark" aria-pressed={!!effort.done} aria-label={'Complete ' + exercise.name + ' ' + noun + ' ' + start}
+              aria-description={group ? 'Applies to all ' + count + ' matching sets' : undefined}
+              onClick={() => toggle(effort)}><Check size={19} /></button>
           </div>
+          {group && <div className="train-matching">
+            <small>{count} matching sets</small>
+            <button className="text-link" type="button" onClick={() => splitGroup(i)}>
+              {count > splitLimit ? 'Edit first ' + splitLimit + ' sets' : 'Edit by set'}
+            </button>
+          </div>}
           {!automatic && entry.efforts.length > 1 && <label className="train-check">
             <input type="radio" name={'representative-' + entry.id} checked={entry.selectedEffortId === effort.id}
               onChange={() => patch({ ...entry, selectedEffortId: effort.id })} />Use for progress
@@ -410,6 +437,8 @@ function Workout(props: TrainingProps) {
   </div>
 
   const exerciseIds = draft.entries.map(entry => entry.exerciseId)
+  const repeated = draft.repeatSourceId && state.workouts.find(item => item.id === draft.repeatSourceId)
+  const canPrefill = repeated && copyableEntries(draft, repeated, state.exercises).size > 0
   const changed = exerciseIds.length && activeRoutine?.exerciseIds.join() !== exerciseIds.join()
   const hasInput = draft.entries.length || draft.cardioEntries?.length
   const current = draft.entries.find(entry => entry.id === selected)
@@ -435,6 +464,12 @@ function Workout(props: TrainingProps) {
         <label>Workout date<input type="date" value={draft.date || today()} onChange={event => update({ ...draft, date: event.target.value, dateExplicit: !!event.target.value })} /></label>
       </div>
       <details><summary>Workout notes</summary><textarea aria-label="Workout notes" rows={2} maxLength={3000} value={draft.notes} onChange={event => update({ ...draft, notes: event.target.value })} /></details>
+      {canPrefill && <div className="repeat-copy">
+        <small>Fill blank exercises from {shortDate(repeated.date)}. Copied sets start unchecked.</small>
+        <button className="button" onClick={() => update(copyWorkoutSets(draft, repeated, state.exercises))}>
+          <ClipboardCopy size={17} />Copy previous sets
+        </button>
+      </div>}
     </div>
     <div className="stack">{draft.entries.map((entry, index) =>
       <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
@@ -467,7 +502,7 @@ function Workout(props: TrainingProps) {
       </button>
       <button className="button primary" disabled={!hasInput || busy} onClick={review}>Finish workout</button>
     </div>
-    {mode === 'pick' && <Picker {...props} used={exerciseIds} replaceWithNew={selected ? replaceWithNew : undefined} close={close} add={choose} />}
+    {mode === 'pick' && <Picker {...props} fromRoutines used={exerciseIds} replaceWithNew={selected ? replaceWithNew : undefined} close={close} add={choose} />}
     {mode === 'saveRoutine' && <RoutineEditor {...props} source={activeRoutine} ids={exerciseIds} fromDraft close={close} />}
     {mode === 'discard' && <Confirm title="Discard this workout?" action="Discard Workout" cancelLabel="Keep workout"
       className="discard-confirm" close={close} accept={async () => {
