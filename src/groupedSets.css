@@ -1,0 +1,25 @@
+.train-setline .train-three-fields {
+  grid-template-columns: minmax(0, 1.55fr) minmax(48px, 1fr) minmax(44px, .85fr);
+  align-items: end;
+}
+.train-setline .train-three-fields input[type=text] {
+  padding-inline: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.train-matching {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-block: 4px -6px;
+}
+.train-matching small {
+  font-size: .82rem;
+  color: var(--muted);
+}
+.train-matching .text-link {
+  min-height: 44px;
+  font-size: .86rem;
+}

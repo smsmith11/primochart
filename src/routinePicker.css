@@ -1,0 +1,41 @@
+/* Keep the search, source switch and confirmation in reach while browsing a workout. */
+.train-sheet[open]:has(> .routine-picker) {
+  display: flex;
+  flex-direction: column;
+  height: min(720px, 92dvh);
+}
+.train-sheet .routine-picker {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+}
+.routine-picker > * { flex: none; }
+.routine-picker .train-segment button { flex: 1 0 auto; padding-inline: 6px; }
+.routine-picker .picker-options {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  padding: 4px;
+}
+.routine-picker .train-pills { margin-bottom: 10px; }
+.routine-picker .train-check { padding-inline: 8px; }
+.routine-picker .train-check:has(input:checked) { background: var(--tint); }
+.routine-picker .train-check:has(input:disabled) { color: var(--muted); cursor: default; }
+.routine-picker .train-title {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.routine-picker .train-title > div { flex: 1; min-width: 90px; overflow-wrap: anywhere; }
+.routine-picker .train-title .text-link { min-height: 44px; }
+.routine-picker section + section { margin-top: 12px; }
+.routine-picker .train-sticky { position: static; padding-bottom: 0; }
+.routine-picker .train-sticky .button { flex: 1 0 auto; }
+@media (max-width: 410px) {
+  .routine-picker .train-sticky .button { padding-inline: 7px; font-size: .85rem; }
+  .routine-picker .train-segment button { padding-inline: 3px; font-size: .8rem; }
+}

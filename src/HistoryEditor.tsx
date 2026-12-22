@@ -2,6 +2,7 @@ import {useId, useLayoutEffect, useRef, useState} from 'react';
 import {Plus, Trash2, X} from 'lucide-react';
 import {formatDuration, MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
 import {focusAddedRow} from './setEntry';
+import {setRows} from './groupedSets';
 import {CardioForm, Confirm, Sheet} from './TrainingControls';
 import {correctEntry, effortCardio, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
@@ -118,10 +119,10 @@ export function HistoryEditor(props: EditorProps) {
           onBusyChange={setBusy} onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
             cardio.id === item.id ? {...cardio,...item} : cardio)})} /> :
           <form className="stack" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
-            {input.efforts.map((effort:any,index:number) => {
+            {setRows(input.efforts,[],sets).map(({effort,label},index) => {
               const cardio = effortCardio(input,effort);
               return <fieldset className="report-set" disabled={busy} key={effort.id}>
-              <legend>{sets ? 'Set ' : 'Effort '}{index + 1} {selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
+              <legend>{label} {selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
               <div className="report-numbers">
                 {input.measures.map((key:string) => {
                   const raw = effort.values[key];

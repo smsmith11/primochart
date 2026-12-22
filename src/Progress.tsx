@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
+import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
 import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, progressFor, today} from '../domain.js';
 import {
@@ -71,8 +72,8 @@ export function ProgressDashboard(props:ScreenProps) {
   const unit = state.settings.weightUnit;
   const lifts = useMemo(() => progressLifts(state,end),[state.workouts,state.exercises,unit,end]);
   const [request,compare] = useState<{id:string,metric:ProgressMetric}>();
-  const [view,setView] = useState('All');
-  const [search,setSearch] = useState('');
+  const [view,setView] = useVisitState<string>('progressFilter','All');
+  const [search,setSearch] = useVisitState<string>('progressSearch','');
   const activityCodes = new Set(state.cardio.map((item:any) => item.activityId));
   const logged = new Set(state.workouts.flatMap((item:any) => item.entries.map((entry:any) => entry.exerciseId)));
   const exercises = state.exercises.filter((item:any) => item.tracking && (!item.archived || logged.has(item.id)));
