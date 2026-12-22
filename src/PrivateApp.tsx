@@ -30,7 +30,11 @@ const first:Route={tab:'home'}
 // Commit with the destination inside Suspense. A short loading fallback would
 // clamp a saved offset before the actual list has been laid out.
 function RouteScroll({route}:{route:Route}) {
-  useLayoutEffect(()=>window.scrollTo(0,route.restoreY ?? 0),[route])
+  useLayoutEffect(()=>{
+    // A browser can return a promise from scrollTo. Never hand that value
+    // to React as the cleanup function for this screen.
+    window.scrollTo(0,route.restoreY ?? 0)
+  },[route])
   return null
 }
 

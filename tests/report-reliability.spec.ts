@@ -130,6 +130,13 @@ test('Back restores the calendar view and filtered progress list',async({page})=
 test('Back and Forward restore each visit to Home and History, but new tabs start at the top',async({page})=>{
   await page.setViewportSize({width:390,height:568})
   await page.emulateMedia({reducedMotion:'reduce'})
+  const errors:string[]=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  // Exercise promise-returning scroll APIs even on browsers that return void.
+  await page.evaluate(()=>{
+    const scroll=window.scrollTo.bind(window)
+    window.scrollTo=(...args:Parameters<typeof scroll>)=>Promise.resolve(scroll(...args))
+  })
   const top=()=>page.evaluate(()=>Math.round(window.scrollY))
   const historyTitle=page.getByRole('heading',{name:'History',exact:true})
   const homeTitle=page.getByRole('heading',{name:'Recent activity',exact:true})
@@ -160,6 +167,7 @@ test('Back and Forward restore each visit to Home and History, but new tabs star
   await button(page,'Home').click()
   await expect(homeTitle).toBeVisible()
   await expect.poll(top).toBe(0)
+  expect(errors).toEqual([])
 })
 
 async function focusRepsAfterChange(page:Page, editor:Locator, action:Locator, count:number) {
