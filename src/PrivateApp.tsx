@@ -13,11 +13,15 @@ import {RestAlarm} from './RestAlarm'
 import {SaveStatus, WorkoutBar} from './WorkoutBar'
 import {changeTimer, type TimerAction} from './workoutTimers'
 import {newVisit, VisitContext} from './visit'
-import type {Tab, ScreenProps} from './types'
+import {createUndo, type DeletionUndo} from './deletionUndo'
+import {DeletionRecovery} from './DeletionRecovery'
+import type {Tab, ScreenProps, ActionTarget, Log} from './types'
+import './management.css'
 
 const Training = lazy(() => import('./Training').then(module => ({default:module.Training})))
 const WorkoutCardio = lazy(() => import('./Training').then(module => ({default:module.WorkoutCardio})))
 const Reports = lazy(() => import('./Reports').then(module => ({default:module.Reports})))
+const ItemActions = lazy(() => import('./ItemActions'))
 
 const primary = [
   ['home','Home',House], ['exercises','Exercises',Dumbbell], ['workout','Workout',Plus],
@@ -42,6 +46,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const [cardio,setCardio]=useState<CardioRequest>()
   const [route,setRoute]=useState<Route>(first)
   const [notice,setNotice]=useState('')
+  const [actions,manage]=useState<ActionTarget>()
+  const [deletion,setDeletion]=useState<{undo:DeletionUndo, key:string}>()
   const [editingRest,setEditingRest]=useState(false)
   const timer=useRef<number>(0)
   const content=useRef<HTMLElement>(null)
@@ -133,7 +139,16 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
     if(history.state?.session===session && history.state.depth)history.back()
     else go('home')
   }
-  const props={tab,id,state:log,save,notify,go,back,guardNavigation}
+  useLayoutEffect(()=>{ manage(undefined) },[route,log.datasetId,resetVersion])
+  useEffect(()=>{ setDeletion(undefined) },[log.datasetId,resetVersion])
+  async function saveDeletion(next:Log, reason:string) {
+    const undo=createUndo(log,next)
+    await save(next,reason)
+    setNotice('')
+    setDeletion(undo ? {undo,key:crypto.randomUUID()} : undefined)
+    if (!undo) notify('Deleted.')
+  }
+  const props={tab,id,state:log,save,saveDeletion,manage,notify,go,back,guardNavigation,onLogRestored:()=>setDeletion(undefined)}
   const nav=([key,label,Icon]:typeof primary[number] | typeof other[number])=>
     <button className={'nav-item nav-'+key} key={key} aria-current={tab===key?'page':undefined} onClick={()=>go(key)}>
       <span><Icon size={21}/></span>{label}
@@ -172,6 +187,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
         </WorkoutBar>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
+      {deletion && deletion.undo.datasetId===log.datasetId && <DeletionRecovery {...props} key={deletion.key}
+        undo={deletion.undo} dismiss={()=>setDeletion(undefined)} notice={!!notice}/>}
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
           explicit conflict discard resets ordinary forms. */}
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
@@ -187,6 +204,9 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       </main>
     </div>
     <nav className="tabbar" aria-label="Main">{primary.map(nav)}</nav>
+    {actions && <Suspense fallback={<span className="toast" role="status">Opening actions…</span>}>
+      <ItemActions {...props} target={actions} close={()=>manage(undefined)}/>
+    </Suspense>}
     {/* Keep a live session mounted even if another device finishes the parent workout. */}
     {cardio && <Suspense fallback={null}>
       <WorkoutCardio {...props} request={cardio} close={()=>setCardio(undefined)}/>

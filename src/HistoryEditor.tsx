@@ -7,12 +7,12 @@ import {CardioForm, Confirm, Sheet} from './TrainingControls';
 import {correctEntry, effortCardio, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
 
-type EditorProps = ScreenProps & {row:HistoryRow, close:() => void};
+type EditorProps = ScreenProps & {row:HistoryRow, close:() => void, deleteOnly?:boolean};
 const sameRecord = (a:any,b:any) => JSON.stringify(a) === JSON.stringify(b);
 const stale = 'This workout changed. Close the editor and reopen it to see the latest version.';
 
 export function HistoryEditor(props: EditorProps) {
-  const {state,row,save,close,notify,go,id} = props;
+  const {state,row,save,saveDeletion,close,notify,go,id,deleteOnly} = props;
   const [deleting,setDeleting] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -58,10 +58,10 @@ export function HistoryEditor(props: EditorProps) {
   async function remove() {
     assertCurrent();
     const next = removePerformance(state,row);
-    await save(next,'Before deleting ' + row.name);
+    await saveDeletion(next,'Before deleting ' + row.name);
     close();
-    if (id === row.cardio?.id || (id === row.workout?.id && !next.workouts.some((w:any) => w.id === id))) go('history');
-    notify('Entry deleted.');
+    if (props.tab === 'history' && id && (id === row.cardio?.id ||
+      (id === row.workout?.id && !next.workouts.some((w:any) => w.id === id)))) go('history');
   }
   function editEffort(index:number, updates:any) {
     setInput({...input,efforts:input.efforts.map((item:any,i:number) => i === index ? {...item,...updates} : item)});
@@ -112,7 +112,7 @@ export function HistoryEditor(props: EditorProps) {
     catch { /* A draft correction can be incomplete while editing. */ }
   }
   return <>
-    <Sheet title={'Edit ' + row.name} close={() => { if (!busy) close(); }}>
+    {!deleteOnly && <Sheet title={'Edit ' + row.name} close={() => { if (!busy) close(); }}>
       <div className="report-scope stack">
         <p className="muted">{shortDate(row.date)}{row.exercise?.convention && ' · ' + row.exercise.convention}</p>
         {row.cardio ? <CardioForm item={row.cardio} activityId={row.cardio.activityId} distanceUnit={state.settings.distanceUnit}
@@ -171,8 +171,8 @@ export function HistoryEditor(props: EditorProps) {
           </form>}
         <div className="report-delete"><button className="button quiet danger" disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={16} />Delete entry</button></div>
       </div>
-    </Sheet>
-    {deleting && <Confirm title={'Delete ' + row.name + '?'} action="Delete entry" close={() => setDeleting(false)} accept={remove}>
+    </Sheet>}
+    {(deleteOnly || deleting) && <Confirm title={'Delete ' + row.name + '?'} action="Delete entry" close={deleteOnly ? close : () => setDeleting(false)} accept={remove}>
       {removesWorkout ? <>
         <p>This is the last entry in <strong>{row.workout.name}</strong> on {shortDate(row.date)}. Deleting it also removes the entire workout, its duration and all notes.</p>
         {row.workout.notes && <div><strong>Workout notes that will be removed</strong>
@@ -183,7 +183,7 @@ export function HistoryEditor(props: EditorProps) {
   </>;
 }
 
-export function EditWorkout({workout, state, save, close, notify, go}:ScreenProps & {workout:any, close:() => void}) {
+export function EditWorkout({workout, state, save, saveDeletion, close, notify, go, id, deleteOnly}:ScreenProps & {workout:any, close:() => void, deleteOnly?:boolean}) {
   const [deleting,setDeleting] = useState(false);
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
@@ -195,11 +195,10 @@ export function EditWorkout({workout, state, save, close, notify, go}:ScreenProp
   }
   async function remove() {
     assertCurrent();
-    await save({...state, workouts:state.workouts.filter((item:any) => item.id !== workout.id),
+    await saveDeletion({...state, workouts:state.workouts.filter((item:any) => item.id !== workout.id),
       cardio:state.cardio.filter((item:any) => item.workoutId !== workout.id)},'Before deleting a workout');
-    notify('Workout deleted.');
     close();
-    go('history');
+    if (id === workout.id) go('history');
   }
   async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -229,7 +228,7 @@ export function EditWorkout({workout, state, save, close, notify, go}:ScreenProp
     }
   }
   return <>
-    <Sheet title="Edit workout" close={() => {if (!busy) close();}}>
+    {!deleteOnly && <Sheet title="Edit workout" close={() => {if (!busy) close();}}>
       <form className="stack" onSubmit={submit}>
         <label>Workout name<input disabled={busy} name="name" required maxLength={100} defaultValue={workout.name} /></label>
         <label>Workout date<input disabled={busy} name="date" type="date" required defaultValue={workout.date} /></label>
@@ -239,8 +238,8 @@ export function EditWorkout({workout, state, save, close, notify, go}:ScreenProp
           <button className="button" type="button" disabled={busy} onClick={close}>Cancel</button></div>
         <div className="report-delete"><button type="button" className="button quiet danger" disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={16} />Delete workout</button></div>
       </form>
-    </Sheet>
-    {deleting && <Confirm title="Delete workout?" action="Delete workout" close={() => setDeleting(false)} accept={remove}>
+    </Sheet>}
+    {(deleteOnly || deleting) && <Confirm title="Delete workout?" action="Delete workout" close={deleteOnly ? close : () => setDeleting(false)} accept={remove}>
       <p>Remove {workout.name} from {shortDate(workout.date)}, including all sets, notes and linked cardio? Saved routines and other workouts are kept.</p>
     </Confirm>}
   </>;

@@ -38,7 +38,7 @@ function summary(log:Log) {
 
 type DataProps = {
   account:Account, state:Log|null, save:ScreenProps['save'], notify:ScreenProps['notify'],
-  promptOnly?:boolean, damaged?:DamagedLog
+  promptOnly?:boolean, damaged?:DamagedLog, onLogRestored?:()=>void
 }
 
 export function RepairLog({account,damaged,retry}:{account:Account,damaged:DamagedLog,retry:()=>void}) {
@@ -59,7 +59,7 @@ function SnapshotDetails({review}:{review:Review}) {
   </div>
 }
 
-export function Data({state,save,account,notify,promptOnly=false,damaged}:DataProps) {
+export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRestored}:DataProps) {
   const [legacy,setLegacy]=useState(false)
   const [claim,setClaim]=useState(false)
   const [copies,setCopies]=useState<Awaited<ReturnType<typeof listRecoveries>>>([])
@@ -97,6 +97,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged}:DataPr
       : {...log.settings,name:log.settings.name || account.name || 'Athlete',onboarded:true}
     try {
       await save({...log,settings},'Before restoring a backup')
+      onLogRestored?.()
       if(review.legacy){
         setLegacy(false)
         await markLegacyImported(uid).catch(()=>notify('Restored. This browser could not mark the import complete.'))

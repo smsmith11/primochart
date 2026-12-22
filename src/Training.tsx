@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowLeft, ArrowLeftRight, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowLeftRight, Bookmark, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
   MEASUREMENTS, formatDuration, formatMeasurement, datedDraft, effortStarted, makeWorkout,
   needsRepresentative, newDraftEntry, newEffort, today
@@ -14,6 +14,7 @@ import './groupedSets.css'
 import { records, Summary } from './WorkoutSummary'
 import { freshRest, workoutSeconds } from './workoutTimers'
 import { copyableEntries, copyWorkoutSets } from './repeatWorkout'
+import { cardioPresets, type CardioPresets } from './cardioPresets'
 
 export { CardioForm, startDraft }
 
@@ -253,43 +254,67 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   </section>
 }
 
-function CardioChoices({ choose }: {choose: (id: string) => void}) {
+type ActivityChoice = {activityId: string, environment?: string}
+
+function CardioChoices({ choose, presets }: {choose: (choice: ActivityChoice) => void, presets: CardioPresets}) {
   const [query, setQuery] = useState('')
-  const items = activities.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const matches = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase())
+  const items = activities.filter(item => matches(item.name))
+  const shortcuts = presets.items.flatMap(preset => {
+    const activity = activities.find(item => item.id === preset.activityId)
+    if (!activity || !matches(activity.name + ' ' + preset.environment)) return []
+    const label = activity.name + ' · ' + preset.environment
+    return <div className="train-line" key={label}>
+      <Bookmark size={18} fill="currentColor" />
+      <button type="button" className="train-text" aria-label={'Use preset ' + label} onClick={() => choose(preset)}>
+        <strong>{activity.name}</strong><small>{preset.environment}</small>
+      </button>
+      <button type="button" className="icon-button" title="Remove preset" aria-label={'Remove preset ' + label}
+        onClick={() => presets.set(preset, false)}><X size={17} /></button>
+    </div>
+  })
   return <div className="stack">
     <input type="search" aria-label="Search activities" placeholder="Find an activity" value={query} onChange={event => setQuery(event.target.value)} />
-    <div className="train-list">{items.map(item =>
-      <button className="train-line" key={item.id} onClick={() => choose(item.id)}><Activity size={20} />
+    {!presets.items.length && !query && <small>Choose an activity, then save its environment as a preset.</small>}
+    {!!shortcuts.length && <section className="train-list" aria-label="Saved presets">
+      <h2>Saved presets</h2>{shortcuts}
+    </section>}
+    <div className="train-list">
+      {!!shortcuts.length && !!items.length && <h2>Activities</h2>}
+      {items.map(item =>
+      <button className="train-line" key={item.id} onClick={() => choose({activityId: item.id})}><Activity size={20} />
         <span><strong>{item.name}</strong><small>{item.description}</small></span>
       </button>)}
-      {!items.length && <p className="muted">No matching activities.</p>}
+      {!items.length && !shortcuts.length && <p className="muted">No matching activities.</p>}
     </div>
   </div>
 }
 
 function Cardio(props: ScreenProps) {
   const { id, state, save, go, back, notify, guardNavigation } = props
-  const [selected, setSelected] = useState(id)
+  const [selected, setSelected] = useState<ActivityChoice>({activityId: id ?? ''})
+  const presets = cardioPresets(props)
   const submitted = useRef<string | null>(null)
   // A response belongs to one particular form, even when the user opens
   // the same type of activity again before the first save completes.
   useLayoutEffect(() => () => { submitted.current = null }, [selected])
-  const activity = activities.find(item => item.id === selected)
+  const activity = activities.find(item => item.id === selected.activityId)
   function leave() {
     submitted.current = null
-    if (id || !selected) back()
-    else setSelected('')
+    if (id || !selected.activityId) back()
+    else setSelected({activityId: ''})
   }
   const close = () => guardNavigation?.current ? guardNavigation.current(leave) : leave()
   return <div className="stack training"><div><button className="button quiet" onClick={close}><ArrowLeft size={16} />Back</button></div>
     <h1>{activity?.name || 'Log cardio'}</h1>
     <section className="card">{activity ?
-      <CardioForm activityId={activity.id} distanceUnit={state.settings.distanceUnit} guardNavigation={guardNavigation} onCancel={close} onSave={async item => {
+      <CardioForm activityId={activity.id} initialEnvironment={selected.environment} presets={presets}
+        distanceUnit={state.settings.distanceUnit} guardNavigation={guardNavigation} onCancel={close} onSave={async item => {
         submitted.current = item.id
         await save({ ...state, cardio: [...state.cardio, item] }, 'Before logging cardio')
         notify('Cardio saved.')
         if (submitted.current === item.id) go('history', item.id)
-      }} /> : <CardioChoices choose={setSelected} />}</section>
+      }} /> : <CardioChoices choose={setSelected} presets={presets} />}</section>
   </div>
 }
 
@@ -313,7 +338,8 @@ type TrainingProps = ScreenProps & { openCardio: (request:CardioRequest) => void
 // This dialog belongs to the session, not to the remotely refreshed workout
 // screen. Read the newest draft when adding totals, without replacing its sets.
 export function WorkoutCardio({state, save, request, close, notify}:ScreenProps & {request:CardioRequest, close:()=>void}) {
-  const [selected,setSelected] = useState(request.activityId)
+  const [selected,setSelected] = useState<ActivityChoice>({activityId: request.activityId})
+  const presets = cardioPresets({state, save, notify})
   const [saving, setSaving] = useState(false)
   const guard = useRef<((leave: () => void) => void) | null>(null)
   const requestClose = () => {
@@ -321,7 +347,7 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
     if (guard.current) guard.current(close)
     else close()
   }
-  const activity = activities.find(item => item.id === selected)
+  const activity = activities.find(item => item.id === selected.activityId)
   const {draft} = state
   const {original} = request
   const prior = original && draft?.cardioEntries?.find(item => item.id === original.id)
@@ -346,7 +372,8 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
   return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={requestClose}>
     {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
     {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id} guardNavigation={guard} onBusyChange={setSaving}
-      workoutDate={separate ? undefined : draft.date || today()} distanceUnit={request.distanceUnit} onCancel={requestClose} onSave={submit}/> : <CardioChoices choose={setSelected}/>}
+      initialEnvironment={selected.environment} presets={presets} workoutDate={separate ? undefined : draft.date || today()}
+      distanceUnit={request.distanceUnit} onCancel={requestClose} onSave={submit}/> : <CardioChoices choose={setSelected} presets={presets}/>}
   </Sheet></div>
 }
 
