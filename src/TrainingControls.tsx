@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, GripVertical, X } from 'lucide-react'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
 import { useCardioTracking } from './useCardioTracking'
+import type { CardioPresets } from './cardioPresets'
 import type { ScreenProps } from './types'
 import './training.css'
 import './reorder.css'
@@ -122,7 +123,7 @@ export function Reorder({ name, index, count, move }: {
     const grip: HTMLSpanElement = event.currentTarget
     const source = grip.closest<HTMLElement>('[data-order]')!
     const list = source.parentElement!
-    const sheet = grip.closest('dialog')
+    const sheet = grip.closest<HTMLElement>('.picker-options, dialog')
     const bar = document.querySelector('.tabbar')
     const timer = document.querySelector('.workout-bar')
     const {pointerId, clientX:startX, clientY:startY} = event
@@ -230,6 +231,8 @@ function elapsedSeconds(raw: string) {
 
 type CardioProps = {
   activityId: string
+  initialEnvironment?: string
+  presets?: CardioPresets
   item?: any
   distanceUnit?: string
   linked?: boolean
@@ -244,9 +247,11 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, initialEnvironment, presets, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
-  const [environment, setEnvironment] = useState<string>(item?.environment ?? activity.environments[0])
+  const [environment, setEnvironment] = useState<string>(item?.environment ?? initialEnvironment ?? activity.environments[0])
+  const preset = {activityId, environment}
+  const saved = presets?.has(preset)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const tracker = useCardioTracking()
@@ -358,6 +363,12 @@ export function CardioForm({ activityId, item, distanceUnit, linked, workoutDate
     catch { return 0 }
   }
   return <><form onSubmit={submit} className="stack train-form">
+    {!item && presets && <div className="train-title">
+      <small>{activity.name} · {environment}</small>
+      <button className="button quiet" type="button" disabled={busy || tracking} onClick={() => presets.set(preset, !saved)}>
+        <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Remove preset' : 'Save preset'}
+      </button>
+    </div>}
     {activityId === 'custom' && <label>Activity name<input disabled={busy} maxLength={100} name="name" defaultValue={item?.name} required /></label>}
     <div className="train-columns">
       {activity.environments.length > 1 && <label>Environment<select disabled={busy || tracking} value={environment} onChange={event => setEnvironment(event.target.value)}>

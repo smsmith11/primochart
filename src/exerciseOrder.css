@@ -1,0 +1,37 @@
+.library-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.library-sort select {
+  width: auto;
+  color: var(--ink);
+  padding-inline: 8px;
+}
+.exercise-library > .train-line { flex-wrap: wrap; }
+.exercise-library > .train-line > .train-text { flex: 1 0 min(150px, 100%); }
+.exercise-library .train-reorder { margin-right: auto; }
+.picker-review > .train-line > .train-check {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+}
+.picker-review > .train-line { gap: 4px; }
+.picker-review > small { display: block; padding-block: 4px; }
+@media (max-width: 880px) {
+  .exercise-library .train-reorder { scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .library-controls > .train-segment { width: 100%; }
+  .library-controls .train-segment button { flex: 1; }
+  .library-controls > .button.quiet { width: auto; padding-inline: 8px; font-size: .855rem; }
+  .exercise-library > .train-line:has(.train-reorder) > .train-text { flex-basis: 100%; }
+}
+@media (max-width: 365px) {
+  .library-controls .library-sort { gap: 4px; font-size: .81rem; }
+  .library-controls .library-sort select { padding-inline: 4px; }
+  .library-controls > .button.quiet { font-size: .8rem; padding-inline: 5px; }
+  .train-sheet .picker-review > .train-line[data-order]:has(.train-reorder) { flex-wrap: nowrap; }
+  .picker-review > .train-line > .train-check { gap: 4px; padding-inline: 4px; }
+}

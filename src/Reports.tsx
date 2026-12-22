@@ -6,6 +6,7 @@ import {repeatDraft} from './repeatWorkout';
 import {setRows} from './groupedSets';
 import {useVisitState} from './visit';
 import {EditWorkout, HistoryEditor} from './HistoryEditor';
+import {ActionButton} from './ActionButton';
 import {ProgressDashboard, ProgressDetail, type ChartOptions} from './Progress';
 import {cardioStats, createHistorySearch, historyRows, offsetDay, shortDate, showEffort, weekdayIndex, type HistoryRow} from './reportData';
 import type {ScreenProps} from './types';
@@ -93,7 +94,7 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
   </div>;
 }
 
-function HistoryList({rows,go,state,edit}:ReportProps) {
+function HistoryList({rows,go,state,edit,manage}:ReportProps) {
   const [query,setQuery] = useVisitState<string>('historySearch','');
   const [kind,setKind] = useVisitState<string>('historyFilter','all');
   const [calendar,setCalendar] = useVisitState<boolean>('historyCalendar',false);
@@ -133,10 +134,13 @@ function HistoryList({rows,go,state,edit}:ReportProps) {
       <div className="stack">{[...groups].map(([id,items]) => {
         const first = items[0];
         return <section key={id} className="card report-session">
-          <button className="report-session-title" onClick={() => go('history',id)}>
-            <span><strong>{first.workout?.name || 'Cardio'}</strong><small>{shortDate(first.date)}</small></span>
-            <ChevronRight size={19} />
-          </button>
+          <div className="row session-heading">
+            <button className="report-session-title" onClick={() => go('history',id)}>
+              <span><strong>{first.workout?.name || 'Cardio'}</strong><small>{shortDate(first.date)}</small></span>
+              <ChevronRight size={19} />
+            </button>
+            <ActionButton kind={first.workout?'workout':'activity'} item={first.workout || first.cardio} manage={manage}/>
+          </div>
           {items.map(row => <PerformanceRow key={row.id} row={row} state={state} go={go} edit={edit} />)}
         </section>;
       })}</div>

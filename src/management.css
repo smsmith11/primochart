@@ -1,0 +1,70 @@
+.item-actions.icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--brand);
+}
+.item-actions.icon-button svg { width: 22px; height: 22px; }
+.managed-row .link-info { min-width: 0; min-height: 44px; flex: 1; }
+.managed-row .link-info > span { min-width: 0; }
+.managed-row .text-link { flex: none; min-height: 44px; }
+.report-session .session-heading { align-items: flex-start; padding-bottom: .75rem; }
+.session-heading button.report-session-title { flex: 1; padding-bottom: 0; overflow-wrap: anywhere; }
+.management-name {
+  display: grid;
+  gap: 3px;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.management > button {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  font-weight: 560;
+  padding: 10px;
+  border-radius: 10px;
+}
+.management > button:hover { background: var(--tint); }
+.management > button svg { width: 19px; height: 19px; color: var(--brand); }
+.management > button svg:last-child { margin-left: auto; }
+.management > button.danger svg { color: inherit; }
+.management > button.danger { border-top: 1px solid var(--border); margin-top: 6px; }
+.management > small { display: block; padding: 0 10px 8px; }
+.delete-recovery {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 14px;
+  font-size: .91rem;
+}
+.delete-recovery > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.delete-recovery > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 650;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9px;
+}
+.delete-recovery > button:hover { text-decoration: underline; }
+.delete-recovery.toast { width: min(425px,calc(100vw - 32px)); }
+.delete-recovery.recovery-inline {
+  background: var(--tint);
+  margin: 0 var(--edge) 12px;
+  border-radius: 12px;
+}
+.delete-recovery.recovery-inline > button { color: var(--brand); }
+@media (max-width: 410px) {
+  .managed-row { gap: 4px; }
+  .managed-row .link-info { gap: 6px; }
+  .managed-row .text-link svg { display: none; }
+}

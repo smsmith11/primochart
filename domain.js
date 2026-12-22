@@ -707,6 +707,18 @@ function validateSettings(settings) {
   if (goals != null) {
     requireBackup(record(goals) && Object.keys(WEEKLY_GOAL_LIMITS).every(key => validWeeklyGoal(key, goals[key])));
   }
+  // Older backups may use a different name for alphabetical sorting.
+  requireBackup(settings.exerciseSort == null || text(settings.exerciseSort));
+  const order = settings.exerciseOrder;
+  if (order != null) requireBackup(Array.isArray(order) && order.every(isId) && distinct(order));
+  const presets = settings.cardioPresets;
+  if (presets != null) {
+    requireBackup(Array.isArray(presets) && presets.every(preset => record(preset)
+      && Object.keys(preset).length === 2
+      && CARDIO_ACTIVITIES.some(item => item.id === preset.activityId && item.environments.includes(preset.environment)))
+      && distinct(presets.map(preset => preset.activityId + ':' + preset.environment)),
+    'The backup contains an invalid or duplicate cardio preset.');
+  }
 }
 
 function validateSavedEntry(entry, exerciseIds) {

@@ -10,6 +10,14 @@ Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in,
 - Enter **4** in **Sets** and **25** in **Reps** to log four matching sets. Use **Edit by set** to change individual sets.
 - In a workout, open **Add exercises → Saved routines** to choose individual exercises or select all available ones. Review **Selected** before adding. The original routines stay unchanged.
 
+## Managing training
+
+- Open **⋯** next to a routine, workout or cardio activity on Home or its list. You can view, start or repeat, edit, duplicate a routine, or delete with confirmation. The detail pages still have their existing controls.
+- After deleting a routine, workout or history entry, tap **Undo** to restore it. The most recent deletion remains available on the Routines or History list after the message fades. Dismissing it, deleting another item, replacing the log, signing out or reloading clears this shortcut. Recovery copies and backup import remain available separately.
+- In **Exercises**, choose **Sort → Custom** to arrange the library by dragging or using the arrows. Switch to **A–Z** and back without losing your custom order. Moving a filtered result leaves hidden exercises in place.
+- In **Add exercises**, open **Selected** to check the list, remove entries or change their order before adding to a workout or routine.
+- In **Log cardio** or **Add cardio**, choose an activity and environment, then tap **Save preset**. Saved presets sync with your account. Each use starts a fresh entry. Removing a preset keeps the recorded activities.
+
 ## Run a local test project
 
 Use Node.js 24, pnpm 11.25.0 and a Java runtime for the Firestore emulator. CI uses Temurin 25. Run these commands from the folder containing `package.json`.

@@ -1,11 +1,14 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
 import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
+import { ActionButton } from './ActionButton'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
 import './routinePicker.css'
 import { useVisitState } from './visit'
+import { orderedExercises, visibleOrder } from './exerciseOrder'
+import './exerciseOrder.css'
 
 const clean = (text: string) => text.trim().toLocaleLowerCase()
 const options = (options: string[]) => options.map(option => <option key={option}>{option}</option>)
@@ -215,8 +218,14 @@ export function ExerciseLibrary(props: ScreenProps) {
   const [editor, setEditor] = useState<Log | 'new' | undefined>(() => state.exercises.find(item => item.id === id))
   const [manage, setManage] = useState(false)
   const activeGroup = state.groups.some(item => item.id === group) ? group : ''
-  const items = state.exercises.filter(item => !!item.archived === (mode === 'Archived') && (mode !== 'Favorites' || item.favorite) &&
+  const custom = state.settings.exerciseSort === 'custom'
+  const library = useMemo(() => orderedExercises(state.exercises, state.settings), [state.exercises, state.settings])
+  const items = library.filter(item => !!item.archived === (mode === 'Archived') && (mode !== 'Favorites' || item.favorite) &&
     (!activeGroup || item.groupIds.includes(activeGroup)) && matches(state, item, query))
+  function sort(exerciseSort: string, exerciseOrder = state.settings.exerciseOrder ?? library.map(item => item.id)) {
+    const settings = { ...state.settings, exerciseSort, exerciseOrder }
+    void save({ ...state, settings }).catch(error => notify(error.message))
+  }
   return <div className="stack training">
     <div className="train-title"><h1>Exercises</h1><button className="button primary" onClick={() => setEditor('new')}><Plus size={18} />New exercise</button></div>
     <div className="train-filter"><SearchField query={query} setQuery={setQuery} />
@@ -226,12 +235,23 @@ export function ExerciseLibrary(props: ScreenProps) {
     </div>
     <div className="train-title library-controls"><div role="group" className="train-segment" aria-label="Exercise library">
       {['All', 'Favorites', 'Archived'].map(type => <button key={type} aria-pressed={mode === type} onClick={() => setMode(type)}>{type}</button>)}
-    </div><button className="button quiet" onClick={() => setManage(true)}>Create/Edit Groups</button></div>
-    <div className="card train-list">
-      {items.map(item => <div className="train-line" key={item.id}>
+    </div>
+      <label className="library-sort">Sort
+        <select aria-label="Sort exercises" value={custom ? 'custom' : 'az'} onChange={event => sort(event.target.value)}>
+          <option value="az">A–Z</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      <button className="button quiet" onClick={() => setManage(true)}>Create/Edit Groups</button>
+    </div>
+    <div className="card train-list exercise-library">
+      {custom && items.length > 1 && <small>Drag or use the arrows to arrange exercises.</small>}
+      {items.map((item, index) => <div className="train-line" key={item.id} data-order={custom ? index : undefined}>
         <button className="train-text" onClick={() => go('progress', item.id)}>
           <strong>{item.name}</strong><small>{[exerciseMeasures(item), ...names(state, item)].join(' · ')}</small>
         </button>
+        {custom && <Reorder name={item.name} index={index} count={items.length}
+          move={next => sort('custom', visibleOrder(library, moved(items, index, next)))} />}
         <button className="icon-button" aria-label={'Favorite ' + item.name} aria-pressed={!!item.favorite}
           onClick={() => void save({ ...state, exercises: state.exercises.map(exercise => exercise.id === item.id ? { ...exercise, favorite: !exercise.favorite } : exercise) }).catch(error => notify(error.message))}>
           <Star size={19} fill={item.favorite ? 'currentColor' : 'none'} />
@@ -265,7 +285,8 @@ export function Picker({ used, close, add, fromRoutines, ...props }: PickerProps
   const [group, setGroup] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
-  const candidates: Log[] = state.exercises.filter(item => !item.archived && !used.includes(item.id))
+  const library = useMemo(() => orderedExercises(state.exercises, state.settings), [state.exercises, state.settings])
+  const candidates = library.filter(item => !item.archived && !used.includes(item.id))
   const eligible = new Map(candidates.map(item => [item.id, item]))
   // A selection can outlive a filter change or a library update on another device.
   const ids = selected.filter(id => eligible.has(id))
@@ -302,30 +323,39 @@ export function Picker({ used, close, add, fromRoutines, ...props }: PickerProps
     return results.some(Boolean) ? results : <p className="muted">{state.routines.length
       ? 'No matching routines.' : 'Save a routine to use its exercises here.'}</p>
   }
-  const shown = view === 'selected' ? ids.map(id => eligible.get(id)!) : available
-  const list = view === 'routines' ? routines() : <>
-    {view === 'exercises' && groups.length > 0 && <div className="train-pills" role="group" aria-label="Filter by exercise group">
+  const list = view === 'routines' ? routines() : view === 'selected' ? <div className="train-list picker-review">
+    {ids.length ? <small>Uncheck to remove.{ids.length > 1 && ' Drag or use the arrows to reorder.'}</small>
+      : <p className="muted">Choose exercises to review them here.</p>}
+    {ids.map((id, index) => {
+      const item = eligible.get(id)!
+      return <div key={id} data-order={index} className="train-line">
+        {choice(item)}
+        <Reorder name={item.name} index={index} count={ids.length} move={next => setSelected(moved(ids, index, next))} />
+      </div>
+    })}
+  </div> : <>
+    {groups.length > 0 && <div className="train-pills" role="group" aria-label="Filter by exercise group">
       <button type="button" aria-pressed={!activeGroup} onClick={() => setGroup('')}>All groups</button>
       {groups.map(item => <button key={item.id} type="button" aria-pressed={activeGroup === item.id}
         onClick={() => setGroup(item.id)}>{item.name}</button>)}
     </div>}
     <div className="train-list">
-      {shown.map(choice)}
-      {!shown.length && <p className="muted">{view === 'selected' ? 'No exercises selected.' : 'No matching exercises to add.'}</p>}
+      {available.map(choice)}
+      {!available.length && <p className="muted">No matching exercises to add.</p>}
     </div>
   </>
   return <Sheet title={replace ? 'Replace exercise' : 'Add exercises'} close={close}>
-    <div className={workout ? 'stack routine-picker' : 'stack'}>
-      {workout && <div className="train-segment" role="group" aria-label="Exercise source">
+    <div className={replace ? 'stack' : 'stack routine-picker'}>
+      {!replace && <div className="train-segment" role="group" aria-label="Exercise source">
         <button type="button" aria-pressed={view === 'exercises'} onClick={() => setView('exercises')}>Exercises</button>
-        <button type="button" aria-pressed={view === 'routines'} onClick={() => setView('routines')}>Saved routines</button>
+        {workout && <button type="button" aria-pressed={view === 'routines'} onClick={() => setView('routines')}>Saved routines</button>}
         <button type="button" aria-pressed={view === 'selected'} onClick={() => setView('selected')}>Selected ({ids.length})</button>
       </div>}
       {view === 'exercises' && <SearchField query={query} setQuery={setQuery} />}
       {view === 'routines' && <label className="train-search"><Search size={18} />
         <input type="search" aria-label="Search saved routines" placeholder="Search routines or exercises" value={routineQuery}
           onChange={event => setRoutineQuery(event.target.value)} /></label>}
-      {workout ? <div key={view} className="picker-options">{list}</div> : list}
+      {replace ? list : <div key={view} className="picker-options">{list}</div>}
       <div className="actions train-sticky">
         {!replace && <button className="button primary" disabled={!ids.length} onClick={() => add(ids)}>Add selected ({ids.length})</button>}
         <button className="button" onClick={() => setCreating(true)}>New exercise</button>
@@ -415,8 +445,21 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
   </Sheet>
 }
 
+export function DeleteRoutine({state, saveDeletion, back, tab, id, routine, close}: ScreenProps & {routine:Log, close:()=>void}) {
+  return <Confirm title={'Delete ' + routine.name + '?'} action="Delete routine" close={close}
+    accept={async () => {
+      const current = state.routines.find(item => item.id === routine.id)
+      if (JSON.stringify(current) !== JSON.stringify(routine)) throw new Error('This routine changed on another device. Close and review it before deleting.')
+      const draft = state.draft?.routineId === routine.id ? { ...state.draft, routineId: null } : state.draft
+      await saveDeletion({ ...state, draft, routines: state.routines.filter(item => item.id !== routine.id) }, 'Before deleting a routine')
+      if (tab === 'routines' && id === routine.id) back()
+    }}>
+    <p>Your exercise library, recorded workouts and current workout will stay available.</p>
+  </Confirm>
+}
+
 export function Routines(props: ScreenProps) {
-  const { state, save, notify, go, id, back } = props
+  const { state, go, id, back } = props
   const current = state.routines.find(item => item.id === id)
   const [mode, setMode] = useState(id === 'new' ? 'new' : '')
   const [deleting, setDeleting] = useState<Log>()
@@ -456,6 +499,7 @@ export function Routines(props: ScreenProps) {
             </button>
             <button className="button" onClick={() => go('workout', item.id)}
               disabled={!state.exercises.some(ex => item.exerciseIds.includes(ex.id) && !ex.archived)}>Start</button>
+            <ActionButton kind="routine" item={item} manage={props.manage}/>
           </div>)}
       </section>)}
     </>}
@@ -465,13 +509,6 @@ export function Routines(props: ScreenProps) {
         if (newId && newId !== id) go('routines', newId, id === 'new')
         else if (id === 'new') back()
       }} />}
-    {deleting && <Confirm title={'Delete ' + deleting.name + '?'} action="Delete routine" close={() => setDeleting(undefined)}
-      accept={async () => {
-        if (JSON.stringify(current) !== JSON.stringify(deleting)) throw new Error('This routine changed on another device. Close and review it before deleting.')
-        const draft = state.draft?.routineId === id ? { ...state.draft, routineId: null } : state.draft
-        await save({ ...state, draft, routines: state.routines.filter(item => item.id !== id) }, 'Before deleting a routine')
-        notify('Routine deleted.')
-        back()
-      }}><p>Your exercise library and recorded workouts will stay available.</p></Confirm>}
+    {deleting && <DeleteRoutine {...props} routine={deleting} close={() => setDeleting(undefined)} />}
   </div>
 }
