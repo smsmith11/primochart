@@ -1,7 +1,10 @@
 import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, collection, setDoc, getDoc, getDocs, deleteDoc, writeBatch } from 'firebase/firestore'
+import {
+  doc, collection, setDoc, getDoc, getDocs, deleteDoc, writeBatch, query, where, arrayUnion, arrayRemove,
+} from 'firebase/firestore'
 import { createState } from '../domain.js'
 import { packLog } from '../src/log-parts.ts'
 
@@ -54,4 +57,379 @@ test('account removal closes the account to outstanding sessions and cannot be r
   await assertFails(setDoc(doc(owner, part), payload))
   await assertFails(getDoc(doc(owner, part)))
   await assertFails(deleteDoc(doc(owner, 'users', uid)))
+})
+
+const playerId = () => 'u' + crypto.randomUUID().slice(0, 8)
+const playerRef = (db, id) => doc(db, 'socialPlayers', id)
+const handleRef = (db, handle) => doc(db, 'socialHandles', handle)
+const contactRef = (db, id, other) => doc(db, 'socialPlayers', id, 'contacts', other)
+
+function writePlayer(db, id, changes = {}, oldHandle) {
+  const value = { name: id, handle: id, discoverable: true, ...changes }
+  const batch = writeBatch(db)
+  batch.set(playerRef(db, id), value)
+  batch.set(handleRef(db, value.handle), { uid: id })
+  if (oldHandle) batch.delete(handleRef(db, oldHandle))
+  return batch.commit()
+}
+
+export async function createPlayer(uid, discoverable = true) {
+  const db = signedIn(uid, true)
+  await assertSucceeds(writePlayer(db, uid, { discoverable }))
+  return db
+}
+
+function setPair(db, from, to, own, other) {
+  const batch = writeBatch(db)
+  for (const [id, peer, status] of [[from, to, own], [to, from, other]]) {
+    const ref = contactRef(db, id, peer)
+    if (status === null) batch.delete(ref)
+    else batch.set(ref, { status })
+  }
+  return batch.commit()
+}
+
+test('only active verified accounts can look up discoverable profiles by exact handle, never list them', async () => {
+  const id = playerId()
+  const owner = await createPlayer(id, false)
+  const stranger = signedIn(playerId(), true)
+  for (const ref of [playerRef, handleRef]) {
+    await assertSucceeds(getDoc(ref(owner, id)))
+    await assertFails(getDoc(ref(stranger, id)))
+  }
+  await assertSucceeds(setDoc(playerRef(owner, id), { discoverable: true }, { merge: true }))
+  const closedId = playerId()
+  const closed = await createPlayer(closedId)
+  await assertSucceeds(setDoc(doc(closed, 'users', closedId), { closed: true }))
+  for (const ref of [playerRef, handleRef]) {
+    await assertSucceeds(getDoc(ref(stranger, id)))
+    for (const db of [env.unauthenticatedContext().firestore(), signedIn(id, false), closed]) {
+      await assertFails(getDoc(ref(db, id)))
+    }
+    await assertFails(getDoc(ref(closed, closedId)))
+  }
+  await assertFails(setDoc(playerRef(closed, closedId), { name: 'Stale tab' }, { merge: true }))
+  for (const db of [owner, stranger]) {
+    await assertFails(getDocs(collection(db, 'socialPlayers')))
+    await assertFails(getDocs(collection(db, 'socialHandles')))
+  }
+})
+
+test('profiles and unique handles are claimed and renamed together without impersonation', async () => {
+  const id = playerId()
+  const next = playerId()
+  const strangerId = playerId()
+  const owner = signedIn(id, true)
+  const stranger = signedIn(strangerId, true)
+  await assertFails(writePlayer(signedIn(id, false), id))
+  await assertFails(writePlayer(stranger, id))
+  await assertFails(setDoc(handleRef(owner, id), { uid: id }))
+  await assertFails(setDoc(playerRef(owner, id), { name: id, handle: id, discoverable: true }))
+  for (const changes of [
+    { name: '' }, { name: 'a'.repeat(33) }, { handle: 'ab' }, { handle: 'a'.repeat(21) },
+    { handle: 'NO-DASH' }, { discoverable: 'yes' }, { email: 'extra' },
+  ]) await assertFails(writePlayer(owner, id, changes))
+  await assertSucceeds(writePlayer(owner, id))
+  await assertFails(setDoc(playerRef(stranger, id), { name: 'Impostor' }, { merge: true }))
+  await assertFails(writePlayer(stranger, strangerId, { handle: id }))
+  await assertFails(deleteDoc(handleRef(stranger, id)))
+  await assertFails(deleteDoc(handleRef(owner, id)))
+  await assertFails(writePlayer(owner, id, { handle: next }))
+  await assertSucceeds(writePlayer(owner, id, { handle: next }, id))
+  await assertSucceeds(writePlayer(stranger, strangerId, { handle: id }))
+})
+
+test('requests require matching records and only the recipient may accept', async () => {
+  const a = playerId(), b = playerId(), c = playerId()
+  const sender = await createPlayer(a, false)
+  const recipient = await createPlayer(b)
+  const outsider = await createPlayer(c)
+  await assertFails(setDoc(contactRef(sender, a, a), { status: 'sent' }))
+  await assertFails(setDoc(contactRef(sender, a, b), { status: 'sent' }))
+  await assertFails(setDoc(contactRef(sender, b, a), { status: 'received' }))
+  await assertFails(setPair(recipient, b, a, 'sent', 'received'))
+  await assertFails(setPair(sender, a, b, 'received', 'sent'))
+  await assertFails(setPair(sender, a, b, 'friends', 'friends'))
+  await assertFails(setPair(outsider, a, b, 'sent', 'received'))
+  const extra = writeBatch(sender)
+  extra.set(contactRef(sender, a, b), { status: 'sent' })
+  extra.set(contactRef(sender, b, a), { status: 'received', name: 'Impostor' })
+  await assertFails(extra.commit())
+  await assertSucceeds(setPair(sender, a, b, 'sent', 'received'))
+  await assertSucceeds(getDoc(playerRef(recipient, a)))
+  await assertFails(getDoc(handleRef(recipient, a)))
+  await assertSucceeds(getDoc(contactRef(sender, a, b)))
+  await assertSucceeds(getDocs(collection(recipient, 'socialPlayers', b, 'contacts')))
+  await assertFails(getDoc(contactRef(sender, b, a)))
+  await assertFails(getDocs(collection(outsider, 'socialPlayers', b, 'contacts')))
+  await assertFails(getDoc(playerRef(outsider, a)))
+  await assertFails(setPair(sender, a, b, 'friends', 'friends'))
+  await assertFails(setPair(outsider, a, b, 'friends', 'friends'))
+  await assertFails(setDoc(contactRef(recipient, b, a), { status: 'friends' }))
+  await assertSucceeds(setPair(recipient, b, a, 'friends', 'friends'))
+  await assertSucceeds(setDoc(playerRef(recipient, b), { discoverable: false }, { merge: true }))
+  await assertSucceeds(getDoc(playerRef(sender, b)))
+  await assertSucceeds(getDoc(playerRef(recipient, a)))
+  await assertFails(getDoc(handleRef(sender, b)))
+  await assertFails(getDoc(contactRef(recipient, a, b)))
+  const log = 'users/' + a + '/log'
+  await assertSucceeds(setDoc(doc(sender, log, 'current-0'), payload))
+  await assertFails(getDoc(doc(recipient, log, 'current-0')))
+  await assertFails(getDocs(collection(recipient, log)))
+  await assertFails(setDoc(doc(recipient, log, 'current-0'), payload))
+  await assertFails(deleteDoc(doc(recipient, log, 'current-0')))
+  await assertFails(deleteDoc(contactRef(sender, a, b)))
+  await assertFails(setPair(outsider, a, b, null, null))
+  await assertSucceeds(setPair(sender, a, b, null, null))
+  await assertFails(getDoc(playerRef(sender, b)))
+  await assertFails(getDoc(playerRef(recipient, a)))
+})
+
+test('either party can withdraw a request, but only the blocker can remove a block', async () => {
+  const a = playerId(), b = playerId()
+  const first = await createPlayer(a)
+  const second = await createPlayer(b)
+  for (const db of [first, second]) {
+    await assertSucceeds(setPair(first, a, b, 'sent', 'received'))
+    await assertSucceeds(setPair(db, a, b, null, null))
+  }
+  await assertSucceeds(setDoc(contactRef(second, b, a), { status: 'blocked' }))
+  await assertFails(setPair(first, a, b, 'sent', 'received'))
+  await assertFails(getDoc(handleRef(first, b)))
+  await assertFails(getDoc(playerRef(second, a)))
+  await assertFails(deleteDoc(contactRef(first, b, a)))
+  await assertSucceeds(deleteDoc(contactRef(second, b, a)))
+  await assertSucceeds(setPair(first, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(second, b, a, 'blocked', null))
+  await assertSucceeds(deleteDoc(contactRef(second, b, a)))
+  await assertSucceeds(setPair(first, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(second, b, a, 'friends', 'friends'))
+  await assertFails(setPair(first, a, b, null, 'blocked'))
+  const blocking = writeBatch(first)
+  blocking.set(contactRef(first, a, b), { status: 'blocked', name: b })
+  blocking.delete(contactRef(first, b, a))
+  await assertSucceeds(blocking.commit())
+  await assertFails(setPair(second, b, a, 'sent', 'received'))
+  await assertFails(setPair(second, b, a, null, null))
+  await assertSucceeds(deleteDoc(contactRef(first, a, b)))
+  await assertSucceeds(setPair(second, b, a, 'sent', 'received'))
+})
+
+const roomId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
+const roomRef = (db, id) => doc(db, 'socialChallenges', id)
+const rosterRef = (db, id) => doc(db, 'socialRosters', id)
+const memberRef = (db, id, player) => doc(db, 'socialMembers', id + '_' + player)
+const inbox = (db, player) => getDocs(query(collection(db, 'socialMembers'), where('uid', '==', player)))
+const allSeats = (db, id) => getDocs(query(collection(db, 'socialMembers'), where('room', '==', id)))
+const roster = (db, id) => getDocs(query(collection(db, 'socialMembers'),
+  where('room', '==', id), where('status', '==', 'joined')))
+const start = Math.floor(Date.now() / 86400000)
+const score = { total: 25, daily: { [new Date(start * 86400000).toISOString().slice(0, 10)]: 25 } }
+const roomData = owner => ({
+  owner, title: 'Reps this week', start, end: start + 6, target: 250, mode: 'duel', metric: 'reps',
+  teams: ['North', 'South'], exercises: ['Squat'], method: 'sum', status: 'active',
+})
+const memberData = (room, uid, joined) => ({
+  room, uid, team: joined ? 0 : 1, status: joined ? 'joined' : 'invited', name: joined ? uid : '', daily: {}, total: 0,
+})
+const joinRoom = (db, id, player) => setDoc(memberRef(db, id, player), { status: 'joined', name: player }, { merge: true })
+
+function createRoom(db, id, owner, invited, changes = {}) {
+  const batch = writeBatch(db)
+  batch.set(roomRef(db, id), { ...roomData(owner), ...changes })
+  batch.set(memberRef(db, id, owner), memberData(id, owner, true))
+  const guests = invited ? [invited].flat() : []
+  batch.set(rosterRef(db, id), { players: [owner, ...guests], removed: '' })
+  for (const player of guests) batch.set(memberRef(db, id, player), memberData(id, player, false))
+  return batch.commit()
+}
+
+function inviteMember(db, id, player, changes = {}) {
+  const batch = writeBatch(db)
+  batch.update(rosterRef(db, id), { players: arrayUnion(player), removed: '' })
+  batch.set(memberRef(db, id, player), { ...memberData(id, player, false), ...changes })
+  return batch.commit()
+}
+
+function removeMember(db, id, player) {
+  const batch = writeBatch(db)
+  batch.update(rosterRef(db, id), { players: arrayRemove(player), removed: player })
+  batch.delete(memberRef(db, id, player))
+  return batch.commit()
+}
+
+async function invitedPair() {
+  const a = playerId(), b = playerId(), id = roomId()
+  const host = await createPlayer(a)
+  const guest = await createPlayer(b)
+  await assertSucceeds(setPair(host, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(guest, b, a, 'friends', 'friends'))
+  await assertSucceeds(createRoom(host, id, a, b))
+  return { a, b, id, host, guest }
+}
+
+test('creating a challenge requires a matching host, a valid goal and invitations only to friends', async () => {
+  const a = playerId(), b = playerId(), id = roomId()
+  const host = await createPlayer(a)
+  const stranger = await createPlayer(b)
+  await assertFails(setDoc(roomRef(host, id), roomData(a)))
+  await assertFails(createRoom(stranger, id, a))
+  await assertFails(createRoom(host, 'not-a-room', a))
+  await assertFails(createRoom(host, id, a, b))
+  for (const changes of [
+    { owner: b }, { target: 0 }, { end: start - 1 }, { end: start + 90 }, { start: 'today' },
+    { start: start - 10, end: start - 3 },
+    { teams: ['Only one'] }, { exercises: [''] }, { metric: 'unknown' }, { extra: true },
+  ]) await assertFails(createRoom(host, id, a, null, changes))
+  await assertSucceeds(createRoom(host, id, a))
+  await assertFails(setDoc(memberRef(stranger, id, b), memberData(id, b, true)))
+  await assertSucceeds(setPair(host, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(stranger, b, a, 'friends', 'friends'))
+  await assertFails(setDoc(memberRef(host, id, b), memberData(id, b, false)))
+  for (const changes of [
+    { status: 'joined', name: b }, { name: 'Impostor' }, { team: 2 }, { total: 1 }, { daily: score.daily },
+    { uid: a }, { room: roomId() }, { privateLog: 'extra' },
+  ]) await assertFails(inviteMember(host, id, b, changes))
+  await assertSucceeds(inviteMember(host, id, b))
+  await assertFails(deleteDoc(memberRef(stranger, id, b)))
+  await assertSucceeds(removeMember(stranger, id, b))
+  await assertFails(getDoc(roomRef(stranger, id)))
+})
+
+test('an invitation reveals the rules and personal inbox but never the roster or scores before joining', async () => {
+  const { a, b, id, host, guest } = await invitedPair()
+  const outsider = await createPlayer(playerId())
+  await assertSucceeds(setDoc(memberRef(host, id, a), score, { merge: true }))
+  const pending = await assertSucceeds(inbox(guest, b))
+  assert.deepEqual(pending.docs.map(item => item.data()), [memberData(id, b, false)])
+  await assertSucceeds(getDoc(roomRef(guest, id)))
+  await assertFails(getDocs(collection(guest, 'socialChallenges')))
+  await assertFails(getDoc(rosterRef(host, id)))
+  await assertFails(getDoc(rosterRef(guest, id)))
+  await assertFails(getDocs(collection(host, 'socialMembers')))
+  await assertFails(inbox(guest, a))
+  assert.equal((await assertSucceeds(allSeats(host, id))).size, 2)
+  await assertFails(allSeats(guest, id))
+  await assertFails(roster(guest, id))
+  await assertFails(getDoc(memberRef(guest, id, a)))
+  for (const db of [outsider, signedIn(a, false), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(roomRef(db, id)))
+    await assertFails(getDoc(memberRef(db, id, a)))
+    await assertFails(inbox(db, a))
+    await assertFails(roster(db, id))
+  }
+  await assertFails(joinRoom(host, id, b))
+  await assertFails(joinRoom(outsider, id, b))
+  await assertSucceeds(joinRoom(guest, id, b))
+  await assertFails(allSeats(guest, id))
+  const joined = await assertSucceeds(roster(guest, id))
+  assert.equal(joined.size, 2)
+  assert.equal(joined.docs.find(item => item.data().uid === a).data().total, 25)
+  assert.equal((await assertSucceeds(inbox(guest, b))).docs[0].data().status, 'joined')
+  await assertFails(inbox(guest, a))
+  await assertFails(getDocs(collection(guest, 'users', a, 'log')))
+  await assertFails(deleteDoc(memberRef(guest, id, a)))
+  await assertSucceeds(removeMember(host, id, b))
+  await assertFails(roster(guest, id))
+  await assertFails(getDoc(roomRef(guest, id)))
+  assert.equal((await assertSucceeds(inbox(guest, b))).size, 0)
+})
+
+test('six players can start together, pending invites stay private and a seventh seat needs a genuine vacancy', async () => {
+  const a = playerId(), id = roomId()
+  const host = await createPlayer(a)
+  const ids = Array.from({ length: 6 }, playerId)
+  const guests = []
+  for (const b of ids) {
+    const guest = await createPlayer(b)
+    await assertSucceeds(setPair(host, a, b, 'sent', 'received'))
+    await assertSucceeds(setPair(guest, b, a, 'friends', 'friends'))
+    guests.push(guest)
+  }
+  await assertFails(createRoom(host, id, a, ids))
+  await assertSucceeds(createRoom(host, id, a, ids.slice(0, 5)))
+  assert.equal((await assertSucceeds(allSeats(host, id))).size, 6)
+  await assertSucceeds(joinRoom(guests[0], id, ids[0]))
+  assert.equal((await assertSucceeds(roster(guests[0], id))).size, 2)
+  await assertFails(getDoc(memberRef(guests[0], id, ids[1])))
+  await assertFails(allSeats(guests[0], id))
+  await assertFails(inviteMember(host, id, ids[5]))
+  await assertFails(setDoc(rosterRef(host, id), { players: [a, ...ids.slice(1, 5)], removed: ids[0] }))
+  await assertFails(removeMember(guests[0], id, ids[1]))
+  await assertSucceeds(removeMember(guests[1], id, ids[1]))
+  await assertSucceeds(inviteMember(host, id, ids[5]))
+  assert.equal((await assertSucceeds(allSeats(host, id))).size, 6)
+})
+
+test('participants can post only their own scores and only the host can edit or finish a challenge', async () => {
+  const { a, b, id, host, guest } = await invitedPair()
+  const edit = (db, changes) => setDoc(roomRef(db, id), changes, { merge: true })
+  const post = (db, player, changes) => setDoc(memberRef(db, id, player), changes, { merge: true })
+  await assertFails(post(guest, b, score))
+  await assertFails(post(guest, b, { status: 'joined', name: a }))
+  await assertSucceeds(joinRoom(guest, id, b))
+  await assertFails(post(host, b, score))
+  await assertFails(post(guest, a, score))
+  for (const changes of [
+    { uid: a }, { room: roomId() }, { name: a }, { team: 0 }, { status: 'invited' },
+    { total: -1 }, { daily: [] }, { daily: Object.fromEntries(Array.from({ length: 91 }, (_, i) => [i, 1])) },
+  ]) await assertFails(post(guest, b, changes))
+  await assertSucceeds(post(guest, b, score))
+  await assertFails(edit(guest, { title: 'New name' }))
+  await assertFails(edit(guest, { status: 'cancelled' }))
+  for (const changes of [
+    { owner: b }, { metric: 'steps' }, { teams: ['A', 'B'] }, { exercises: [] },
+    { start: start + 1 }, { end: start + 7 }, { target: -1 }, { status: 'unknown' },
+  ]) await assertFails(edit(host, changes))
+  await assertSucceeds(edit(host, { title: 'New goal', end: start + 4, target: 150 }))
+  await assertSucceeds(edit(host, { status: 'ended' }))
+  await assertFails(edit(host, { status: 'active' }))
+  await assertFails(post(guest, b, { total: 30 }))
+  await assertSucceeds(removeMember(guest, id, b))
+  await assertFails(inviteMember(host, id, b))
+})
+
+test('a former friend cannot accept a pending invitation or receive a new invitation', async () => {
+  const { a, b, id, host, guest } = await invitedPair()
+  await assertSucceeds(setPair(guest, b, a, 'blocked', null))
+  await assertFails(joinRoom(guest, id, b))
+  await assertSucceeds(removeMember(guest, id, b))
+  await assertFails(inviteMember(host, id, b))
+})
+
+test('account cleanup removes the roster and retires the room ID so stale invitations cannot be reused', async () => {
+  const { a, b, id, host, guest } = await invitedPair()
+  await assertSucceeds(joinRoom(guest, id, b))
+  await assertFails(deleteDoc(roomRef(host, id)))
+  await assertFails(deleteDoc(memberRef(host, id, a)))
+  await assertFails(setDoc(roomRef(host, id), { closed: true }))
+  await assertFails(setDoc(roomRef(guest, id), { closed: true }))
+  const cleanup = writeBatch(host)
+  cleanup.delete(memberRef(host, id, b))
+  cleanup.delete(memberRef(host, id, a))
+  cleanup.delete(rosterRef(host, id))
+  cleanup.set(roomRef(host, id), { closed: true })
+  await assertSucceeds(cleanup.commit())
+  await assertFails(getDoc(roomRef(guest, id)))
+  await assertFails(roster(guest, id))
+  assert.equal((await assertSucceeds(inbox(guest, b))).size, 0)
+  assert.equal((await assertSucceeds(inbox(host, a))).size, 0)
+  await assertFails(createRoom(guest, id, b, a))
+  await assertFails(createRoom(host, id, a, b))
+  await assertFails(joinRoom(guest, id, b))
+})
+
+test('a leftover seat in a retired room can be cleared by its owner without exposing anyone else', async () => {
+  const { a, b, id, host, guest } = await invitedPair()
+  await assertSucceeds(joinRoom(guest, id, b))
+  const retire = writeBatch(host)
+  retire.delete(memberRef(host, id, a))
+  retire.delete(rosterRef(host, id))
+  retire.set(roomRef(host, id), { closed: true })
+  await assertSucceeds(retire.commit())
+  await assertFails(roster(guest, id))
+  await assertFails(getDoc(memberRef(host, id, b)))
+  await assertFails(setDoc(memberRef(guest, id, b), score, { merge: true }))
+  await assertSucceeds(deleteDoc(memberRef(guest, id, b)))
+  assert.equal((await assertSucceeds(inbox(guest, b))).size, 0)
 })

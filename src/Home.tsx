@@ -8,14 +8,16 @@ import { Data } from './Data'
 import { InstallHelp } from './Help'
 import type { ScreenProps } from './types'
 import type { Account } from './auth'
+import type { Social } from './socialTypes'
 import { startFavorite } from './repeatWorkout'
 import { useSessionStart } from './useSessionStart'
 import './workoutShortcuts.css'
 
 const RepeatPicker = lazy(() => import('./RepeatPicker'))
+const ActiveChallenges = lazy(() => import('./Challenges').then(module=>({default:module.ActiveChallenges})))
 const ReplaceDraft = lazy(() => import('./TrainingControls').then(module => ({default: module.Confirm})))
 
-export function Home(props:ScreenProps & {account:Account}) {
+export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const {state,go,notify}=props
   const [choosing,setChoosing]=useState(false)
   const {busy,pending,launch,repeat,replace,cancelRepeat}=useSessionStart(props)
@@ -93,6 +95,9 @@ export function Home(props:ScreenProps & {account:Account}) {
         })}
       </section>}
     </div>
+    {props.social.profile && <Suspense fallback={null}>
+      <ActiveChallenges social={props.social} open={id=>go('challenges',id)}/>
+    </Suspense>}
     {(choosing||pending) && <Suspense fallback={<p role="status">Opening workouts…</p>}>
       {choosing && <RepeatPicker state={state} sessions={sessions} close={()=>setChoosing(false)}
         busy={busy} repeat={repeat} startRoutine={id=>go('workout',id)}/>}

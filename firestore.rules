@@ -31,5 +31,173 @@ service cloud.firestore {
         allow create, update: if active() && validPart();
       }
     }
+
+    // Social information lives outside the private log. No public directory.
+    function me() { return request.auth.uid; }
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function player(uid) { return /databases/$(database)/documents/socialPlayers/$(uid); }
+    function handle(name) { return /databases/$(database)/documents/socialHandles/$(name); }
+    function link(uid, peer) { return /databases/$(database)/documents/socialPlayers/$(uid)/contacts/$(peer); }
+    function friends(uid, peer) { return get(link(uid, peer)).data.status == 'friends'; }
+    function hidden(uid, peer) {
+      return exists(link(uid, peer)) && get(link(uid, peer)).data.status == 'blocked';
+    }
+    function visible(uid) {
+      return !exists(/databases/$(database)/documents/users/$(uid)) && !hidden(uid, me()) && !hidden(me(), uid)
+        && (get(player(uid)).data.discoverable || exists(link(me(), uid)));
+    }
+    function label(text, limit) {
+      return text is string && text.size() > 0 && text.size() <= limit;
+    }
+    match /socialHandles/{name} {
+      allow get: if verified() && (resource.data.uid == me() ||
+        (get(player(resource.data.uid)).data.discoverable && visible(resource.data.uid)));
+      allow create: if verified() && request.resource.data == {'uid': me()}
+        && getAfter(player(me())).data.handle == name;
+      allow delete: if verified() && resource.data.uid == me()
+        && (!existsAfter(player(me())) || getAfter(player(me())).data.handle != name);
+    }
+    match /socialPlayers/{uid} {
+      function validPlayer(p) {
+        return p.keys().hasOnly(['name','handle','discoverable'])
+          && label(p.name, 32) && p.discoverable is bool
+          && p.handle is string && p.handle.matches('^[a-z0-9_]{3,20}$')
+          && getAfter(handle(p.handle)).data.uid == uid;
+      }
+      allow get: if verified() && (me() == uid || visible(uid));
+      allow create: if verified() && me() == uid && validPlayer(request.resource.data);
+      allow update: if verified() && me() == uid && validPlayer(request.resource.data)
+        && (resource.data.handle == request.resource.data.handle || !existsAfter(handle(resource.data.handle)));
+      allow delete: if verified() && me() == uid && !existsAfter(handle(resource.data.handle));
+
+      // Both halves must change together. Only the recipient can accept.
+      match /contacts/{peer} {
+        function participant() { return verified() && uid != peer && (me() == uid || me() == peer); }
+        function blocking() { return me() == uid && (request.resource.data == {'status':'blocked'}
+          || (exists(link(uid,peer)) && get(link(uid,peer)).data.status != 'blocked'
+            && request.resource.data == {'status':'blocked','name':get(player(peer)).data.name}))
+          && (!existsAfter(link(peer,uid)) || getAfter(link(peer,uid)).data.status == 'blocked'); }
+        function sending(to, status, inverse) {
+          return request.resource.data == {'status':status}
+            && getAfter(link(peer,uid)).data.status == inverse && get(player(to)).data.discoverable;
+        }
+        allow read: if verified() && me() == uid;
+        allow create: if participant() && exists(player(uid)) && exists(player(peer))
+          && (blocking() || (me() == uid && sending(peer,'sent','received'))
+            || (me() == peer && sending(uid,'received','sent')));
+        allow update: if participant() && (blocking() ||
+          (resource.data.status == (me() == uid ? 'received' : 'sent')
+            && request.resource.data == {'status':'friends'}
+            && getAfter(link(peer,uid)).data.status == 'friends'));
+        allow delete: if participant() && (resource.data.status == 'blocked' ? me() == uid :
+          (!existsAfter(link(peer,uid)) || (me() == peer && getAfter(link(peer,uid)).data.status == 'blocked')));
+      }
+    }
+
+    function room(id) { return /databases/$(database)/documents/socialChallenges/$(id); }
+    function roster(id) { return /databases/$(database)/documents/socialRosters/$(id); }
+    function seat(id, uid) {
+      let key = id + '_' + uid;
+      return /databases/$(database)/documents/socialMembers/$(key);
+    }
+    function audience(id, m) {
+      let c = get(room(id)).data;
+      return !('closed' in c) && (c.owner == me() ||
+        (m.status == 'joined' && get(seat(id,me())).data.status == 'joined'));
+    }
+    function ongoing(c) {
+      // Calendar dates are local. Allow the final day to finish in every time zone.
+      return c.status == 'active' && request.time.toMillis() < (c.end + 2) * 86400000;
+    }
+    function validGoal(c) {
+      return label(c.title,60) && c.target is number && c.target > 0 && c.target <= 1000000000
+        && c.start is int && c.end is int && c.start >= 0 && c.end <= 2932896
+        && c.start <= c.end && c.end - c.start < 90;
+    }
+    function item(names, i, limit) { return names.size() <= i || label(names[i],limit); }
+    function validNames(c) {
+      let names = c.exercises;
+      let teams = c.teams;
+      return names is list && names.size() <= 10 && teams is list
+        && (c.mode == 'duel' ? (teams.size() >= 2 && teams.size() <= 3) : teams.size() == 0)
+        && item(teams,0,28) && item(teams,1,28) && item(teams,2,28)
+        && item(names,0,100) && item(names,1,100) && item(names,2,100) && item(names,3,100)
+        && item(names,4,100) && item(names,5,100) && item(names,6,100) && item(names,7,100)
+        && item(names,8,100) && item(names,9,100);
+    }
+    match /socialChallenges/{id} {
+      function creating(c) {
+        return id.matches('^[A-Za-z0-9]{20}$') && c.owner == me() && c.status == 'active'
+          && c.keys().hasOnly(['owner','title','start','end','target','mode','metric','teams','exercises','method','status'])
+          && c.mode in ['race','habit','team','duel'] && c.method in ['sum','average']
+          && c.metric in ['volume','days','reps','steps','cardio'] && validGoal(c) && validNames(c)
+          && getAfter(seat(id,me())).data.status == 'joined';
+      }
+      function managing(c) {
+        return ongoing(resource.data) && c.status in ['active','ended','cancelled']
+          && c.diff(resource.data).affectedKeys().hasOnly(['title','target','end','status'])
+          && validGoal(c) && c.end <= resource.data.end;
+      }
+      allow get: if verified() && exists(seat(id,me()));
+      allow create: if verified() && creating(request.resource.data);
+      // Retire the ID permanently on account removal to prevent reuse of a prior invitation.
+      allow update: if verified() && resource.data.owner == me()
+        && ((request.resource.data == {'closed':true} && !existsAfter(seat(id,me())) && !existsAfter(roster(id)))
+          || managing(request.resource.data));
+    }
+
+    // A write-only reservation list caps the audience even for simultaneous invites.
+    // No one can free a place without removing the corresponding membership.
+    match /socialRosters/{id} {
+      function valid(r) {
+        return r.keys().hasOnly(['players','removed']) && r.players is list && r.players.size() <= 6;
+      }
+      function change(r) {
+        let host = get(room(id)).data.owner;
+        return (me() == host && r.removed == '' && r.players.hasAll(resource.data.players)) ||
+          ((me() == host || me() == r.removed) && r.removed in resource.data.players
+            && r.players == resource.data.players.removeAll([r.removed]) && !existsAfter(seat(id,r.removed)));
+      }
+      allow create: if verified() && getAfter(room(id)).data.owner == me()
+        && valid(request.resource.data) && request.resource.data.removed == '';
+      allow update: if verified() && valid(request.resource.data) && change(request.resource.data);
+      allow delete: if verified() && get(room(id)).data.owner == me() && getAfter(room(id)).data.closed == true;
+    }
+
+    match /socialMembers/{key} {
+      function invite(m) {
+        let c = getAfter(room(m.room)).data;
+        return key == m.room + '_' + m.uid && m.room.matches('^[A-Za-z0-9]{20}$')
+          && c.owner == me() && ongoing(c) && m.uid in getAfter(roster(m.room)).data.players
+          && m.team is int && m.team >= 0 && (c.mode == 'duel' ? m.team < c.teams.size() : m.team == 0)
+          && m.keys().hasOnly(['room','uid','team','status','name','daily','total'])
+          && m.total == 0 && m.daily == {}
+          && (m.uid == me() ? (m.status == 'joined' && m.name == get(player(me())).data.name) :
+             (m.status == 'invited' && m.name == '' && friends(me(),m.uid) && exists(player(m.uid))));
+      }
+      function post(m) {
+        let c = get(room(resource.data.room)).data;
+        return resource.data.uid == me() && ongoing(c)
+          && (resource.data.status == 'joined' || friends(me(),c.owner))
+          && m.diff(resource.data).affectedKeys().hasOnly(['status','name','daily','total'])
+          && m.status == 'joined' && m.name == get(player(me())).data.name
+          && m.total is number && m.total >= 0 && m.total <= 1000000000000000
+          && m.daily is map && m.daily.size() <= 90;
+      }
+      function leaving(m) {
+        let c = get(room(m.room)).data;
+        return 'closed' in c ? m.uid == me() : ((me() == c.owner && !existsAfter(roster(m.room))) ||
+          (m.uid != c.owner && (m.uid == me() || c.owner == me())
+            && !(m.uid in getAfter(roster(m.room)).data.players)));
+      }
+      // Query only one's own inbox or a specific room one has joined.
+      allow read: if verified() && (resource.data.uid == me() || audience(resource.data.room,resource.data));
+      allow create: if verified() && invite(request.resource.data);
+      allow update: if verified() && post(request.resource.data);
+      allow delete: if verified() && leaving(resource.data);
+    }
   }
 }

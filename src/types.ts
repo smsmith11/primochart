@@ -1,6 +1,6 @@
 // Legacy backup formats and workout records are normalized by domain.js.
 export type Log = Record<string, any>
-export type Tab = 'home' | 'exercises' | 'workout' | 'history' | 'progress' | 'cardio' | 'routines' | 'settings'
+export type Tab = 'home' | 'exercises' | 'workout' | 'history' | 'progress' | 'cardio' | 'routines' | 'settings' | 'friends' | 'challenges'
 export type ActionTarget = {kind: 'routine' | 'workout' | 'activity', item: Log}
 
 export interface ScreenProps {

@@ -49,6 +49,7 @@ export function SecurityForm({action,account,done}:{action:Action,account:Accoun
   return <form method="post" onSubmit={submit} className="stack">
     {action==='delete' && <>
       <p>This permanently deletes the sign-in for <strong>{account.email}</strong>, the online workout log, and recovery copies in this browser.</p>
+      <p>It also removes your social profile, connections, scores and any challenges you host for everyone involved.</p>
       <label className="check"><input type="checkbox" required/>I understand that this cannot be undone.</label>
     </>}
     {action==='email' && <label>New email address<input type="email" name="email" required autoComplete="email"/></label>}

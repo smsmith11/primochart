@@ -2,6 +2,14 @@
 
 Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
+## Friends and Challenges
+
+Use **Challenges** in the sidebar, or tap the trophy at the top of the phone screen. Create an optional social profile. Friend requests start off. Turn on **Allow friend requests** to let someone find your exact username. Anyone with a verified account can request a connection if they know that username. Open **Friends** to search, accept or decline requests, edit your profile, remove a friend or block someone.
+
+Choose **New challenge** and invite friends. Competition, individual accountability, a shared goal and two or three opposing teams are supported. Up to six people can participate for up to 90 days. Select training days, total reps, weight lifted, cardio minutes or steps. Reps and weight can be filtered by exercise names. The organizer can edit the name and goal, shorten the date range, manage members, end or cancel the event and start a rematch.
+
+Only joined participants see scores. Joining shares your chosen display name and daily totals with current and future participants. Scoring includes completed entries already in the selected dates. The app recalculates when open and connected. Scores are self-reported, with no independent verification. Sharing a score does not grant access to your workout log. Removing or blocking a friend stops new direct invitations. Leave shared challenges to remove your scores. The organizer can cancel a challenge. Account deletion removes hosted challenges, connections and shared scores. Social data is separate from workout backups.
+
 ## Workout shortcuts
 
 - Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.
