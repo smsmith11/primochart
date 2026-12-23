@@ -129,11 +129,19 @@ service cloud.firestore {
         && item(names,8,100) && item(names,9,100);
     }
     match /socialChallenges/{id} {
+      function rate(n) { return n is int && n >= 0 && n <= 99; }
+      function metric(c) {
+        return c.metric == 'heartRate'
+          ? (c.exercises.size() == 0 && c.rates is list && c.rates.size() == 4
+            && rate(c.rates[0]) && rate(c.rates[1]) && rate(c.rates[2]) && rate(c.rates[3])
+            && c.rates != [0,0,0,0])
+          : (c.metric in ['volume','days','reps','steps','cardio'] && !('rates' in c));
+      }
       function creating(c) {
         return id.matches('^[A-Za-z0-9]{20}$') && c.owner == me() && c.status == 'active'
-          && c.keys().hasOnly(['owner','title','start','end','target','mode','metric','teams','exercises','method','status'])
+          && c.keys().hasOnly(['owner','title','start','end','target','mode','metric','teams','exercises','method','status','rates'])
           && c.mode in ['race','habit','team','duel'] && c.method in ['sum','average']
-          && c.metric in ['volume','days','reps','steps','cardio'] && validGoal(c) && validNames(c)
+          && metric(c) && validGoal(c) && validNames(c)
           && getAfter(seat(id,me())).data.status == 'joined';
       }
       function managing(c) {

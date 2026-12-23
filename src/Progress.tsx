@@ -8,6 +8,7 @@ import {
 } from './reportData';
 import {ReportChart} from './ReportChart';
 import {WeeklyGoals} from './WeeklyGoals';
+import {DailyActivity} from './DailyActivity';
 import {ExerciseComparison} from './ExerciseComparison';
 import {PersonalRecords} from './PersonalRecords';
 import {progressLifts, type ProgressMetric} from './progressData';
@@ -92,6 +93,7 @@ export function ProgressDashboard(props:ScreenProps) {
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
       <PersonalRecords lifts={lifts} today={end} unit={unit} compare={compare}/>
     </div>
+    <DailyActivity state={state} save={props.save}/>
     <details className="progress-summary">
       <summary>Training summary</summary>
       <Summary state={state}/>

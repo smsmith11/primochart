@@ -1,0 +1,16 @@
+.heart-monitor legend svg { color:var(--brand); margin-right:4px; }
+.heart-monitor p { font-size:.875rem; }
+.heart-monitor .actions > button { flex:1 1 170px; }
+.heart-monitor .train-capture-stats dd { font-variant-numeric:tabular-nums; }
+.monitor-zones {
+  display:grid; gap:8px; margin:0; font-size:.84rem;
+  color:var(--muted); font-variant-numeric:tabular-nums;
+}
+.monitor-zones > div { display:grid; grid-template-columns:5.3rem minmax(0,1fr); align-items:center; gap:8px; }
+.monitor-zones [aria-current] { color:var(--brand); font-weight:650; }
+.monitor-zones dd {
+  margin:0; display:grid; align-items:center; gap:8px;
+  grid-template-columns:minmax(0,1fr) 4.3rem; text-align:right;
+}
+.monitor-zones dd > span { height:7px; border-radius:5px; background:var(--border); overflow:hidden; }
+.monitor-zones dd > span > span { display:block; height:100%; background:var(--brand); border-radius:inherit; }

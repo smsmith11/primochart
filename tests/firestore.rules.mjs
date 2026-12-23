@@ -433,3 +433,27 @@ test('a leftover seat in a retired room can be cleared by its owner without expo
   await assertSucceeds(deleteDoc(memberRef(guest, id, b)))
   assert.equal((await assertSucceeds(inbox(guest, b))).size, 0)
 })
+
+test('heart rate challenges lock exactly four shared rates and keep personal readings out of the score', async () => {
+  const a = playerId(), b = playerId(), id = roomId()
+  const host = await createPlayer(a), guest = await createPlayer(b)
+  await assertSucceeds(setPair(host, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(guest, b, a, 'friends', 'friends'))
+  const metric = { metric:'heartRate', exercises:[] }
+  await assertFails(createRoom(host, id, a, b, metric))
+  await assertFails(createRoom(host, id, a, b, {rates:[1,2,3,4]}))
+  for (const rates of [[0,0,0,0],[1,2,3],[1,2,3,4,5],[1,2,3,100],[-1,2,3,4],[1,0.5,3,4],['1',2,3,4],null]) {
+    await assertFails(createRoom(host, id, a, b, {...metric,rates}))
+  }
+  const rates = [0,2,3,99]
+  await assertFails(createRoom(host,id,a,b,{...metric,rates,maxBpm:200}))
+  await assertFails(createRoom(host,id,a,b,{...metric,rates,exercises:['Run']}))
+  await assertSucceeds(createRoom(host,id,a,b,{...metric,rates}))
+  assert.deepEqual((await assertSucceeds(getDoc(roomRef(guest,id)))).get('rates'),rates)
+  await assertFails(setDoc(roomRef(host,id),{rates:[1,2,3,4]},{merge:true}))
+  await assertSucceeds(joinRoom(guest,id,b))
+  await assertSucceeds(setDoc(memberRef(guest,id,b),score,{merge:true}))
+  for (const extra of [{maxBpm:200},{heartZones:[0,0,0,0,30]},{samples:[110,150]},{activityDays:{}}]) {
+    await assertFails(setDoc(memberRef(guest,id,b),extra,{merge:true}))
+  }
+})

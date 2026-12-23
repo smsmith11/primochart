@@ -1,18 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, CalendarCheck, ChartNoAxesCombined, ChevronRight, Dumbbell, Plus,
-  Repeat2, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users,
+  ArrowLeft, CalendarCheck, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
+  Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users,
 } from 'lucide-react'
 import { today } from '../domain.js'
-import { Confirm, Sheet } from './TrainingControls'
+import { Confirm } from './TrainingControls'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
+import { defaultRates, heartPoints, validRates, zoneLabels } from './heartRate.js'
 import type { Challenge, ChallengeInput, Member, Metric, Social } from './socialTypes'
 import type { Log } from './types'
 import './challenges.css'
 
 type Links = { social: Social, open: (id?: string) => void }
-type Props = Links & { state: Log, id?: string, back: () => void, friends: () => void, workout: () => void }
+type Props = Links & { state: Log, id?: string, back: () => void, friends: () => void, workout: () => void, cardio: () => void }
 type Mode = ChallengeInput['mode']
 type Rules = Omit<ChallengeInput, 'players'>
 const modes = {
@@ -27,8 +28,9 @@ const metricHelp: Record<Metric, string> = {
   reps: 'All recorded reps count, including assisted and bodyweight reps.',
   cardio: 'Total minutes from saved cardio sessions, including cardio inside a workout.',
   steps: 'Total steps from saved cardio sessions, including cardio inside a workout.',
+  heartRate: 'Log time in Cardio → Heart rate zones. Your personal zone chart is in Progress. Only points are shared with other players. Your heart rate and time in each zone stay private.',
 }
-const defaultGoals = { volume: 10000, days: 4, reps: 250, cardio: 120, steps: 50000 }
+const defaultGoals = { volume: 10000, days: 4, reps: 250, cardio: 120, steps: 50000, heartRate: 500 }
 const format = (value: number) => value.toLocaleString(undefined, {maximumFractionDigits: 2})
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 const dateRange = (c: Rules) => shortDate(c.start) + ' – ' + shortDate(c.end)
@@ -49,6 +51,53 @@ function Sharing() {
   </p>
 }
 
+const sampleMinutes = [5,10,10,5]
+const sampleSeconds = [0, ...sampleMinutes.map(n => n * 60)]
+const rateHelp = 'Zones use each player’s maximum heart rate. Partial minutes count by the second. Time below 50%, untracked time and average heart rate alone earn zero points.'
+
+function HeartScoring({ rates, change }: { rates: number[], change?: (rates:number[]) => void }) {
+  const editable = !!change
+  const error = validRates(rates) ? '' : rates.every(n => n === 0)
+    ? 'Give at least one range a positive point value.' : 'Enter a whole number from 0 to 99 in each range.'
+  return <section aria-label="Heart rate scoring" className="challenge-scoring">
+    <div className="row challenge-wrap">
+      <h3><HeartPulse/>Points per minute</h3>
+      {change && <button type="button" className="text-link" onClick={() => change([...defaultRates])}>
+        <RotateCcw size={15}/>Reset
+      </button>}
+    </div>
+    <small>{rateHelp}</small>
+    <div className={'challenge-rates' + (editable ? ' editable' : '')}>
+      {rates.map((value,i) => {
+        const label = zoneLabels[i+1]
+        const valid = Number.isInteger(value) && value >= 0 && value <= 99
+        const update = (n: number) => change?.(rates.map((r,j) => i === j ? n : r))
+        const nudge = (delta: number) => update(Math.min(99,Math.max(0,Math.round(value || 0) + delta)))
+        return <div key={label} className="challenge-rate">
+          <strong>{label}</strong>
+          {editable ? <>
+            <div className="challenge-stepper">
+              <button type="button" aria-label={'Decrease points for ' + label} disabled={value === 0}
+                onClick={() => nudge(-1)}><Minus size={17}/></button>
+              <input type="number" required inputMode="numeric" min="0" max="99" step="1"
+                aria-label={label + ' points per minute'} aria-invalid={!valid}
+                value={Number.isFinite(value) ? value : ''} onChange={e => update(e.target.valueAsNumber)}/>
+              <button type="button" aria-label={'Increase points for ' + label} disabled={value === 99}
+                onClick={() => nudge(1)}><Plus size={17}/></button>
+            </div>
+            <span>{sampleMinutes[i]} min · {valid ? format(value * sampleMinutes[i]) + ' pts' : '—'}</span>
+          </> : <span>{value} {value === 1 ? 'pt' : 'pts'}/min</span>}
+        </div>
+      })}
+    </div>
+    {editable && <div aria-live="polite" className="row challenge-wrap challenge-sample">
+      {error ? <span className="problem">{error}</span> :
+        <><span>30-minute sample workout</span><strong>{format(heartPoints(sampleSeconds,rates))} pts</strong></>}
+    </div>}
+    <small>Everyone uses the same rates. They’re locked when the challenge is created.</small>
+  </section>
+}
+
 function ChallengeRules({ rules: c }: { rules: Rules }) {
   return <div className="challenge-rules">
     <strong>{modes[c.mode].name} · {metricLabels[c.metric]}</strong>
@@ -57,6 +106,7 @@ function ChallengeRules({ rules: c }: { rules: Rules }) {
     {c.mode === 'duel' && <p>{c.teams.join(' vs. ')} · {c.method === 'average'
       ? 'Average score of joined teammates, including zero scores' : 'Sum of teammates’ scores'}</p>}
     <small>{metricHelp[c.metric]}</small>
+    {c.metric === 'heartRate' && c.rates && <HeartScoring rates={c.rates}/>}
     {!!c.exercises.length && <small>Only these exercises count by name · {c.exercises.join(', ')}</small>}
   </div>
 }
@@ -195,6 +245,7 @@ function Goal({ target, metric, change }: { target: number, metric: Metric, chan
 
 function Builder({ social, state, previous, open, back, friends }: Props & { previous?: Challenge }) {
   const [draft,setDraft] = useState(() => initialDraft(social, previous))
+  const [rates,setRates] = useState<number[]>(() => [...(previous?.rates ?? defaultRates)])
   const [error,setError] = useState('')
   const [review,setReview] = useState(false)
   const contacts = friendsOnly(social)
@@ -204,10 +255,13 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
   const setTeam = (uid: string, team: number) =>
     update({ players: players.map(p => p.uid === uid ? {uid,team} : p) })
   const nameFor = (uid: string) => uid === social.uid ? 'You' : contacts.find(f => f.uid === uid)?.name
-  const input = { ...draft, title: draft.title.trim(), teams: teams.map(t => t.trim()) }
+  // Keep the editable rates when switching metrics, but save them only on heart rate challenges.
+  const input = { ...draft, title: draft.title.trim(), teams: teams.map(t => t.trim()),
+    ...(metric === 'heartRate' ? {rates} : {}) }
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!input.title) return setError('Enter a challenge name.')
+    if (metric === 'heartRate' && !validRates(rates)) return setError('Check the points per minute for each heart rate zone.')
     if (players.length < 2) return setError('Choose at least one friend to invite.')
     if (players.some(p => !nameFor(p.uid))) return setError('Your friends list changed. Please reopen the builder.')
     if (duel && (teams.some(t => !t.trim()) || new Set(teams.map(nameKey)).size !== teams.length))
@@ -253,6 +307,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
           }}>{(Object.keys(metricLabels) as Metric[]).map(key =>
             <option key={key} value={key}>{metricLabels[key]}</option>)}</select></label>
           <small>{metricHelp[metric]}</small>
+          {metric === 'heartRate' && <HeartScoring rates={rates} change={next => {setRates(next); setError('')}}/>}
           {(metric === 'volume' || metric === 'reps') && <ExerciseScope state={state} metric={metric}
             selected={draft.exercises} change={exercises => update({exercises})}/>}
           {duel && <label>Scoring<select value={draft.method} onChange={e => update({method:e.target.value as Rules['method']})}>
@@ -389,7 +444,7 @@ function Charts({ c }: { c: Challenge }) {
 }
 
 function Detail(props: Props & { c: Challenge }) {
-  const { c, social, open, back, workout } = props
+  const { c, social, open, back, workout, cardio } = props
   const [page,setPage] = useState<'manage'|'rematch'|'main'>('main')
   const [chart,setChart] = useState(false)
   const [respond,setRespond] = useState<'leave'|'decline'>()
@@ -439,7 +494,9 @@ function Detail(props: Props & { c: Challenge }) {
       </div>
       {chart ? <Charts c={c}/> : <Standings c={c} uid={social.uid}/>}
       <div className="row challenge-wrap">
-        {active(c) && c.start <= today() && <button className="button primary" onClick={workout}><Dumbbell/>Log workout</button>}
+        {active(c) && c.start <= today() && (c.metric === 'heartRate'
+          ? <button className="button primary" onClick={cardio}><HeartPulse/>Log zone time</button>
+          : <button className="button primary" onClick={workout}><Dumbbell/>Log workout</button>)}
         {!owner && <button className="button danger" onClick={() => setRespond('leave')}>Leave challenge</button>}
       </div>
     </>}
@@ -487,6 +544,7 @@ function Manage({ c, social, back, rematch }: ManageProps) {
         <h2>Details</h2>
         <label>Challenge name<input required maxLength={60} value={title} onChange={e => setTitle(e.target.value)}/></label>
         <Goal metric={c.metric} target={target} change={setTarget}/>
+        {c.metric === 'heartRate' && c.rates && <HeartScoring rates={c.rates}/>}
         <label>Ends<input required type="date" min={c.start > today() ? c.start : today()}
           max={c.end} value={end} onChange={e => setEnd(e.target.value)}/></label>
         <small>You can shorten this challenge. Extending it requires everyone’s consent. Start a rematch for new dates, scoring, exercises or teams.</small>

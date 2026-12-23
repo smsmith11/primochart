@@ -216,7 +216,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
               : social.loading ? <p role="status">Loading profile…</p> : <SocialSetup social={social}/>}
             </div> : tab==='friends' ? <Friends social={social} back={back} challenges={()=>go('challenges')}/>
             : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
-                open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')}/> :
+                open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')} cardio={()=>go('cardio')}/> :
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:
           tab==='history'||tab==='progress'?<Reports {...props}/>:
           <Training key={tab+':'+(id||'')} {...props} openCardio={setCardio}/>}

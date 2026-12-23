@@ -62,6 +62,56 @@
   overflow-wrap: anywhere;
 }
 .challenge-rank { display: inline-block; min-width: 34px; }
+.challenge-scoring { display: grid; gap: 10px; min-width: 0; container-type: inline-size; }
+.challenge-scoring h3 svg { color: var(--danger); }
+.challenge-rates { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+.challenge-rate {
+  --zone: var(--brand);
+  display: grid;
+  gap: 5px;
+  padding: 10px 3px;
+  color: var(--zone);
+  background: color-mix(in srgb, var(--zone) 11%, var(--panel));
+  border-radius: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: .79rem;
+}
+.challenge-rate:nth-child(2) { --zone: var(--success); }
+.challenge-rate:nth-child(3) { --zone: light-dark(#945307,#ffc76b); }
+.challenge-rate:nth-child(4) { --zone: var(--danger); }
+.challenge-rate strong { font-size: .85rem; }
+.challenge-rates.editable .challenge-rate { padding: 9px 6px; }
+.challenge-stepper {
+  display: grid;
+  grid-template-columns: 1fr minmax(40px,1fr) 1fr;
+  background: var(--panel);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+}
+.challenge-stepper button { min-height: 44px; border-radius: 9px; }
+.challenge-stepper input[type=number] {
+  appearance: textfield;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.16rem;
+  font-weight: 680;
+  text-align: center;
+}
+.challenge-stepper input[type=number]::-webkit-inner-spin-button,
+.challenge-stepper input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.challenge-stepper input[aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--danger); }
+.challenge-sample { font-size: .85rem; }
+.challenge-sample strong { color: var(--brand); font-size: 1rem; }
+@container (width < 620px) {
+  .challenge-rates.editable { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (width < 295px) {
+  .challenge-rates { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .challenge-rates.editable { grid-template-columns: minmax(0,1fr); }
+}
 .challenge-standing { font-size: .92rem; font-variant-numeric: tabular-nums; }
 .challenge-standing progress {
   appearance: none;

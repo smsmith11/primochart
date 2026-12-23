@@ -1,12 +1,13 @@
 import {today} from '../domain.js'
+import {heartPoints, validRates} from './heartRate.js'
 import type {Challenge, Member, Metric} from './socialTypes'
 import type {Log} from './types'
 
 export const metricLabels:Record<Metric,string> = {
-  volume:'Weight lifted', days:'Training days', reps:'Total reps', cardio:'Cardio minutes', steps:'Steps'
+  volume:'Weight lifted', days:'Training days', reps:'Total reps', cardio:'Cardio minutes', steps:'Steps', heartRate:'Heart rate'
 }
 export const units:Record<Metric,string> = {
-  volume:'lb', days:'days', reps:'reps', cardio:'min', steps:'steps'
+  volume:'lb', days:'days', reps:'reps', cardio:'min', steps:'steps', heartRate:'pts'
 }
 
 function exerciseName(name:string) {
@@ -34,7 +35,8 @@ function effortScore(entry:Log, effort:Log, metric:Metric) {
 }
 
 export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
-  const {start, end, metric, exercises} = challenge
+  const {start, end, metric, exercises, rates} = challenge
+  if (metric === 'heartRate' && !validRates(rates)) return {total:0, daily:{}}
   const within = (date:string) => date >= start && date <= end && date <= asOf
   // Exercise IDs are local to each account. Resolve exact names against this log,
   // including archived exercises that still have completed sets.
@@ -46,7 +48,8 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
   function add(date:string, value:number) {
     if (value > 0 && Number.isFinite(value)) amounts[date] = (amounts[date] ?? 0) + value
   }
-  for (const workout of state.workouts) {
+  // Only completed cardio records carry zone time, including cardio linked to a workout.
+  for (const workout of metric === 'heartRate' ? [] : state.workouts) {
     if (!within(workout.date)) continue
     if (metric === 'days') {
       amounts[workout.date] = 1
@@ -63,6 +66,8 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
     if (metric === 'days' && !activity.workoutId) amounts[activity.date] = 1
     if (metric === 'steps') add(activity.date,activity.fields.steps ?? 0)
     if (metric === 'cardio') add(activity.date,activity.duration)
+    if (metric === 'heartRate' && activity.heartZones && rates)
+      add(activity.date,heartPoints(activity.heartZones.seconds,rates))
   }
   // Keep raw seconds until the final conversion to avoid losing partial minutes.
   const divisor = metric === 'cardio' ? 60 : 1
