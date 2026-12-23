@@ -8,7 +8,7 @@ import { createState } from '../domain.js'
 import { logChanges, prepareLogSave, readManifest, unpackLog, type LogBase } from './log-parts'
 import * as local from './account-recovery'
 import { upgradeStarterGroups } from './groupMembership'
-import { cleanupSocial } from './socialStore'
+import { cleanupSocial, player } from './socialStore'
 import type { Log } from './types'
 
 export const db = getFirestore(app)
@@ -185,6 +185,8 @@ export async function deleteAccount(currentPassword: string) {
     if (!(await getDocFromServer(marker)).exists()) await cleanupSocial(db,uid)
     await runTransaction(db, async tx => {
       if ((await tx.get(marker)).exists()) return
+      // A profile recreated on another device requires a fresh cleanup before closing.
+      if ((await tx.get(player(db,uid))).exists()) throw failure('log/conflict')
       await tx.get(header)
       // Include old and orphaned parts. Any concurrent application save must
       // change the manifest and will force Firestore to retry the whole deletion.

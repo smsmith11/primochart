@@ -203,6 +203,9 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
+        {tab==='challenges' && social.scoreError && <div className="card row" role="alert">
+          <p className="problem">{social.scoreError}</p><button className="text-link" onClick={social.retry}>Retry</button>
+        </div>}
         {tab==='home'?<Home {...props} account={account} social={social}/>:
           tab==='challenges'||tab==='friends'?
             social.error || !social.profile ? <div className="stack">

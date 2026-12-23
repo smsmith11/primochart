@@ -22,7 +22,7 @@ export type Challenge = Omit<ChallengeInput,'players'> & {
   members:Member[]
 }
 export type Social = {
-  uid:string, profile:Profile|null, loading:boolean, error:string, syncing:boolean
+  uid:string, profile:Profile|null, loading:boolean, error:string, scoreError:string
   contacts:Contact[], challenges:Challenge[]
   saveProfile:(value:Omit<Profile,'uid'>)=>Promise<void>
   lookup:(handle:string)=>Promise<Profile|null>

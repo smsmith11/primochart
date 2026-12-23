@@ -80,8 +80,9 @@ export function ActiveChallenges({ social, open }: Links) {
   const invites = current.filter(c => memberFor(c, social.uid)?.status === 'invited')
   return <section className="card">
     <div className="row"><h2>Active Challenges</h2>
-      <button className="text-link" onClick={() => open()}>View all <ChevronRight size={16}/></button>
+      <button className="text-link" aria-label="View all challenges" onClick={() => open()}>View all <ChevronRight size={16}/></button>
     </div>
+    {social.scoreError && <p className="problem">{social.scoreError}</p>}
     {joined.slice(0, 3).map(c => <ChallengeLink key={c.id} c={c} uid={social.uid} open={open}/>)}
     {invites.length > 0 && <button className="list-link" onClick={() => open(invites[0].id)}>
       Invitation · {invites[0].title}<ChevronRight size={18}/>

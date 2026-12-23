@@ -19,11 +19,13 @@ export function participants(db:Firestore, id:string, owner:boolean) {
   return owner ? all : query(all,where('status','==','joined'))
 }
 
-async function unseat(db:Firestore, id:string, uid:string) {
-  const batch = writeBatch(db)
-  batch.delete(seat(db,id,uid))
-  batch.update(roster(db,id),{players:arrayRemove(uid),removed:uid})
-  await batch.commit()
+async function unseat(db:Firestore, id:string, uid:string, expected?:'joined'|'invited') {
+  await runTransaction(db,async tx=>{
+    const ref=seat(db,id,uid)
+    if (expected && (await tx.get(ref)).get('status')!==expected) throw new Error('Membership changed')
+    tx.delete(ref)
+    tx.update(roster(db,id),{players:arrayRemove(uid),removed:uid})
+  })
 }
 
 export function socialActions(db:Firestore, uid:string, profile:Profile|null, people:Contact[]):Pick<Social,
@@ -43,15 +45,19 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
     room,uid,team,status:'invited',name:'',total:0,daily:{},
   })
   return {
-    saveProfile: value => perform(async () => {
-      const batch = writeBatch(db)
-      batch.set(player(db,uid),value)
-      if (profile?.handle!==value.handle) {
-        batch.set(handle(db,value.handle),{uid})
-        if (profile) batch.delete(handle(db,profile.handle))
+    saveProfile: value => perform(()=>runTransaction(db,async tx=>{
+      // Do not silently undo a privacy change from another signed-in device.
+      const current = await tx.get(player(db,uid))
+      if (current.exists()!==!!profile || current.get('handle')!==profile?.handle ||
+          current.get('name')!==profile?.name || current.get('discoverable')!==profile?.discoverable) {
+        throw new Error('Profile changed')
       }
-      await batch.commit()
-    },'Couldn’t save this profile. Try a different username or refresh and try again.'),
+      tx.set(current.ref,value)
+      if (profile?.handle!==value.handle) {
+        tx.set(handle(db,value.handle),{uid})
+        if (profile) tx.delete(handle(db,profile.handle))
+      }
+    }),'Couldn’t save this profile. Try a different username or refresh and try again.'),
     lookup: name => perform(async () => {
       // A missing, private or blocked name must give the same result.
       try {
@@ -66,23 +72,22 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
         throw error
       }
     },'Couldn’t check this username. Try again.'),
-    connect: (other,action) => perform(async () => {
+    connect: (other,action) => perform(()=>runTransaction(db,async tx=>{
       const own = doc(contacts(db,uid),other)
       const peer = doc(contacts(db,other),uid)
       const person = people.find(p=>p.uid===other)
-      const batch = writeBatch(db)
+      if ((await tx.get(own)).get('status')!==person?.status) throw new Error('Connection changed')
       if (action==='send' || action==='accept') {
-        batch.set(own,{status:action==='send'?'sent':'friends'})
-        batch.set(peer,{status:action==='send'?'received':'friends'})
+        tx.set(own,{status:action==='send'?'sent':'friends'})
+        tx.set(peer,{status:action==='send'?'received':'friends'})
       } else if (action==='unblock') {
-        batch.delete(own)
+        tx.delete(own)
       } else {
-        if (action==='block') batch.set(own,{status:'blocked',name:person?.name})
-        else batch.delete(own)
-        batch.delete(peer)
+        if (action==='block') tx.set(own,{status:'blocked',name:person?.name})
+        else tx.delete(own)
+        tx.delete(peer)
       }
-      await batch.commit()
-    },'Couldn’t change this connection. Check the latest request and try again.'),
+    }),'Couldn’t change this connection. Check the latest request and try again.'),
     create: ({players,start,end,...settings}) => perform(async () => {
       const ref = doc(collection(db,'socialChallenges'))
       const batch = writeBatch(db)
@@ -98,7 +103,7 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
     },'Couldn’t create the challenge. Check your friends and dates and try again.'),
     respond: (id,action) => perform(()=>action==='join'
       ? updateDoc(seat(db,id,uid),{status:'joined',name:profile?.name})
-      : unseat(db,id,uid)),
+      : unseat(db,id,uid,action==='decline'?'invited':'joined')),
     edit: (id,changes) => perform(()=>updateDoc(room(db,id),{...changes,end:dayIndex(changes.end)})),
     finish: (id,status) => perform(()=>updateDoc(room(db,id),{status})),
     invite: (id,other,team) => perform(async () => {

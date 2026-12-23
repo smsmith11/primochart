@@ -77,7 +77,8 @@ service cloud.firestore {
       match /contacts/{peer} {
         function participant() { return verified() && uid != peer && (me() == uid || me() == peer); }
         function blocking() { return me() == uid && (request.resource.data == {'status':'blocked'}
-          || request.resource.data == {'status':'blocked','name':get(player(peer)).data.name})
+          || (exists(link(uid,peer)) && get(link(uid,peer)).data.status != 'blocked'
+            && request.resource.data == {'status':'blocked','name':get(player(peer)).data.name}))
           && (!existsAfter(link(peer,uid)) || getAfter(link(peer,uid)).data.status == 'blocked'); }
         function sending(to, status, inverse) {
           return request.resource.data == {'status':status}

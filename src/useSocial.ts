@@ -46,7 +46,7 @@ function watch(uid:string, receive:(value:Feed)=>void) {
       challenges.push({...c,id,start:dayString(c.start),end:dayString(c.end),members} as Challenge)
     }
     challenges.sort((a,b)=>b.start.localeCompare(a.start) || a.title.localeCompare(b.title))
-    receive({profile,contacts:Array.from(people.values(),v=>v.person),challenges,loading,error:failure})
+    receive({profile,contacts:Array.from(people.values(),v=>({...v.person})),challenges,loading,error:failure})
   }
   function fail() { failure='Couldn’t load Friends and Challenges. Check your connection and try again.'; emit() }
   function subscribe() {
@@ -139,6 +139,7 @@ async function publishScores(profile:Profile, challenges:Challenge[], day:string
   const {uid,name}=profile
   const saved=confirmedLog(uid)
   if (!saved) return
+  let failed=false
   for (const c of challenges) {
     if (c.status!=='active' || day<c.start || day>c.end) continue
     const mine=c.members.find(m=>m.uid===uid)
@@ -154,14 +155,14 @@ async function publishScores(profile:Profile, challenges:Challenge[], day:string
       if (challenge.get('status')!=='active' || dayString(challenge.get('end'))!==c.end) return
       const ref=seat(db,c.id,uid)
       if ((await tx.get(ref)).get('status')==='joined') tx.update(ref,{name,...score})
-    })
+    }).catch(()=>{ failed=true })
   }
+  if (failed) throw new Error('Score update interrupted')
 }
 
 export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   const [feed,setFeed]=useState(initial)
   const [attempt,setAttempt]=useState(0)
-  const [syncing,setSyncing]=useState(false)
   const [scoreError,setScoreError]=useState('')
   const [day,setDay]=useState(()=>today())
   const pending=useRef(Promise.resolve())
@@ -175,20 +176,19 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   },[feed.profile])
   useEffect(()=>{
     const {profile,challenges}=feed
-    if (!profile || waiting || feed.error || !challenges.length) { setSyncing(false); return }
+    if (!profile || waiting || feed.error || !challenges.length) return
     let current=true
     pending.current=pending.current.then(async ()=>{
       if (!current) return
-      setSyncing(true)
       try {
         await publishScores(profile,challenges,day)
         if (current) setScoreError('')
       } catch {
         if (current) setScoreError('Couldn’t update challenge scores. Your workout log is separate. Try again.')
-      } finally { if (current) setSyncing(false) }
+      }
     })
     return ()=>{ current=false }
   },[feed,day,log.workouts,log.cardio,log.exercises,waiting])
-  return {uid,...feed,error:feed.error||scoreError,syncing,...socialActions(db,uid,feed.profile,feed.contacts),
+  return {uid,...feed,scoreError,...socialActions(db,uid,feed.profile,feed.contacts),
     retry:()=>{ setFeed(initial); setScoreError(''); setAttempt(n=>n+1) }}
 }

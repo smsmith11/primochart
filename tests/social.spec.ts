@@ -26,7 +26,7 @@ async function signIn(page: Page, request: APIRequestContext, name: string) {
   await button(page,'Continue').click()
   await expect(page.getByText('Saved to account')).toBeVisible()
   await expect(heading(page,'Active Challenges')).toHaveCount(0)
-  return email
+  return {email,password}
 }
 
 async function createProfile(page: Page, name: string, username: string) {
@@ -69,7 +69,7 @@ test('opt-in friends share team scores across desktop and phone while workouts s
   const mobile = await browser.newContext({baseURL,serviceWorkers:'block',viewport:{width:390,height:844}})
   try {
     const phone = await mobile.newPage()
-    const [ownerEmail] = await Promise.all([signIn(page,request,'Alex'),signIn(phone,request,'Jordan')])
+    const [organizer] = await Promise.all([signIn(page,request,'Alex'),signIn(phone,request,'Jordan')])
     const username = handle()
     await button(nav(page),'Friends').click()
     await createProfile(page,'Avery',handle())
@@ -140,11 +140,12 @@ test('opt-in friends share team scores across desktop and phone while workouts s
       await expect(page.getByRole('progressbar',{name:'Gold progress'})).toHaveAttribute('value','0')
       await expect(phone.getByText('Avery · 8',{exact:true})).toBeVisible()
       await expect(phone.getByText(workoutName)).toHaveCount(0)
-      await expect(phone.getByText(ownerEmail)).toHaveCount(0)
+      await expect(phone.getByText(organizer.email)).toHaveCount(0)
       expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await button(phone,'Charts').click()
       await expect(phone.getByRole('img',{name:/Cumulative Total reps by day/})).toBeVisible()
-      await expect(phone.getByText('8 reps',{exact:true})).toBeVisible()
+      const blue = phone.locator('.challenge-legend .row').filter({hasText:'Blue'})
+      await expect(blue.getByText('8 reps',{exact:true})).toBeVisible()
       await button(phone,'Standings').click()
     })
 
@@ -168,6 +169,20 @@ test('opt-in friends share team scores across desktop and phone while workouts s
       await expect(button(phone,renamed)).toBeVisible()
       await button(nav(page),'Home').click()
       await expect(page.getByText(workoutName,{exact:true})).toBeVisible()
+    })
+
+    await test.step('Deleting the test organizer removes the hosted room and friendship', async () => {
+      await button(nav(page),'Settings').click()
+      await button(page,'Delete account').click()
+      const confirm = page.getByRole('dialog',{name:'Delete account'})
+      await confirm.getByRole('checkbox').check()
+      await confirm.getByLabel('Current password',{exact:true}).fill(organizer.password)
+      await button(confirm,'Delete account').click()
+      await expect(heading(page,'Welcome back')).toBeVisible()
+      await expect(phone.getByText('Finished and cancelled challenges will appear here.')).toBeVisible()
+      await button(phone.getByRole('main'),'Friends').click()
+      await expect(heading(phone,'Your friends (0)')).toBeVisible()
+      await expect(phone.getByText('Blair',{exact:true})).toBeVisible()
     })
   } finally {
     await mobile.close()
