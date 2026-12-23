@@ -16,7 +16,7 @@
 .toolbar,.toolbar-links,.workout-bar,.workout-rest-actions{display:flex;align-items:center}
 .toolbar{flex-direction:row-reverse;gap:18px;padding:0 clamp(20px,4vw,56px);min-height:76px}
 .toolbar-links{gap:15px}
-.toolbar .mobile-logo,.tabbar{display:none}
+.toolbar .mobile-logo,.tabbar,.mobile-challenges{display:none}
 .toolbar.in-session{position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--border);min-height:var(--workout-bar-height);padding-top:env(safe-area-inset-top);margin-bottom:20px}
 .workout-bar{flex:1;min-width:0;gap:16px}
 .workout-time{
@@ -71,6 +71,8 @@
   .toolbar{display:contents}
   .toolbar-links{position:relative;z-index:4;gap:10px;padding:calc(9px + env(safe-area-inset-top)) var(--edge) 9px;min-height:66px;border-bottom:1px solid var(--border);background:var(--panel)}
   .toolbar .mobile-logo{display:flex;text-align:left;align-items:center;min-height:44px;margin-right:auto}
+  .mobile-challenges{display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--muted);border-radius:50%}
+  .mobile-challenges[aria-current]{color:var(--brand)}
   .toolbar .brand{font-size:1.18rem;gap:8px}
   .mobile-logo img{width:31px;height:31px;border-radius:9px}
   .toolbar-links .avatar{width:36px;height:36px;font-size:.85rem}
@@ -122,6 +124,8 @@
  .workout-time{padding-inline:4px;min-width:58px}
  .workout-bar .button{font-size:.8rem}
  .toolbar-links{gap:6px}
+ .toolbar-links .save-status{flex-direction:column;gap:1px;font-size:.7rem}
+ .toolbar .brand{font-size:1rem;gap:5px}
  .nav-item{font-size:.68rem}
  .training-hero .button{font-size:.8rem;padding-inline:9px}
  .training-hero .actions{gap:6px}

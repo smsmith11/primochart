@@ -1,0 +1,37 @@
+export type Profile = {uid:string, name:string, handle:string, discoverable:boolean}
+export type Contact = {uid:string, name:string, handle:string, status:'sent'|'received'|'friends'|'blocked'}
+export type Metric = 'volume'|'days'|'reps'|'cardio'|'steps'
+export type ChallengeInput = {
+  title:string
+  mode:'race'|'habit'|'team'|'duel'
+  metric:Metric
+  start:string
+  end:string
+  target:number
+  exercises:string[]
+  teams:string[]
+  method:'sum'|'average'
+  players:{uid:string,team:number}[]
+}
+export type Member = {
+  uid:string, name:string, team:number, status:'invited'|'joined'
+  total:number, daily:Record<string,number>
+}
+export type Challenge = Omit<ChallengeInput,'players'> & {
+  id:string, owner:string, status:'active'|'ended'|'cancelled'
+  members:Member[]
+}
+export type Social = {
+  uid:string, profile:Profile|null, loading:boolean, error:string, syncing:boolean
+  contacts:Contact[], challenges:Challenge[]
+  saveProfile:(value:Omit<Profile,'uid'>)=>Promise<void>
+  lookup:(handle:string)=>Promise<Profile|null>
+  connect:(uid:string,action:'send'|'accept'|'decline'|'cancel'|'remove'|'block'|'unblock')=>Promise<void>
+  create:(input:ChallengeInput)=>Promise<string>
+  respond:(id:string,action:'join'|'decline'|'leave')=>Promise<void>
+  edit:(id:string,changes:{title:string,target:number,end:string})=>Promise<void>
+  finish:(id:string,status:'ended'|'cancelled')=>Promise<void>
+  invite:(id:string,uid:string,team:number)=>Promise<void>
+  remove:(id:string,uid:string)=>Promise<void>
+  retry:()=>void
+}

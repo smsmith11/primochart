@@ -1,0 +1,122 @@
+.challenges {
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.challenges > .text-link { justify-self: start; }
+.challenges .train-segment { justify-self: start; }
+.challenges .train-segment button { min-width: 100px; }
+.challenges .train-list .list-link { padding-block: 16px; }
+.challenge-wrap { flex-wrap: wrap; }
+.challenge-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 1em;
+  font-size: .78rem;
+  background: var(--action);
+  color: white;
+}
+.challenge-grid, .challenge-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.challenge-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.challenge-modes button {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.challenge-modes button[aria-pressed=true] {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+  background: var(--tint);
+}
+.challenge-modes svg, .challenge-rank, .challenge-sharing svg { color: var(--brand); }
+.challenge-modes strong { font-size: .94rem; }
+.challenge-exercises summary { color: var(--brand); }
+.challenge-scroll { max-height: 320px; overflow-y: auto; padding-inline: 5px; margin-inline: -5px; }
+.challenge-scroll .train-check { flex: 1; }
+.challenge-scroll select { flex: 0 0 48%; }
+.challenge-sharing {
+  display: flex;
+  gap: 10px;
+  padding: 13px;
+  background: var(--tint);
+  font-size: .86rem;
+  border-radius: 12px;
+}
+.challenge-rules, .challenge-standing, .challenge-legend {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.challenge-rank { display: inline-block; min-width: 34px; }
+.challenge-standing { font-size: .92rem; font-variant-numeric: tabular-nums; }
+.challenge-standing progress {
+  appearance: none;
+  height: 8px;
+  width: 100%;
+  min-width: 0;
+  background: var(--border);
+  color: var(--brand);
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.challenge-standing progress::-webkit-progress-bar { background: var(--border); }
+.challenge-standing progress::-webkit-progress-value { background: var(--brand); }
+.challenge-standing progress::-moz-progress-bar { background: var(--brand); }
+.challenge-chart svg { display: block; width: 100%; }
+.challenge-chart svg * { vector-effect: non-scaling-stroke; }
+.challenge-chart svg polyline { stroke-width: 2.5px; }
+.challenge-chart input[type=range] {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  accent-color: var(--action);
+  cursor: pointer;
+}
+.challenge-legend { gap: 10px; font-size: .9rem; }
+.challenge-legend strong { flex: none; font-variant-numeric: tabular-nums; }
+.challenge-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  margin-right: 9px;
+  background: currentColor;
+}
+.challenges [data-series="0"] { color: var(--brand); }
+.challenges [data-series="1"] { color: var(--success); }
+.challenges [data-series="2"] { color: light-dark(#b45d07,#ffb55d); }
+.challenges [data-series="3"] { color: light-dark(#8051d1,#caacff); }
+.challenges [data-series="4"] { color: var(--danger); }
+.challenges [data-series="5"] { color: light-dark(#097487,#5ad8e3); }
+@media (max-width: 820px) {
+  .challenge-grid { grid-template-columns: minmax(0, 1fr); }
+  .challenge-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .challenge-modes button { padding: 12px; gap: 4px; }
+}
+@media (max-width: 580px) {
+  .challenges .train-segment { justify-self: stretch; }
+  .challenges .train-segment button { flex: 1 0 auto; min-width: 0; padding-inline: 6px; }
+  .challenge-grid .card { padding: 15px; }
+  .challenge-grid .pair { gap: 8px; }
+  .challenge-grid input[type=date] { padding-inline: 6px; }
+}
+@media (max-width: 380px) {
+  .challenge-grid .pair { grid-template-columns: minmax(0, 1fr); }
+  .challenges .train-segment button { font-size: .78rem; }
+}

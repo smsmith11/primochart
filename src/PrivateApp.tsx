@@ -5,6 +5,8 @@ import {signOut, type Account} from './auth'
 import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Dumbbell, FolderOpen, House, Plus, Settings as Gear} from 'lucide-react'
 import {exportLog, RepairLog} from './Data'
 import {useLog} from './useLog'
+import {useSocial} from './useSocial'
+import {ArrowLeft, Trophy, Users} from 'lucide-react'
 import {Home} from './Home'
 import {Avatar, SecurityForm, Settings} from './Settings'
 import {DraftRecovery} from './DraftRecovery'
@@ -22,12 +24,16 @@ const Training = lazy(() => import('./Training').then(module => ({default:module
 const WorkoutCardio = lazy(() => import('./Training').then(module => ({default:module.WorkoutCardio})))
 const Reports = lazy(() => import('./Reports').then(module => ({default:module.Reports})))
 const ItemActions = lazy(() => import('./ItemActions'))
+const Friends = lazy(() => import('./Friends').then(module => ({default:module.Friends})))
+const SocialSetup = lazy(() => import('./Friends').then(module => ({default:module.SocialSetup})))
+const Challenges = lazy(() => import('./Challenges').then(module => ({default:module.Challenges})))
 
 const primary = [
   ['home','Home',House], ['exercises','Exercises',Dumbbell], ['workout','Workout',Plus],
   ['history','History',Clock3], ['progress','Progress',ChartNoAxesCombined]
 ] as const
-const other = [['routines','Routines',FolderOpen],['cardio','Cardio',Activity],['settings','Settings',Gear]] as const
+const other = [['routines','Routines',FolderOpen],['cardio','Cardio',Activity],
+  ['challenges','Challenges',Trophy],['friends','Friends',Users],['settings','Settings',Gear]] as const
 type Route = {tab:Tab,id?:string,restoreY?:number}
 const first:Route={tab:'home'}
 
@@ -53,6 +59,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const content=useRef<HTMLElement>(null)
   const [session]=useState(()=>crypto.randomUUID())
   const {save,saving,remoteVersion,workoutVersion,resetVersion}=store
+  const social=useSocial(account.uid,log,saving || !!store.failure)
   const guardNavigation = useRef<null | ((leave: () => void) => void)>(null)
   const position = useRef(0)
   const visits = useRef([newVisit()])
@@ -177,6 +184,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
         <div className="toolbar-links">
           <button className="mobile-logo" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
           {!draft && status}
+          <button className="mobile-challenges" aria-label="Challenges" aria-current={tab==='challenges'?'page':undefined}
+            onClick={()=>go('challenges')}><Trophy size={21}/></button>
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
         {draft && <WorkoutBar draft={draft} restSeconds={restSeconds}
@@ -194,7 +203,17 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
-        {tab==='home'?<Home {...props} account={account}/>:
+        {tab==='home'?<Home {...props} account={account} social={social}/>:
+          tab==='challenges'||tab==='friends'?
+            social.error || !social.profile ? <div className="stack">
+              <button className="text-link" onClick={back}><ArrowLeft size={18}/>Back</button>
+              <h1>{tab==='friends'?'Friends':'Challenges'}</h1>
+              {social.error ? <section className="card stack"><p className="problem" role="alert">{social.error}</p>
+                <button className="button" onClick={social.retry}>Retry</button></section>
+              : social.loading ? <p role="status">Loading profile…</p> : <SocialSetup social={social}/>}
+            </div> : tab==='friends' ? <Friends social={social} back={back} challenges={()=>go('challenges')}/>
+            : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
+                open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')}/> :
           tab==='settings'?<Settings {...props} account={account} saving={saving}/>:
           tab==='history'||tab==='progress'?<Reports {...props}/>:
           <Training key={tab+':'+(id||'')} {...props} openCardio={setCardio}/>}
@@ -253,7 +272,7 @@ export default function PrivateApp({account}:{account:Account}) {
   if(!log)return <Launch><span role="status">Loading your workouts…</span></Launch>
   if(!log.settings.onboarded)return <Welcome account={account} state={log} save={save}/>
   return <DraftRecovery uid={account.uid} log={log} save={save} saving={store.saving}>
-    <Workspace account={account} store={store} log={log}/>
+    <Workspace key={account.uid} account={account} store={store} log={log}/>
     {problem && <SyncDialog>{problem}</SyncDialog>}
   </DraftRecovery>
 }

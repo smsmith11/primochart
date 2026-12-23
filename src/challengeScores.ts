@@ -1,0 +1,102 @@
+import {today} from '../domain.js'
+import type {Challenge, Member, Metric} from './socialTypes'
+import type {Log} from './types'
+
+export const metricLabels:Record<Metric,string> = {
+  volume:'Weight lifted', days:'Training days', reps:'Total reps', cardio:'Cardio minutes', steps:'Steps'
+}
+export const units:Record<Metric,string> = {
+  volume:'lb', days:'days', reps:'reps', cardio:'min', steps:'steps'
+}
+
+function exerciseName(name:string) {
+  return name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
+}
+
+function roundScore(value:number) {
+  return Math.round(value * 100) / 100
+}
+
+function effortScore(entry:Log, effort:Log, metric:Metric) {
+  const {values, count = 1} = effort
+  // Older imports mirror the selected cardio effort on its parent entry.
+  const activity = effort.cardio ?? (entry.selectedEffortId === effort.id ? entry.cardio : undefined)
+  if (activity) {
+    if (metric === 'cardio') return Number(values.time?.quantity ?? 0) * count
+    if (metric === 'steps') return Number(activity.steps ?? 0) * count
+    return 0
+  }
+  const reps = Number(values.reps?.quantity ?? 0) * count
+  if (metric === 'reps') return reps
+  if (metric !== 'volume' || !values.weight || values.assistance) return 0
+  const {quantity, unit} = values.weight
+  return Number(quantity) * reps / (unit === 'kg' ? 0.45359237 : 1)
+}
+
+export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
+  const {start, end, metric, exercises} = challenge
+  const within = (date:string) => date >= start && date <= end && date <= asOf
+  // Exercise IDs are local to each account. Resolve exact names against this log,
+  // including archived exercises that still have completed sets.
+  const names = new Set(exercises.map(exerciseName))
+  const allowed = names.size && (metric === 'volume' || metric === 'reps')
+    ? new Set(state.exercises.filter((item:Log) => names.has(exerciseName(item.name))).map((item:Log) => item.id))
+    : null
+  const amounts:Record<string,number> = {}
+  function add(date:string, value:number) {
+    if (value > 0 && Number.isFinite(value)) amounts[date] = (amounts[date] ?? 0) + value
+  }
+  for (const workout of state.workouts) {
+    if (!within(workout.date)) continue
+    if (metric === 'days') {
+      amounts[workout.date] = 1
+      continue
+    }
+    for (const entry of workout.entries) {
+      if (allowed && !allowed.has(entry.exerciseId)) continue
+      for (const effort of entry.efforts) add(workout.date, effortScore(entry,effort,metric))
+    }
+  }
+  // A linked activity adds time and steps, but its workout already counts as a visit.
+  for (const activity of state.cardio) {
+    if (!within(activity.date)) continue
+    if (metric === 'days' && !activity.workoutId) amounts[activity.date] = 1
+    if (metric === 'steps') add(activity.date,activity.fields.steps ?? 0)
+    if (metric === 'cardio') add(activity.date,activity.duration)
+  }
+  // Keep raw seconds until the final conversion to avoid losing partial minutes.
+  const divisor = metric === 'cardio' ? 60 : 1
+  const daily:Record<string,number> = {}
+  let total = 0
+  for (const date of Object.keys(amounts).sort()) {
+    total += amounts[date]
+    daily[date] = roundScore(amounts[date] / divisor)
+  }
+  return {total:roundScore(total / divisor), daily}
+}
+
+type Ranking = {name:string, total:number, rank:number, ids:string[]}
+
+export function rankings(challenge:Challenge):Ranking[] {
+  const joined = challenge.members.filter(member => member.status === 'joined')
+  if (!joined.length) return []
+  function group(name:string, members:Member[]):Ranking {
+    const sum = members.reduce((total, member) => total + member.total, 0)
+    const total = challenge.method === 'average' ? sum / members.length : sum
+    return {name, total:roundScore(total), rank:1, ids:members.map(member => member.uid)}
+  }
+  if (challenge.mode === 'team') return [group('Everyone',joined)]
+  const rows = challenge.mode === 'duel'
+    ? challenge.teams.flatMap((name,index) => {
+        const team = joined.filter(member => member.team === index)
+        return team.length ? [group(name,team)] : []
+      })
+    : joined.map(member => group(member.name,[member]))
+  // Accountability shows individual progress in roster order, without competition.
+  if (challenge.mode === 'habit') return rows
+  rows.sort((a,b) => b.total - a.total)
+  for (let i = 1; i < rows.length; i++) {
+    rows[i].rank = rows[i].total === rows[i - 1].total ? rows[i - 1].rank : i + 1
+  }
+  return rows
+}

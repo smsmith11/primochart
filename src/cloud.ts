@@ -8,14 +8,16 @@ import { createState } from '../domain.js'
 import { logChanges, prepareLogSave, readManifest, unpackLog, type LogBase } from './log-parts'
 import * as local from './account-recovery'
 import { upgradeStarterGroups } from './groupMembership'
+import { cleanupSocial } from './socialStore'
 import type { Log } from './types'
 
-const db = getFirestore(app)
+export const db = getFirestore(app)
 if (emulate) connectFirestoreEmulator(db, '127.0.0.1', 8080)
 
 const logRef = (uid: string) => collection(db, 'users', uid, 'log')
 type Confirmed = LogBase & { revision: string }
 const confirmed = new Map<string, Confirmed>()
+export const confirmedLog = (uid:string) => confirmed.get(uid)
 const ownWrites = new Set<string>()
 
 export type DamagedLog = {uid:string, records:Record<string,DocumentData>}
@@ -180,6 +182,7 @@ export async function deleteAccount(currentPassword: string) {
   if (user.emailVerified) {
     const marker = doc(db, 'users', uid)
     const header = doc(logRef(uid), 'manifest')
+    if (!(await getDocFromServer(marker)).exists()) await cleanupSocial(db,uid)
     await runTransaction(db, async tx => {
       if ((await tx.get(marker)).exists()) return
       await tx.get(header)
