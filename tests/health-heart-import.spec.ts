@@ -43,5 +43,6 @@ test('Apple Health heart rate import clips to the selected workout and zones can
   await expect(edit).toHaveCount(0)
   await expect(page.getByText('Max 200 bpm',{exact:true})).toHaveCount(0)
   await expect(page.getByText('145 bpm',{exact:true})).toBeVisible()
-  await expect(page.getByText('Riverside',{exact:true})).toBeVisible()
+  // History keeps the filtered list mounted and hidden behind the detail view.
+  await expect(page.getByRole('paragraph').filter({hasText:/^Riverside$/})).toBeVisible()
 })

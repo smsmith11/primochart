@@ -97,6 +97,8 @@ test('Apple Health day import previews a single day, waits for Save and fits a n
   await fits(page,form)
   await button(form,'Cancel').click()
   await expect(metric(page,'Steps')).toContainText('—')
+  // A browser without background file support must still read the same export locally.
+  await page.evaluate(()=>{Object.defineProperty(window,'Worker',{value:undefined,configurable:true})})
   await applyFile()
   await button(form,'Save totals').click()
   await expect(metric(page,'Steps')).toContainText('1,324')

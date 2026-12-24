@@ -62,6 +62,7 @@ async function appleRecords(file:File, day:string, signal:AbortSignal, progress:
   const {stream,size}=await healthStream(file,/\.zip$/i.test(file.name))
   const reader=stream.getReader(), decoder=new TextDecoder()
   let bytes=0, pending='', last=-1, complete=false
+  let lastYield=performance.now()
   const stop=()=>{ void reader.cancel().catch(()=>{}) }
   signal.addEventListener('abort',stop)
   try {
@@ -89,6 +90,12 @@ async function appleRecords(file:File, day:string, signal:AbortSignal, progress:
       if (pending.length>65536) throw new Error('This Health record is too large.')
       const pct=Math.floor(100*bytes/size)
       if (pct!==last) { last=pct; progress(pct) }
+      // When worker support is unavailable, let the browser paint progress
+      // and handle Stop import even if the stream has more data buffered.
+      if (typeof window!=='undefined' && performance.now()-lastYield>32) {
+        await new Promise(resolve=>setTimeout(resolve,0))
+        lastYield=performance.now()
+      }
     }
     signal.throwIfAborted()
     if (!complete || bytes!==size) throw new Error('Use a complete Apple Health export.xml or export.zip file.')

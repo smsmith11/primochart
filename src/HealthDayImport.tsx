@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {FileUp} from 'lucide-react'
 import {formatDuration} from '../domain.js'
-import {clockSeconds, zoneSummary, type DayTotals, type HealthData, type HealthSource} from './healthFiles'
+import {clockSeconds, readHealthFile, zoneSummary, type DayTotals, type HealthData, type HealthSource} from './healthFiles'
 import {validBpm} from './heartRate.js'
 import './heartZones.css'
 
@@ -12,13 +12,13 @@ function FilePicker({date,mode,select}:{date:string,mode:'day'|'heart',select:(c
   const [index,setIndex]=useState('')
   const [error,setError]=useState('')
   const [progress,setProgress]=useState<number>()
-  const request=useRef<Worker|undefined>(undefined)
+  const request=useRef<AbortController|undefined>(undefined)
   function stop() {
-    request.current?.terminate()
+    request.current?.abort()
     request.current=undefined
     setProgress(undefined)
   }
-  useEffect(()=>()=>request.current?.terminate(),[date])
+  useEffect(()=>()=>request.current?.abort(),[date])
   const daily=mode==='day'
   function read(file:File) {
     stop()
@@ -27,24 +27,53 @@ function FilePicker({date,mode,select}:{date:string,mode:'day'|'heart',select:(c
     setIndex('')
     setProgress(0)
     setError('')
+    const controller=new AbortController()
+    const {signal}=controller
+    request.current=controller
+    function finish(data?:HealthData,error?:string) {
+      if (signal.aborted) return
+      stop()
+      if (!data) return setError(error || 'Couldn’t open this file. Check the format and try again.')
+      setResult(data)
+      if (data.sources.length===1) select({source:data.sources[0],apple:data.apple})
+    }
     // Keep large XML, ZIP and JSON files off the UI thread. Closing the
     // editor or cancelling the import also releases all unselected records.
-    const failed='Couldn’t open this file. Check the format and try again.'
+    let worker:Worker|undefined
+    let startup:number|undefined
+    function releaseWorker() {
+      window.clearTimeout(startup)
+      worker?.terminate()
+      worker=undefined
+    }
+    signal.addEventListener('abort',releaseWorker,{once:true})
+    // Some browsers cannot open a transferred File inside a module worker.
+    // Reuse the same local reader and cancellation signal in the page.
+    async function fallback() {
+      releaseWorker()
+      if (signal.aborted) return
+      try {
+        const data=await readHealthFile(file,date,mode,signal,pct=>{if (!signal.aborted) setProgress(pct)})
+        finish(data)
+      } catch (err) {
+        finish(undefined,err instanceof SyntaxError?'Check the file format.':err instanceof Error?err.message:undefined)
+      }
+    }
     try {
-      const worker=new Worker(new URL('./healthFileWorker.ts',import.meta.url),{type:'module'})
-      request.current=worker
-      worker.onerror=()=>{if (request.current===worker) {stop();setError(failed)}}
+      worker=new Worker(new URL('./healthFileWorker.ts',import.meta.url),{type:'module'})
+      worker.onerror=worker.onmessageerror=()=>{if (worker) void fallback()}
+      startup=window.setTimeout(()=>{if (worker) void fallback()},5000)
+      let reading=false
       worker.onmessage=event=>{
-        if (request.current!==worker) return
+        if (!worker || signal.aborted) return
+        window.clearTimeout(startup)
         const {data,error,progress}=event.data as {data?:HealthData,error?:string,progress?:number}
-        if (progress!=null) return setProgress(progress)
-        stop()
-        if (!data) return setError(error || failed)
-        setResult(data)
-        if (data.sources.length===1) select({source:data.sources[0],apple:data.apple})
+        if (progress!=null) {reading=true;setProgress(progress);return}
+        if (!reading && !data) return void fallback()
+        finish(data,error)
       }
       worker.postMessage({file,date,mode})
-    } catch { stop();setError(failed) }
+    } catch { void fallback() }
   }
   return <div className="health-file">
     <label><span><FileUp size={16}/> {daily?'Apple Health export':'Heart rate file'}</span>
