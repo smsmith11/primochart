@@ -24,6 +24,14 @@ Review the zone times and save the cardio entry. Linked cardio counts when its w
 
 Health imports process files locally. Liftfolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
 
+## Correcting history and creating exercise variations
+
+In **History**, open an entry with its pencil. Use **Edit by set** to split a group of matching sets, then change the individual rows. **Undo** restores removed rows in order while you edit. Open the workout and choose **Edit workout** to correct its duration in whole minutes, m:ss or h:mm:ss. Clear the field for an untimed workout. A date change moves linked cardio with the workout and preserves each activity’s duration.
+
+In **Exercises**, use **Exercise settings → Duplicate exercise** to create an independent variation with the same measurements, units, tracking options and groups. A copy starts without history or favorite status. Matching names produce a warning because an exercise-specific challenge can count both. Filtering the library by group preselects that group on **New exercise**.
+
+With unsaved edits, closing the sheet, pressing Escape or using the browser’s Back control offers a chance to keep editing. **Cancel** explicitly abandons the form. Group changes saved in the separate group editor remain saved.
+
 ## Workout shortcuts
 
 - Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.

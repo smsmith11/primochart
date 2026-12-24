@@ -142,6 +142,15 @@
 .report-numbers, .report-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; align-items: end; }
 .report-set .report-radio { display: flex; align-items: center; gap: .4rem; }
 .report-set input[type="radio"] { width: 18px; height: 18px; min-height: 0; }
+.history-correction .report-set .report-line { flex-wrap: wrap; gap: .25rem .75rem; margin-top: .45rem; }
+.history-correction .report-set .button.quiet { margin-inline-start: auto; padding-inline: .45rem; }
+.history-correction .text-link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.history-correction .correction-actions { z-index: 1; padding-top: 8px; bottom: -18px; }
+.history-correction .correction-actions .report-line { flex-wrap: wrap; gap: 0 8px; }
+.history-correction input, .history-correction textarea { scroll-margin-block: 20px 130px; }
+@media (max-height: 480px) {
+  .history-correction .correction-actions { position: static; }
+}
 .report-table { text-align: right; width: 100%; border-collapse: collapse; font-size: .9rem; table-layout: fixed; }
 .report-table th { font-weight: 550; }
 .report-table :is(th,td) { padding: .66rem 0; vertical-align: middle; }

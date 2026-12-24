@@ -98,6 +98,15 @@ export function Help() {
     <details><summary>Browse your workout calendar</summary>
       <p>On Home, tap <strong>This Week</strong> to switch to a month or year. Use the arrows to move between periods or tap the year to jump back. Choose a month, then a day to see its workouts. Tap <strong>Today</strong> to return.</p>
     </details>
+    <details><summary>Correct a completed workout</summary>
+      <p>In History, tap the pencil beside an exercise. Choose <strong>Edit by set</strong> to change one set in a group of matching sets. If you remove a row by mistake, use <strong>Undo</strong> before saving. Other edits stay in place.</p>
+      <p>Open the workout and choose <strong>Edit workout</strong> to correct the date, duration, name or notes. Enter 45 for 45 minutes or 45:30 for 45 minutes and 30 seconds. Clear the duration to mark the workout untimed. Moving a workout changes the date of its linked cardio activities too.</p>
+      <p>Choose <strong>Save changes</strong> to keep your corrections. <strong>Cancel</strong> leaves the saved entry unchanged.</p>
+    </details>
+    <details><summary>Create a variation of an exercise</summary>
+      <p>In Exercises, open the settings beside an exercise and choose <strong>Duplicate exercise</strong>. Give the copy a distinct name and adjust its measurements or groups before saving. It starts with an empty history. Exercise-specific challenges can count both exercises if they have the same name.</p>
+      <p>When you filter the library by group, <strong>New exercise</strong> starts with that group checked. You can change it before saving.</p>
+    </details>
     <details><summary>Organize exercises into groups</summary>
       <p>Choose Create/Edit Groups in Exercises or while adding or editing an exercise. Tap New group or the pencil beside a group. Check the exercises you want, then choose Create group or Save changes.</p>
       <p>When you create a group from New exercise, it’s checked for you. Uncheck it to leave the exercise out of that group.</p>

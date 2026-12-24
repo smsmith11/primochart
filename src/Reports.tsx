@@ -3,7 +3,7 @@ import {zoneLabels} from './heartRate.js';
 import {Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
 import {CARDIO_FIELDS, formatDuration, today} from '../domain.js';
 import {Confirm} from './TrainingControls';
-import {repeatDraft} from './repeatWorkout';
+import {useSessionStart} from './useSessionStart';
 import {setRows} from './groupedSets';
 import {useVisitState} from './visit';
 import {EditWorkout, HistoryEditor} from './HistoryEditor';
@@ -160,31 +160,14 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
 }
 
 function WorkoutDetail(props:ReportProps) {
-  const {state,rows,id,save,back,go,edit,notify} = props;
+  const {state,rows,id,back,go,edit,notify} = props;
+  const {repeat,busy,pending,replace,cancelRepeat} = useSessionStart(props);
   const workout = state.workouts.find((item:any) => item.id === id);
   const items = rows.filter(row => workout ? row.workout?.id === id : row.cardio?.id === id);
   const [editing,setEditing] = useState<any>(null);
-  const [repeat,setRepeat] = useState(false);
-  const [busy,setBusy] = useState(false);
   const data = workout || items[0]?.cardio;
   if (!data) return <div className="card report-empty">This entry is no longer available.<button className="button" onClick={()=>go('history')}>History</button></div>;
-  const ids = items.filter(row => row.exercise && !row.exercise.archived).map(row => row.exercise.id);
-  const cardioIds = items.filter(row => row.cardio).map(row => row.cardio.activityId);
-  async function begin() {
-    if (!workout || !ids.length && cardioIds.length === 1) {
-      go('cardio',cardioIds[0]);
-      return;
-    }
-    const draft = repeatDraft(state,workout,false);
-    await save({...state,draft},state.draft ? 'Before repeating workout' : undefined);
-    go('workout');
-  }
-  async function requestRepeat() {
-    if (busy) return;
-    if (workout && state.draft && (ids.length || cardioIds.length > 1)) return setRepeat(true);
-    setBusy(true);
-    try {await begin();} catch (error) {notify((error as Error).message);} finally {setBusy(false);}
-  }
+  const canRepeat = items.some(row => row.cardio || (row.exercise && !row.exercise.archived));
   return <div className="stack">
     <div className="report-line">
       <button className="report-link" onClick={back}><ArrowLeft size={17} />Back</button>
@@ -197,12 +180,12 @@ function WorkoutDetail(props:ReportProps) {
       <PerformanceRow row={row} go={go} edit={edit} state={state} full/>
     </section>)}
     <div className="actions">
-      <button className="button primary" onClick={requestRepeat} disabled={busy || (!ids.length && !cardioIds.length)}><Repeat2 size={17} />{workout ? 'Repeat workout' : 'Repeat activity'}</button>
+      <button className="button primary" onClick={() => repeat(data).catch(error => notify(error.message))} disabled={busy || !canRepeat}><Repeat2 size={17} />{workout ? 'Repeat workout' : 'Repeat activity'}</button>
       {data.workoutId && <button className="button" onClick={() => go('history',data.workoutId)}>View workout</button>}
     </div>
     {items.some(row => row.exercise?.archived) && <small>Archived exercises are skipped when repeating a workout.</small>}
     {editing && <EditWorkout {...props} workout={editing} close={() => setEditing(null)} />}
-    {repeat && <Confirm title="Replace current workout?" action="Repeat workout" close={() => setRepeat(false)} accept={begin}>
+    {pending && <Confirm title="Replace current workout?" action="Repeat workout" close={cancelRepeat} accept={replace}>
       <p>Your current draft will be saved as a recovery copy. The new workout starts with empty results.</p>
     </Confirm>}
   </div>;

@@ -242,6 +242,8 @@ type CardioProps = {
   separate?: boolean
   guardNavigation?: ScreenProps['guardNavigation']
   onBusyChange?: (busy: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void
+  onChildChange?: (open: boolean) => void
   onCancel: () => void
   onSave: (item: any) => Promise<void> | void
 }
@@ -249,7 +251,7 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, initialEnvironment, suggestedMax, presets, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, initialEnvironment, suggestedMax, presets, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onDirtyChange, onChildChange, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? initialEnvironment ?? activity.environments[0])
   const preset = {activityId, environment}
@@ -285,6 +287,16 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const splits = ['walking', 'jogging', 'running'].includes(activityId)
   const gps = !item && outdoorTracking.has(activityId) && environment === 'Outdoor'
   const motion = !item && stepTracking.has(activityId)
+  const [textChanged,setTextChanged] = useState(false)
+  useLayoutEffect(()=>{
+    onChildChange?.(editingZones || importingSteps)
+  },[onChildChange,editingZones,importingSteps])
+  useLayoutEffect(()=>{
+    if (!onDirtyChange || !item) return
+    onDirtyChange(textChanged || date!==item.date || environment!==item.environment ||
+      duration!==formatDuration(item.duration) || JSON.stringify(heartZones)!==JSON.stringify(item.heartZones) ||
+      Object.keys(values).some(key=>String(values[key])!==String((key==='distance'?displayDistance:item.fields[key])??'')))
+  },[onDirtyChange,item,textChanged,date,environment,duration,heartZones,values,displayDistance])
 
   // Keep a recording in this form until it is saved or explicitly discarded.
   // Intercept the app's navigation and let the browser warn on reload/close.
@@ -372,7 +384,10 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     try { return elapsedSeconds(duration) }
     catch { return 0 }
   }
-  return <><form onSubmit={submit} className="stack train-form">
+  return <><form onSubmit={submit} className="stack train-form" onChange={onDirtyChange ? event=>{
+    setTextChanged(Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[name="name"],textarea'))
+      .some(field=>field.value!==field.defaultValue))
+  }:undefined}>
     {!item && presets && <div className="train-title">
       <small>{activity.name} · {environment}</small>
       <button className="button quiet" type="button" disabled={busy || tracking} onClick={() => presets.set(preset, !saved)}>
