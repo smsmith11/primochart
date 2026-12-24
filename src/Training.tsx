@@ -308,7 +308,7 @@ function Cardio(props: ScreenProps) {
   return <div className="stack training"><div><button className="button quiet" onClick={close}><ArrowLeft size={16} />Back</button></div>
     <h1>{activity?.name || 'Log cardio'}</h1>
     <section className="card">{activity ?
-      <CardioForm activityId={activity.id} initialEnvironment={selected.environment} presets={presets}
+      <CardioForm activityId={activity.id} initialEnvironment={selected.environment} presets={presets} suggestedMax={state.settings.maxBpm}
         distanceUnit={state.settings.distanceUnit} guardNavigation={guardNavigation} onCancel={close} onSave={async item => {
         submitted.current = item.id
         await save({ ...state, cardio: [...state.cardio, item] }, 'Before logging cardio')
@@ -372,7 +372,7 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
   return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={requestClose}>
     {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
     {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id} guardNavigation={guard} onBusyChange={setSaving}
-      initialEnvironment={selected.environment} presets={presets} workoutDate={separate ? undefined : draft.date || today()}
+      initialEnvironment={selected.environment} presets={presets} suggestedMax={state.settings.maxBpm} workoutDate={separate ? undefined : draft.date || today()}
       distanceUnit={request.distanceUnit} onCancel={requestClose} onSave={submit}/> : <CardioChoices choose={setSelected} presets={presets}/>}
   </Sheet></div>
 }

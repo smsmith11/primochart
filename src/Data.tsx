@@ -146,7 +146,11 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
     {review && <Modal title="Review your import" close={()=>{if(!busy)setReview(null)}}>
       <p>This replaces the workout log for <strong>{account.email}</strong> on all signed-in devices. It includes any current draft.</p>
       <table><thead><tr><th>Records</th><th>Current</th><th>Incoming</th></tr></thead>
-        <tbody>{['workouts','cardio','routines','exercises'].map(key=><tr key={key}><td>{key}</td><td>{state ? state[key].length : 'Unknown'}</td><td>{review.data[key].length}</td></tr>)}</tbody></table>
+        <tbody>{['workouts','cardio','routines','exercises'].map(key=><tr key={key}><td>{key}</td><td>{state ? state[key].length : 'Unknown'}</td><td>{review.data[key].length}</td></tr>)}
+          {(state?.activityDays || review.data.activityDays) && <tr><td>Daily activity</td>
+            <td>{state ? Object.keys(state.activityDays??{}).length : 'Unknown'}</td>
+            <td>{Object.keys(review.data.activityDays??{}).length}</td></tr>}
+        </tbody></table>
       <SnapshotDetails review={review}/>
       {state && <>
         <p>Current draft · {state.draft ? draftSummary(state.draft,state.exercises) : 'No open workout'}</p>

@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {zoneLabels} from './heartRate.js';
 import {Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
 import {CARDIO_FIELDS, formatDuration, today} from '../domain.js';
 import {Confirm} from './TrainingControls';
@@ -84,6 +85,11 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
         {Object.entries(row.cardio.fields).map(([key,value]) => <div key={key}>
           <span>{CARDIO_FIELDS[key].label}</span><strong>{String(value)} {CARDIO_FIELDS[key].unit}</strong>
         </div>)}
+        {row.cardio.heartZones && <>
+          <div><span>Heart rate zones</span><strong>Max {row.cardio.heartZones.maxBpm} bpm</strong></div>
+          {zoneLabels.map((label,index)=><div key={label}><span>{label}</span>
+            <strong>{formatDuration(row.cardio.heartZones.seconds[index])}</strong></div>)}
+        </>}
         {info.distance > 0 && <><div><span>Average pace</span><strong>{info.pace}</strong></div>
           <div><span>Average speed</span><strong>{info.speed}</strong></div></>}
         {!!row.cardio.splits?.length && <div><span>Mile splits</span><strong>{row.cardio.splits.map(formatDuration).join(', ')}</strong></div>}

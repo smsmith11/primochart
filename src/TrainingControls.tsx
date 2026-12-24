@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Bookmark, GripVertical, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, GripVertical, HeartPulse, X } from 'lucide-react'
+import { HeartZones, type Zones } from './HeartZones'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
@@ -231,6 +232,7 @@ function elapsedSeconds(raw: string) {
 
 type CardioProps = {
   activityId: string
+  suggestedMax?: number
   initialEnvironment?: string
   presets?: CardioPresets
   item?: any
@@ -247,7 +249,7 @@ type CardioProps = {
 const outdoorTracking = new Set(['walking', 'jogging', 'running', 'cycling', 'hiking', 'mountainBike', 'kayaking', 'custom'])
 const stepTracking = new Set(['walking', 'jogging', 'running', 'hiking'])
 
-export function CardioForm({ activityId, initialEnvironment, presets, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
+export function CardioForm({ activityId, initialEnvironment, suggestedMax, presets, item, distanceUnit, linked, workoutDate, separate, guardNavigation, onBusyChange, onSave, onCancel }: CardioProps) {
   const activity = activities.find(a => a.id === activityId)!
   const [environment, setEnvironment] = useState<string>(item?.environment ?? initialEnvironment ?? activity.environments[0])
   const preset = {activityId, environment}
@@ -262,11 +264,15 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
   const splitInput = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
   const attach = !separate && (linked || !!item?.workoutId)
-  const dateMode = attach ? 'linked' : item || captured ? 'existing' : 'new'
   const [date, setDate] = useState(() => (attach && workoutDate) || item?.date || today())
   const activityDate = attach && workoutDate ? workoutDate : date
   const [details, setDetails] = useState(!!item)
   const [importingSteps, setImportingSteps] = useState(false)
+  const [heartZones,setHeartZones]=useState<Zones|undefined>(item?.heartZones)
+  const [editingZones,setEditingZones]=useState(false)
+  const [zonesChanged,setZonesChanged]=useState(false)
+  const [monitorBusy,setMonitorBusy]=useState(false)
+  const dateMode = attach ? 'linked' : item || captured || heartZones ? 'existing' : 'new'
   // Changing preferences on another device must not relabel a distance
   // already entered or change the units used by an active GPS session.
   const [km] = useState(distanceUnit === 'km')
@@ -282,25 +288,29 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
 
   // Keep a recording in this form until it is saved or explicitly discarded.
   // Intercept the app's navigation and let the browser warn on reload/close.
-  const protect = !busy && (tracking || captured)
+  const protect = !busy && (tracking || captured || zonesChanged || editingZones)
   useLayoutEffect(() => {
-    if (!protect || !guardNavigation) return
+    if (!protect) return
     const guard = (leave: () => void) => {
+      if (editingZones) {
+        if (!monitorBusy) setEditingZones(false)
+        return
+      }
       tracker.pause()
       setReplacing(false)
       setPendingLeave(() => leave)
     }
-    guardNavigation.current = guard
+    if (guardNavigation) guardNavigation.current = guard
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', warn)
     return () => {
-      if (guardNavigation.current === guard) guardNavigation.current = null
+      if (guardNavigation?.current === guard) guardNavigation.current = null
       window.removeEventListener('beforeunload', warn)
     }
-  }, [protect, guardNavigation, tracker.pause])
+  }, [protect, guardNavigation, tracker.pause,editingZones,monitorBusy])
 
   function applyRecording() {
     const totals = tracker.finish()
@@ -334,7 +344,7 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || tracking || importingSteps) return
+    if (busy || tracking || importingSteps || editingZones) return
     try {
       const form = new FormData(event.currentTarget)
       const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value).trim().replace(',', '.')]))
@@ -343,7 +353,7 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
         fields.distance = fields.distance === String(displayDistance) ? String(initialDistance) : String(Number(fields.distance) / 1.609344)
       }
       const cardio = makeCardio({
-        ...item, name: form.get('name'), activityId, environment,
+        ...item, name: form.get('name'), activityId, environment, heartZones,
         duration: elapsedSeconds(String(form.get('duration'))), date: activityDate,
         fields, notes: form.get('notes'), splits: form.get('splits')
       })
@@ -381,7 +391,13 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
     <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} tracking={tracker} apply={reviewRecording} disabled={busy} />
     {fields.includes('steps') && <div className="actions">
       <button className="button" type="button" disabled={busy || tracking} onClick={() => setImportingSteps(true)}>Import Steps</button>
+      <button className="button" type="button" aria-haspopup="dialog" disabled={busy || tracker.status==='requesting'}
+        onClick={()=>setEditingZones(true)}><HeartPulse size={18} aria-hidden="true"/>Heart rate zones</button>
     </div>}
+    {heartZones && <div className="zone-review"><div>
+      <strong>{formatDuration(heartZones.seconds.reduce((a,b)=>a+b,0))} in heart rate zones</strong>
+      <small>Max {heartZones.maxBpm} bpm · Only challenge points are shared.</small>
+    </div><button type="button" className="text-link" disabled={busy || tracker.status==='requesting'} onClick={()=>setEditingZones(true)}>Edit zones</button></div>}
     <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
       {splits && <label>Mile splits<textarea disabled={busy} ref={splitInput} rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
@@ -393,6 +409,19 @@ export function CardioForm({ activityId, initialEnvironment, presets, item, dist
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>
+    {editingZones && <Sheet title="Heart rate zones" close={()=>{if (!monitorBusy) setEditingZones(false)}}>
+      {tracker.status==='tracking' && <p className="notice-inline">{tracker.mode==='gps'?'GPS':'Step'} tracking is still running. Review its totals after adding zones.</p>}
+      <HeartZones date={activityDate} duration={durationForImport()} suggestedMax={suggestedMax}
+        initial={heartZones} busy={monitorBusy} onBusyChange={b=>{setMonitorBusy(b);onBusyChange?.(b)}}
+        cancel={()=>setEditingZones(false)} apply={(zones,average,length)=>{
+          if (length && (!duration.trim() || length>durationForImport())) setDuration(formatDuration(length))
+          if (average) setValues(v=>({...v,heartRate:String(average)}))
+          setHeartZones(zones)
+          setZonesChanged(true)
+          setEditingZones(false)
+          setError('')
+        }}/>
+    </Sheet>}
     {pendingLeave && <Sheet title="Leave this activity?" close={() => setPendingLeave(undefined)}>
       <div className="stack">
         <p>{tracking ? 'Tracking is paused. You can continue or review the totals before saving.' : 'Your totals have not been saved yet.'}</p>

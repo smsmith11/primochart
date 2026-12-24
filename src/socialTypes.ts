@@ -1,10 +1,11 @@
 export type Profile = {uid:string, name:string, handle:string, discoverable:boolean}
 export type Contact = {uid:string, name:string, handle:string, status:'sent'|'received'|'friends'|'blocked'}
-export type Metric = 'volume'|'days'|'reps'|'cardio'|'steps'
+export type Metric = 'volume'|'days'|'reps'|'cardio'|'steps'|'heartRate'
 export type ChallengeInput = {
   title:string
   mode:'race'|'habit'|'team'|'duel'
   metric:Metric
+  rates?:number[]
   start:string
   end:string
   target:number

@@ -1,0 +1,31 @@
+.zone-editor,.health-selection,.health-file,.health-preview,.zone-times {min-width:0;display:grid;gap:12px}
+.zone-editor .train-segment {width:100%;display:flex;flex-wrap:nowrap}
+.zone-editor .train-segment button {min-width:0;flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding-inline:4px}
+.zone-editor>label {display:grid;grid-template-columns:minmax(0,1fr) 120px;align-items:center}
+.zone-editor p,.health-preview p,.health-file details {font-size:.88rem}
+.zone-editor .actions {gap:8px}
+.zone-times>label {display:grid;grid-template-columns:96px minmax(12px,1fr) 84px;align-items:center;gap:12px}
+.zone-times small,.zone-times strong {display:block;line-height:1.4}
+.zone-times small {font-weight:450;white-space:nowrap;font-size:.78rem}
+.zone-times input {text-align:right;font-variant-numeric:tabular-nums}
+.zone-track {display:block;overflow:hidden;background:var(--bg);height:9px;border-radius:8px}
+.zone-track i {display:block;height:100%;border-radius:inherit;background:var(--muted)}
+.zone-times label:nth-child(2) i {background:var(--brand)}
+.zone-times label:nth-child(3) i {background:var(--success)}
+.zone-times label:nth-child(4) i {background:light-dark(#a76300,#ffbd58)}
+.zone-times label:nth-child(5) i {background:var(--danger)}
+.health-selection,.health-file,.health-preview {gap:8px;overflow-wrap:anywhere}
+.health-file label span {display:flex;align-items:center;gap:6px}
+.health-file input[type=file]{width:100%;min-width:0;font-size:.88rem;padding:9px}
+.health-file input::file-selector-button {border:none;border-radius:7px;padding:7px 10px;color:var(--brand);background:var(--tint);cursor:pointer}
+.health-file summary {cursor:pointer;color:var(--brand);padding:7px 0;font-weight:600}
+.health-preview {padding:12px;background:var(--bg);border-radius:12px;border:1px solid var(--border)}
+.health-preview input[type=time] {min-width:0;padding-inline:6px}
+.zone-review {display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:12px;background:var(--tint);padding:12px}
+.zone-review strong {display:block;font-size:.95rem}
+@media(max-width:420px){
+  .zone-editor .train-segment button {font-size:.8rem}
+  .zone-editor .train-segment svg {display:none}
+  .zone-times>label {gap:8px}
+  .health-preview .pair {grid-template-columns:minmax(0,1fr)}
+}

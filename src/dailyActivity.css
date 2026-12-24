@@ -1,0 +1,94 @@
+.daily-activity {
+  margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;
+  font-variant-numeric:tabular-nums;line-height:1.4;
+}
+.daily-heading,.daily-nav,.daily-zones h3,.daily-metrics span {
+  display:flex;align-items:center;gap:7px;
+}
+.daily-heading {justify-content:space-between;flex-wrap:wrap}
+.daily-nav {gap:2px;margin-inline-start:-8px}
+.daily-nav .icon-button {min-height:40px;min-width:40px}
+.daily-nav .text-link {margin-inline-start:4px}
+.daily-nav button:disabled,.daily-bars button:disabled {opacity:.45}
+.daily-nav input[type=date] {
+  width:auto;min-height:38px;padding:7px 9px;font-size:.91rem;font-weight:550;
+  text-align:center;line-height:1.25;
+}
+.daily-activity .daily-metrics {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+}
+.daily-metrics button {
+  display:grid;align-content:space-between;gap:6px;min-width:0;
+  text-align:left;border-radius:12px;padding:12px;border:1px solid var(--border);
+}
+.daily-metrics span {font-size:.8rem;font-weight:550;color:var(--muted)}
+.daily-metrics span svg {color:var(--progress-blue);flex:none}
+.daily-metrics button:nth-child(2) svg {color:var(--progress-purple)}
+.daily-metrics button:nth-child(3) svg {color:var(--progress-mint)}
+.daily-metrics button:nth-child(4) svg {color:var(--progress-gold)}
+.daily-metrics strong {
+  font-size:clamp(1.08rem,2.65cqi,1.45rem);font-weight:680;letter-spacing:-.035em;
+  line-height:1.2;overflow-wrap:anywhere;
+}
+.daily-metrics button[aria-pressed=true] {background:var(--tint);border-color:var(--brand)}
+.daily-metrics button[aria-pressed=true] span {color:var(--brand)}
+.daily-charts {display:grid;gap:20px;grid-template-columns:minmax(0,1.4fr) minmax(235px,1fr)}
+.daily-bars {
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;
+  margin:10px 0 6px;
+}
+.daily-bars button {
+  display:grid;justify-items:center;gap:2px;padding:7px 0 5px;border-radius:9px;
+  font-size:.75rem;font-weight:540;color:var(--muted);
+}
+.daily-bars button>span {
+  width:min(48%,32px);height:84px;display:flex;align-items:end;
+  background:var(--progress-soft);border-radius:6px;margin-bottom:4px;
+}
+.daily-bars i {display:block;width:100%;border-radius:6px;background:var(--progress-blue)}
+.daily-bars button[aria-pressed=true] {background:var(--tint);color:var(--brand)}
+.daily-bars button[aria-pressed=true] i {background:var(--action)}
+.daily-bars b {font-size:.8125rem;font-weight:650}
+.daily-zones {border-inline-start:1px solid var(--border);padding-inline-start:20px}
+.daily-zones h3 svg {color:var(--progress-bad)}
+.daily-zones small {display:block;margin-top:6px}
+.daily-zones dl {display:grid;gap:10px;font-size:.78rem;font-weight:540;margin:14px 0 0}
+.daily-zones dl>div {display:grid;grid-template-columns:6em minmax(0,1fr);align-items:center;gap:8px}
+.daily-zones dd {display:grid;align-items:center;grid-template-columns:1fr 4.6em;text-align:right;margin:0;gap:4px}
+.daily-zones dd span,.daily-zones i {display:block;border-radius:9px;height:8px;background:var(--progress-soft)}
+.daily-zones i {background:var(--muted)}
+.daily-zones dl>div:nth-child(2) i {background:var(--progress-blue)}
+.daily-zones dl>div:nth-child(3) i {background:var(--progress-mint)}
+.daily-zones dl>div:nth-child(4) i {background:var(--progress-gold)}
+.daily-zones dl>div:nth-child(5) i {background:var(--progress-bad)}
+.daily-editor {margin:0;border:0;padding:0;grid-template-columns:minmax(0,1fr)}
+.daily-editor .actions {gap:10px}
+.daily-editor .actions .danger {margin-left:auto}
+.daily-fields {display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(hover:hover) {
+  .daily-metrics button:hover,.daily-bars button:enabled:hover {background:var(--tint)}
+}
+@media(max-width:440px) {
+  .daily-fields {grid-template-columns:minmax(0,1fr)}
+  .daily-editor .actions .danger {margin-left:0}
+}
+@container progress-panel (min-width:620px) {
+  .daily-toolbar {display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .daily-toolbar .daily-heading {gap:20px}
+}
+@container progress-panel (max-width:619px) {
+  .daily-activity .daily-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .daily-metrics button {padding:10px}
+  .daily-charts {grid-template-columns:minmax(0,1fr);gap:14px}
+  .daily-zones {border:0;padding:14px 0 0;border-top:1px solid var(--border)}
+  .daily-nav {margin-block:4px -4px}
+  .daily-bars button {font-size:.7rem}
+}
+@container progress-panel (max-width:310px) {
+  .daily-nav {gap:0}
+  .daily-nav .icon-button {min-width:34px;padding-inline:6px}
+  .daily-nav input[type=date] {flex:1;padding-inline:4px}
+  .daily-metrics span {font-size:.75rem;gap:4px}
+  .daily-metrics span svg {display:none}
+  .daily-toolbar .daily-heading {gap:3px}
+}

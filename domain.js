@@ -1,3 +1,5 @@
+import { checkedZones, validBpm } from './src/heartRate.js';
+
 export const MEASUREMENTS = {
   weight: { label: 'Weight' },
   assistance: { label: 'Assisted Weight' },
@@ -539,6 +541,7 @@ export function makeCardio(input) {
   return {
     id: input.id ?? newId(), name: activity.id === 'custom' && hasText(input.name) ? input.name.trim() : activity.name,
     activityId: activity.id, environment, date, duration, fields, splits, notes: input.notes || '',
+    ...(input.heartZones === undefined ? {} : { heartZones: checkedZones(input.heartZones, duration) }),
     recordedAt: input.recordedAt ?? new Date().toISOString(), workoutId: input.workoutId ?? null
   };
 }
@@ -709,6 +712,7 @@ function validateSettings(settings) {
   }
   // Older backups may use a different name for alphabetical sorting.
   requireBackup(settings.exerciseSort == null || text(settings.exerciseSort));
+  requireBackup(settings.maxBpm == null || validBpm(settings.maxBpm));
   const order = settings.exerciseOrder;
   if (order != null) requireBackup(Array.isArray(order) && order.every(isId) && distinct(order));
   const presets = settings.cardioPresets;
@@ -811,6 +815,17 @@ function validateCardio(entries, workoutIds) {
 function validateState(state) {
   requireBackup(record(state) && state.version === VERSION && isId(state.datasetId));
   validateSettings(state.settings);
+  if (state.activityDays !== undefined) {
+    requireBackup(record(state.activityDays));
+    const limits = { steps: 1000000, activeMinutes: 1440, energyKcal: 100000, distanceMeters: 1000000 };
+    for (const [day, values] of Object.entries(state.activityDays)) {
+      requireBackup(validDate(day) && record(values) && Object.keys(values).length > 0);
+      for (const [key, n] of Object.entries(values)) {
+        requireBackup(Object.hasOwn(limits, key) && Number.isFinite(n) && n >= 0 && n <= limits[key]
+          && (!['steps','activeMinutes'].includes(key) || Number.isInteger(n)), 'Check the daily activity totals.');
+      }
+    }
+  }
   const groupIds = checkedIds(state.groups);
   requireBackup(state.groups.every(group => text(group.name) && hasText(group.name)));
   const exerciseIds = checkedIds(state.exercises);

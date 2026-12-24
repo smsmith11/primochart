@@ -115,9 +115,9 @@ export function HistoryEditor(props: EditorProps) {
     {!deleteOnly && <Sheet title={'Edit ' + row.name} close={() => { if (!busy) close(); }}>
       <div className="report-scope stack">
         <p className="muted">{shortDate(row.date)}{row.exercise?.convention && ' · ' + row.exercise.convention}</p>
-        {row.cardio ? <CardioForm item={row.cardio} activityId={row.cardio.activityId} distanceUnit={state.settings.distanceUnit}
+        {row.cardio ? <CardioForm item={row.cardio} activityId={row.cardio.activityId} distanceUnit={state.settings.distanceUnit} suggestedMax={state.settings.maxBpm}
           onBusyChange={setBusy} onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
-            cardio.id === item.id ? {...cardio,...item} : cardio)})} /> :
+            cardio.id === item.id ? {...cardio,...item,heartZones:item.heartZones} : cardio)})} /> :
           <form className="stack" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
             {setRows(input.efforts,[],sets).map(({effort,label},index) => {
               const cardio = effortCardio(input,effort);

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeWorkout, newDraft, newEffort, newExercise} from '../domain.js'
-import {rankings, scoreChallenge} from '../src/challengeScores.ts'
+import {metricLabels, rankings, scoreChallenge, units} from '../src/challengeScores.ts'
 
 const start = '2025-12-31', end = '2026-01-02'
 const contest = {start, end, metric:'volume', mode:'race', exercises:[], method:'sum', teams:['Blue','Gold']}
@@ -84,6 +84,46 @@ test('legacy cardio mirrored on the representative entry counts once even when t
     assert.equal(scoreChallenge(state,{...contest,metric},end).total,expected)
     delete entry.efforts[0].cardio
     assert.equal(scoreChallenge(state,{...contest,metric},end).total,expected)
+  }
+})
+
+function zoneActivity(date,seconds,workoutId) {
+  return makeCardio({activityId:'walking',date,duration:600,fields:{heartRate:155},workoutId,
+    heartZones:seconds ? {maxBpm:190,seconds,source:'manual'} : undefined})
+}
+
+test('heart rate follows Steps and scores completed zone time, sharing points only', () => {
+  assert.deepEqual(Object.values(metricLabels).slice(-2),['Steps','Heart rate'])
+  assert.equal(units.heartRate,'pts')
+  const challenge = {...contest,metric:'heartRate',rates:[0,2,4,8]}
+  const state = createState()
+  const workout = lift(state,start,'calf-stretch',[{time:'60'}])
+  state.cardio.push(
+    zoneActivity('2025-12-30',[0,0,0,0,60]),
+    zoneActivity(start,[120,60,30,45,15],workout.id),
+    zoneActivity(start,[0,0,0,0,30]),
+    zoneActivity('2026-01-01'),
+    zoneActivity('2026-01-01',[600,0,0,0,0]),
+    zoneActivity(end,[0,0,0,60,0]),
+    zoneActivity('2026-01-03',[0,0,0,0,60]),
+  )
+  state.draft = newDraft([])
+  state.draft.cardioEntries = [zoneActivity(start,[0,0,0,0,600])]
+  assert.deepEqual(scoreChallenge(state,challenge,start), {total:10,daily:{[start]:10}})
+  assert.deepEqual(scoreChallenge(state,challenge,'2026-01-03'), {total:14,daily:{[start]:10,[end]:4}})
+  assert.deepEqual(scoreChallenge(state,{...challenge,rates:[1,2,3,4]},end),
+    {total:10.25,daily:{[start]:7.25,[end]:3}})
+  assert.equal(scoreChallenge(state,{...contest,metric:'cardio'},end).total,50)
+})
+
+test('prorates and combines partial minutes before rounding, and rejects invalid heart rate schedules', () => {
+  const state = createState()
+  state.cardio.push(zoneActivity(start,[0,1,0,0,0]),zoneActivity(start,[0,1,0,0,0]),zoneActivity(end,[0,1,0,0,0]))
+  const score = rates => scoreChallenge(state,{...contest,metric:'heartRate',rates},end)
+  assert.deepEqual(score([1,2,3,4]), {total:0.05,daily:{[start]:0.03,[end]:0.02}})
+  assert.deepEqual(score([99,0,0,0]), {total:4.95,daily:{[start]:3.3,[end]:1.65}})
+  for (const rates of [undefined,[],[1,2,3],[1,2,3,4,5],[0,0,0,0],[1,-1,2,3],[1,100,2,3],[1,1.5,2,3]]) {
+    assert.deepEqual(score(rates), {total:0,daily:{}})
   }
 })
 

@@ -92,7 +92,7 @@ function Reminder() {
 }
 
 const preferenceLabels = {
-  name:'Display name', avatar:'Photo', appearance:'Appearance', weightUnit:'Default weight',
+  name:'Display name', avatar:'Photo', appearance:'Appearance', weightUnit:'Default weight', maxBpm:'Maximum heart rate',
   distanceUnit:'Default distance', restSeconds:'Rest timer', autoRest:'Automatic rest', sound:'Timer sound'
 }
 type Preference = keyof typeof preferenceLabels
@@ -100,7 +100,7 @@ function profileValues(settings:Log):Log {
   return {
     name:settings.name || '', avatar:settings.avatar || '', appearance:settings.appearance ?? 'system',
     weightUnit:settings.weightUnit, distanceUnit:settings.distanceUnit ?? 'mi', restSeconds:settings.restSeconds ?? 90,
-    autoRest:settings.autoRest !== false, sound:settings.sound !== false
+    autoRest:settings.autoRest !== false, sound:settings.sound !== false, maxBpm:settings.maxBpm ?? null
   }
 }
 
@@ -123,6 +123,7 @@ export function Settings(props:Props) {
     if(!name){setProblem('Enter a display name.');return}
     const draft={name,avatar,appearance:inputs.get('appearance'),weightUnit:inputs.get('weightUnit'),
       distanceUnit:inputs.get('distanceUnit'),restSeconds:Number(inputs.get('restSeconds')),
+      maxBpm:inputs.get('maxBpm') ? Number(inputs.get('maxBpm')) : null,
       autoRest:inputs.has('autoRest'),sound:inputs.has('sound')}
     const current=profileValues(settings)
     const changes=(Object.keys(draft) as Preference[]).filter(key=>draft[key]!==opened[key])
@@ -190,6 +191,9 @@ export function Settings(props:Props) {
           <label>Default distance<select name="distanceUnit" defaultValue={opened.distanceUnit}><option value="mi">Miles (mi)</option><option value="km">Kilometers (km)</option></select></label>
         </div>
         <small>Defaults apply to new exercises. Edit an existing exercise to change its units.</small>
+        <label>Maximum heart rate (bpm)<input type="number" name="maxBpm" min="1" max="300" step="1"
+          placeholder="Optional" defaultValue={opened.maxBpm ?? ''}/></label>
+        <small>Used for new heart rate zones. Your previous activities keep their original maximum.</small>
         <label>Rest timer (seconds)<input type="number" name="restSeconds" min="5" max="3600" required defaultValue={opened.restSeconds}/></label>
         <label className="check"><input name="autoRest" type="checkbox" defaultChecked={opened.autoRest}/>Start rest after each set</label>
         <label className="check"><input name="sound" type="checkbox" defaultChecked={opened.sound}/>Play timer sound</label>
