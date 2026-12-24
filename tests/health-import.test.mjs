@@ -3,12 +3,19 @@ import test from 'node:test'
 import {deflateRawSync,crc32} from 'node:zlib'
 import {createState,exportBackup,importBackup,makeCardio,newDraft} from '../domain.js'
 import {packLog,unpackLog} from '../src/log-parts.ts'
-import {readHealthFile,zoneSummary} from '../src/healthFiles.ts'
+import {clockSeconds,readHealthFile,zoneSummary} from '../src/healthFiles.ts'
 import {checkedZones,heartPoints,zoneIndex} from '../src/heartRate.js'
 
 const day='2026-04-09'
 const zoneData={maxBpm:200,source:'manual',seconds:[60,15,60,120,30]}
 const make=heartZones=>makeCardio({date:day,duration:360,activityId:'walking',fields:{steps:125},heartZones})
+
+test('workout clock fields accept hours and minutes with optional seconds',()=>{
+  assert.equal(clockSeconds('09:00'),32400)
+  assert.equal(clockSeconds('09:01:15'),32475)
+  assert.equal(clockSeconds('00:00'),0)
+  for (const bad of ['','09:60','24:01','12:00:61']) assert.ok(Number.isNaN(clockSeconds(bad)))
+})
 
 test('zone cutoffs, cap, seconds and mixed schedules use exact percentage boundaries',()=>{
   assert.deepEqual([99,100,119,120,139,140,159,160,202].map(b=>zoneIndex(b,200)),[0,1,1,2,2,3,3,4,4])

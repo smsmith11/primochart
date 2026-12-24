@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {FileUp} from 'lucide-react'
 import {formatDuration} from '../domain.js'
-import {readHealthFile, zoneSummary, type DayTotals, type HealthData, type HealthSource} from './healthFiles'
+import {clockSeconds, zoneSummary, type DayTotals, type HealthData, type HealthSource} from './healthFiles'
 import {validBpm} from './heartRate.js'
 import './heartZones.css'
 
@@ -12,27 +12,39 @@ function FilePicker({date,mode,select}:{date:string,mode:'day'|'heart',select:(c
   const [index,setIndex]=useState('')
   const [error,setError]=useState('')
   const [progress,setProgress]=useState<number>()
-  const request=useRef<AbortController|undefined>(undefined)
-  useEffect(()=>()=>request.current?.abort(),[date])
+  const request=useRef<Worker|undefined>(undefined)
+  function stop() {
+    request.current?.terminate()
+    request.current=undefined
+    setProgress(undefined)
+  }
+  useEffect(()=>()=>request.current?.terminate(),[date])
   const daily=mode==='day'
-  async function read(file:File) {
-    request.current?.abort()
-    const controller = new AbortController()
-    request.current=controller
+  function read(file:File) {
+    stop()
     select()
     setResult(undefined)
     setIndex('')
     setProgress(0)
     setError('')
+    // Keep large XML, ZIP and JSON files off the UI thread. Closing the
+    // editor or cancelling the import also releases all unselected records.
+    const failed='Couldn’t open this file. Check the format and try again.'
     try {
-      const data=await readHealthFile(file,date,mode,controller.signal,setProgress)
-      if (controller.signal.aborted) return
-      setResult(data)
-      if (data.sources.length===1) select({source:data.sources[0],apple:data.apple})
-    } catch (problem) {
-      if (!controller.signal.aborted) setError(problem instanceof SyntaxError ? 'Check the file format.' :
-        problem instanceof Error ? problem.message : 'Couldn’t read this file.')
-    } finally { if (request.current===controller) setProgress(undefined) }
+      const worker=new Worker(new URL('./healthFileWorker.ts',import.meta.url),{type:'module'})
+      request.current=worker
+      worker.onerror=()=>{if (request.current===worker) {stop();setError(failed)}}
+      worker.onmessage=event=>{
+        if (request.current!==worker) return
+        const {data,error,progress}=event.data as {data?:HealthData,error?:string,progress?:number}
+        if (progress!=null) return setProgress(progress)
+        stop()
+        if (!data) return setError(error || failed)
+        setResult(data)
+        if (data.sources.length===1) select({source:data.sources[0],apple:data.apple})
+      }
+      worker.postMessage({file,date,mode})
+    } catch { stop();setError(failed) }
   }
   return <div className="health-file">
     <label><span><FileUp size={16}/> {daily?'Apple Health export':'Heart rate file'}</span>
@@ -46,7 +58,7 @@ function FilePicker({date,mode,select}:{date:string,mode:'day'|'heart',select:(c
       {!daily && <p>For other devices choose a TCX workout with heart rate, a JSON list of dateTime and value.bpm readings, or a CSV with timestamp,bpm columns. Include the date with each time. TCX times use this device’s time zone.</p>}
     </details>
     {progress!=null && <div className="row"><span role="status">Reading file · {progress}%</span>
-      <button type="button" className="text-link" onClick={()=>request.current?.abort()}>Stop import</button></div>}
+      <button type="button" className="text-link" onClick={stop}>Stop import</button></div>}
     {error && <p role="alert" className="train-error">{error}</p>}
     {result && result.sources.length>1 && <label>Data source<select value={index} onChange={e=>{
       const i=e.target.value
@@ -81,7 +93,6 @@ export function HealthDayImport({date,apply}:{date:string,apply:(totals:DayTotal
 function wallTime(seconds:number) {
   return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
-const parseTime = (v:string)=>v?v.split(':').reduce((a,b)=>a*60+Number(b),0):NaN
 
 export function HeartFileImport({date,maxBpm,apply}:{date:string,maxBpm:number,
   apply:(seconds:number[],average:number,duration:number,origin:'apple'|'file')=>void}) {
@@ -92,22 +103,20 @@ export function HeartFileImport({date,maxBpm,apply}:{date:string,maxBpm:number,
   const readings=choice?.source.readings ?? []
   const first=readings[0]?.time
   const last=readings[readings.length-1]?.time
-  const duration=parseTime(to)-parseTime(from)
+  const duration=clockSeconds(to)-clockSeconds(from)
   function review() {
     if (!choice || !validBpm(maxBpm)) return setError('Enter your maximum heart rate first.')
     if (!(duration>0)) return setError('Choose a start and a later end on this activity date.')
     try {
-      const result=zoneSummary(readings,maxBpm,parseTime(from),parseTime(to))
+      const result=zoneSummary(readings,maxBpm,clockSeconds(from),clockSeconds(to))
       apply(result.seconds,result.average,duration,choice.apple?'apple':'file')
     } catch (err) { setError((err as Error).message) }
   }
   return <div className="health-selection">
     <FilePicker date={date} mode="heart" select={data=>{
       setChoice(data); setError('')
-      const list=data?.source.readings ?? []
-      // A full-day export needs an explicit workout window.
-      setFrom(list.length && !data?.apple?wallTime(list[0].time):'')
-      setTo(list.length && !data?.apple?wallTime(list[list.length-1].time):'')
+      setFrom('')
+      setTo('')
     }}/>
     {choice && <div className="health-preview">
       <strong>{choice.source.name}</strong>
@@ -116,7 +125,7 @@ export function HeartFileImport({date,maxBpm,apply}:{date:string,maxBpm:number,
         <label>Workout start<input type="time" step="1" value={from} onChange={e=>setFrom(e.target.value)}/></label>
         <label>Workout end<input type="time" step="1" value={to} onChange={e=>setTo(e.target.value)}/></label>
       </div>
-      <small>{duration>0 && formatDuration(duration)+' selected. '}Time between readings more than 30 seconds apart is excluded.</small>
+      <small>{duration>0 && formatDuration(duration)+' selected. '}Choose only your workout. This window fills an empty Duration. Gaps over 30 seconds earn no zone time.</small>
       <button className="button" type="button" onClick={review}>Review zone times</button>
       {error && <p role="alert" className="train-error">{error}</p>}
     </div>}

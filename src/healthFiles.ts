@@ -8,6 +8,11 @@ export type HealthData = {apple:boolean,sources:HealthSource[]}
 const maxXml = 4 * 1024 ** 3
 const unzipHint = 'Unzip your Apple Health export in Files, then choose export.xml.'
 const clock = (date:Date) => date.getHours()*3600 + date.getMinutes()*60 + date.getSeconds()
+export function clockSeconds(value:string) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value)) return NaN
+  const [hours,minutes,seconds=0]=value.split(':').map(Number)
+  return hours*3600+minutes*60+seconds
+}
 const localDay = (d:Date) => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 
 // Open only the Health XML entry. No archive paths are written to disk.
@@ -128,9 +133,7 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
         if (/^HKQuantityTypeIdentifier(StepCount|DistanceWalkingRunning|AppleExerciseTime|ActiveEnergyBurned)$/.test(fields.type))
           readTotal(source(name).totals,fields)
       } else if (fields.type==='HKQuantityTypeIdentifierHeartRate' && ['count/min','bpm'].includes(fields.unit)) {
-        const t=fields.startDate.slice(11,19)
-        if (/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(t))
-          add(name,t.split(':').reduce((a,n)=>a*60+Number(n),0),Math.round(Number(fields.value)))
+        add(name,clockSeconds(fields.startDate.slice(11,19)),Math.round(Number(fields.value)))
       }
     })
   } else if (mode==='heart' && /\.(tcx|csv|json)$/i.test(file.name)) {

@@ -264,7 +264,6 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const splitInput = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
   const attach = !separate && (linked || !!item?.workoutId)
-  const dateMode = attach ? 'linked' : item || captured ? 'existing' : 'new'
   const [date, setDate] = useState(() => (attach && workoutDate) || item?.date || today())
   const activityDate = attach && workoutDate ? workoutDate : date
   const [details, setDetails] = useState(!!item)
@@ -273,6 +272,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const [editingZones,setEditingZones]=useState(false)
   const [zonesChanged,setZonesChanged]=useState(false)
   const [monitorBusy,setMonitorBusy]=useState(false)
+  const dateMode = attach ? 'linked' : item || captured || heartZones ? 'existing' : 'new'
   // Changing preferences on another device must not relabel a distance
   // already entered or change the units used by an active GPS session.
   const [km] = useState(distanceUnit === 'km')
@@ -391,13 +391,13 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} tracking={tracker} apply={reviewRecording} disabled={busy} />
     {fields.includes('steps') && <div className="actions">
       <button className="button" type="button" disabled={busy || tracking} onClick={() => setImportingSteps(true)}>Import Steps</button>
-      <button className="button" type="button" aria-haspopup="dialog" disabled={busy || tracking}
+      <button className="button" type="button" aria-haspopup="dialog" disabled={busy || tracker.status==='requesting'}
         onClick={()=>setEditingZones(true)}><HeartPulse size={18} aria-hidden="true"/>Heart rate zones</button>
     </div>}
     {heartZones && <div className="zone-review"><div>
       <strong>{formatDuration(heartZones.seconds.reduce((a,b)=>a+b,0))} in heart rate zones</strong>
       <small>Max {heartZones.maxBpm} bpm · Only challenge points are shared.</small>
-    </div><button type="button" className="text-link" disabled={busy || tracking} onClick={()=>setEditingZones(true)}>Edit zones</button></div>}
+    </div><button type="button" className="text-link" disabled={busy || tracker.status==='requesting'} onClick={()=>setEditingZones(true)}>Edit zones</button></div>}
     <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
       {splits && <label>Mile splits<textarea disabled={busy} ref={splitInput} rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
@@ -410,10 +410,11 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     </div>
   </form>
     {editingZones && <Sheet title="Heart rate zones" close={()=>{if (!monitorBusy) setEditingZones(false)}}>
+      {tracker.status==='tracking' && <p className="notice-inline">{tracker.mode==='gps'?'GPS':'Step'} tracking is still running. Review its totals after adding zones.</p>}
       <HeartZones date={activityDate} duration={durationForImport()} suggestedMax={suggestedMax}
         initial={heartZones} busy={monitorBusy} onBusyChange={b=>{setMonitorBusy(b);onBusyChange?.(b)}}
         cancel={()=>setEditingZones(false)} apply={(zones,average,length)=>{
-          if (!duration.trim() && length) setDuration(formatDuration(length))
+          if (length && (!duration.trim() || length>durationForImport())) setDuration(formatDuration(length))
           if (average) setValues(v=>({...v,heartRate:String(average)}))
           setHeartZones(zones)
           setZonesChanged(true)
