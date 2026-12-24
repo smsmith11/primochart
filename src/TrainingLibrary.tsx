@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil,
 import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
+import { useEditGuard } from './EditGuard'
 import { ActionButton } from './ActionButton'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
 import './routinePicker.css'
@@ -45,21 +46,53 @@ function exerciseRemoval(state: Log, id: string) {
 }
 
 type ReplaceWithNew = (next: Log, id: string) => Promise<void>
-type EditorProps = ScreenProps & { existing?: Log, close: (id?: string) => void, replaceWithNew?: ReplaceWithNew }
+type ExerciseTarget = { existing?: Log, copyOf?: Log }
+type EditorProps = ScreenProps & ExerciseTarget & {
+  close: (id?: string, saved?: Log) => void
+  duplicate?: (source: Log) => void
+  defaultGroup?: string
+  replaceWithNew?: ReplaceWithNew
+}
 
-function ExerciseEditor({ existing: opened, state, save, close, notify, replaceWithNew }: EditorProps) {
+// Match the name comparisons used by exercise-specific challenges.
+const exerciseKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+function copyName(source: string, exercises: Log[]) {
+  const taken = new Set(exercises.map(item => exerciseKey(item.name)))
+  for (let number = 1; ; number++) {
+    const suffix = number === 1 ? ' copy' : ' copy ' + number
+    const stem = source.trim().slice(0, 100 - suffix.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
+    const candidate = stem + suffix
+    if (!taken.has(exerciseKey(candidate))) return candidate
+  }
+}
+
+function ExerciseEditor({ existing: opened, copyOf, duplicate, defaultGroup, state, save, close, notify, replaceWithNew, guardNavigation }: EditorProps) {
   // Keep draft values stable. Group memberships and favorites can change independently.
   const current = opened && state.exercises.find(item => item.id === opened.id)
   const existing = current ?? opened
   const stale = opened && (!current || ['name','unit','distanceUnit','configurationId','archived']
     .some(key => current[key] !== opened[key]))
-  const initial: string[] = opened?.measures ?? PRESETS['weight-reps'].measures
-  const [preset, setPreset] = useState(() => Object.keys(PRESETS).find(key => PRESETS[key].measures.join() === initial.join()) ?? 'custom')
-  const [custom, setCustom] = useState<string[] | null>(preset === 'custom' ? initial : null)
-  const measures: string[] = preset === 'custom' ? custom ?? initial : PRESETS[preset].measures
-  const [unit, setUnit] = useState(opened?.unit ?? state.settings.weightUnit)
-  const [distanceUnit, setDistanceUnit] = useState(opened?.distanceUnit ?? state.settings.distanceUnit ?? 'mi')
-  const [timeGoal, setTimeGoal] = useState(opened?.timeGoal ?? 'longer')
+  const [initial] = useState(() => {
+    const source = opened ?? copyOf
+    return {
+      name: copyOf ? copyName(copyOf.name, state.exercises) : opened?.name ?? '',
+      measures: source?.measures ?? PRESETS['weight-reps'].measures,
+      tracking: source?.tracking ?? true, timeGoal: source?.timeGoal ?? 'longer',
+      unit: source?.unit ?? state.settings.weightUnit,
+      distanceUnit: source?.distanceUnit ?? state.settings.distanceUnit ?? 'mi',
+      groupIds: source?.groupIds ?? (defaultGroup ? [defaultGroup] : [])
+    }
+  })
+  const [name, setName] = useState<string>(initial.name)
+  const duplicateId = useId()
+  const nameKey = exerciseKey(name)
+  const matchesName = state.exercises.filter(item => item.id !== opened?.id && exerciseKey(item.name) === nameKey)
+  const [preset, setPreset] = useState(() => Object.keys(PRESETS).find(key => PRESETS[key].measures.join() === initial.measures.join()) ?? 'custom')
+  const [custom, setCustom] = useState<string[] | null>(preset === 'custom' ? initial.measures : null)
+  const measures: string[] = preset === 'custom' ? custom ?? initial.measures : PRESETS[preset].measures
+  const [unit, setUnit] = useState(initial.unit)
+  const [distanceUnit, setDistanceUnit] = useState(initial.distanceUnit)
+  const [timeGoal, setTimeGoal] = useState(initial.timeGoal)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState('')
@@ -68,15 +101,25 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
   const groupListId = useId()
   // Untouched checkboxes follow changes made in the group editor.
   const [groupChoices, setGroupChoices] = useState(() => new Map<string, boolean>())
-  function chooseGroup(id: string, checked: boolean) {
-    setGroupChoices(current => new Map(current).set(id, checked))
+  const memberships: string[] = existing?.groupIds ?? initial.groupIds
+  function chooseGroup(id: string, checked?: boolean) {
+    setGroupChoices(previous => {
+      const next = new Map(previous)
+      if (checked === undefined || checked === memberships.includes(id)) next.delete(id)
+      else next.set(id, checked)
+      return next
+    })
   }
-  const [tracking, setTracking] = useState(opened?.tracking ?? true)
+  const [tracking, setTracking] = useState(initial.tracking)
   const removal = existing && action === 'delete' ? exerciseRemoval(state, existing.id) : null
   const draftEntry = state.draft?.entries.find(entry => entry.exerciseId === existing?.id)
   const changedMeasures = opened && (opened.measures.length !== measures.length || measures.some(key => !opened.measures.includes(key)))
   const newPhase = opened && (changedMeasures || tracking !== opened.tracking || (measures.includes('time') && timeGoal !== opened.timeGoal))
   const mass = measures.some(key => ['weight', 'assistance'].includes(key))
+  const dirty = name !== initial.name || measures.join() !== initial.measures.join() || tracking !== initial.tracking ||
+    unit !== initial.unit || distanceUnit !== initial.distanceUnit || timeGoal !== initial.timeGoal ||
+    state.groups.some(group => groupChoices.has(group.id) && groupChoices.get(group.id) !== memberships.includes(group.id))
+  const {requestClose, confirmation} = useEditGuard({dirty, busy, close: () => close(), guardNavigation, paused: !!action || manageGroups})
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || stale) return
@@ -85,10 +128,10 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
       if (changedMeasures && draftEntry) throw new Error('Finish your current workout or remove this exercise from it before changing measurements.')
       const form = new FormData(event.currentTarget)
       const fields: Log = {
-        name: String(form.get('name')), measures, tracking, unit, distanceUnit, timeGoal,
+        name, measures, tracking, unit, distanceUnit, timeGoal,
         groupIds: form.getAll('group').map(String)
       }
-      const item = existing ? updateExercise(existing, fields) : newExercise(fields)
+      const item = existing ? updateExercise(existing, fields) : newExercise({...fields, category: copyOf?.category})
       const exercises = existing ? state.exercises.map(current => current.id === existing.id ? item : current) : [...state.exercises, item]
       let draft = existing ? preserveDraftUnits(state.draft, existing, item) : state.draft
       if (draftEntry && existing?.configurationId !== item.configurationId) {
@@ -101,7 +144,7 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
       // The replacement and its new library entry must reach the account together.
       if (replaceWithNew) await replaceWithNew(next, item.id)
       else await save(next, existing ? 'Before changing exercise settings' : undefined)
-      close(item.id)
+      close(item.id, item)
       notify(existing ? 'Exercise updated.' : 'Exercise created.')
     } catch (problem) {
       setError((problem as Error).message)
@@ -124,9 +167,15 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
     }
     close()
   }
-  return <Sheet title={existing ? 'Exercise settings' : 'New exercise'} close={() => { if (!busy) close() }}>
+  return <Sheet title={existing ? 'Exercise settings' : copyOf ? 'Duplicate exercise' : 'New exercise'} close={() => requestClose()}>
     <form className="stack train-form exercise-form" onSubmit={submit}>
-      <label>Exercise name<input disabled={busy} name="name" maxLength={100} defaultValue={opened?.name} placeholder="e.g. Overhead press" required /></label>
+      {copyOf && <p className="muted">This copy uses the settings and groups from <strong>{copyOf.name}</strong>. Its history starts empty.</p>}
+      <label>Exercise name<input disabled={busy} name="name" maxLength={100} value={name} onChange={event => setName(event.target.value)}
+        aria-describedby={matchesName.length ? duplicateId : undefined} placeholder="e.g. Overhead press" required /></label>
+      {matchesName.length > 0 && <p id={duplicateId} role="status" className="muted">
+        <strong>{matchesName.some(item => item.archived) ? 'An archived exercise has this name.' : 'Another exercise has this name.'}</strong>
+        {' '}Each exercise keeps its own history. Challenges using this name can count both.
+      </p>}
       <label>Measurements<select disabled={busy} value={preset} onChange={event => {
         if (event.target.value === 'custom' && !custom) setCustom(measures)
         setPreset(event.target.value)
@@ -147,7 +196,11 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
         </select></label>}
       </div>
       <label className="train-check"><input type="checkbox" disabled={busy} checked={tracking} onChange={event => setTracking(event.target.checked)} />Track performance and records</label>
-      {newPhase && <small>This starts a new tracking phase and keeps your history.</small>}
+      {newPhase && <small role="status">This starts a new tracking phase and keeps your history.
+        {draftEntry && (changedMeasures
+          ? ' Finish your current workout or remove this exercise from it before changing measurements.'
+          : ' Your current workout keeps the values for this exercise. You’ll need to review and check off its sets again.')}
+      </small>}
       <div className="exercise-groups">
         <div className="train-title">
           <button type="button" className="groups-toggle" disabled={busy} aria-expanded={groupsOpen} aria-controls={groupListId}
@@ -159,7 +212,7 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
         <div id={groupListId} className="train-checks" hidden={!groupsOpen}>
           {state.groups.map(group => <label key={group.id}>
             <input type="checkbox" disabled={busy} value={group.id} name="group"
-              checked={groupChoices.get(group.id) ?? existing?.groupIds.includes(group.id) ?? false}
+              checked={groupChoices.get(group.id) ?? memberships.includes(group.id)}
               onChange={event => chooseGroup(group.id, event.target.checked)} />{group.name}
           </label>)}
           {!state.groups.length && <small>No groups yet.</small>}
@@ -174,19 +227,21 @@ function ExerciseEditor({ existing: opened, state, save, close, notify, replaceW
         <button type="button" className="button" disabled={busy} onClick={() => close()}>Cancel</button>
       </div>
     </form>
+    {confirmation}
     {manageGroups && <ExerciseGroups state={state} save={save} notify={notify} close={() => setManageGroups(false)}
       onSaved={(id, created, members) => {
         if (created) setGroupsOpen(true)
         if (!existing && created) chooseGroup(id, true)
         // A membership edit takes precedence over a draft checkbox. A rename leaves it alone.
         if (existing && existing.groupIds.includes(id) !== members.has(existing.id)) {
-          chooseGroup(id, members.has(existing.id))
+          chooseGroup(id)
         }
       }} />}
     {existing && <section className="train-manage stack" inert={busy || stale}><h3>Manage exercise</h3>
-      {existing.tracking && <button type="button" className="button" onClick={() => setAction('break')}>Record a training break</button>}
-      <button className="button" onClick={() => setAction('archive')}>{existing.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}{existing.archived ? 'Restore exercise' : 'Archive exercise'}</button>
-      <button className="button danger" onClick={() => setAction('delete')}>Delete exercise</button>
+      {duplicate && <button type="button" className="button" onClick={() => requestClose(() => duplicate(existing))}><Copy size={17} />Duplicate exercise</button>}
+      {existing.tracking && <button type="button" className="button" onClick={() => requestClose(() => setAction('break'))}>Record a training break</button>}
+      <button className="button" onClick={() => requestClose(() => setAction('archive'))}>{existing.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}{existing.archived ? 'Restore exercise' : 'Archive exercise'}</button>
+      <button className="button danger" onClick={() => requestClose(() => setAction('delete'))}>Delete exercise</button>
     </section>}
     {action && existing && <Confirm title={existing.name} close={() => setAction('')} danger={action === 'delete'} accept={manage}
       action={action === 'delete' ? 'Delete exercise' : action === 'break' ? 'Record break' : existing.archived ? 'Restore exercise' : 'Archive exercise'}>
@@ -215,7 +270,10 @@ export function ExerciseLibrary(props: ScreenProps) {
   const [query, setQuery] = useVisitState<string>('exerciseSearch','')
   const [group, setGroup] = useVisitState<string>('exerciseGroup','')
   const [mode, setMode] = useVisitState<string>('exerciseFilter',id === 'archived' ? 'Archived' : 'All')
-  const [editor, setEditor] = useState<Log | 'new' | undefined>(() => state.exercises.find(item => item.id === id))
+  const [editor, setEditor] = useState<ExerciseTarget | undefined>(() => {
+    const existing = state.exercises.find(item => item.id === id)
+    return existing ? {existing} : undefined
+  })
   const [manage, setManage] = useState(false)
   const activeGroup = state.groups.some(item => item.id === group) ? group : ''
   const custom = state.settings.exerciseSort === 'custom'
@@ -227,7 +285,7 @@ export function ExerciseLibrary(props: ScreenProps) {
     void save({ ...state, settings }).catch(error => notify(error.message))
   }
   return <div className="stack training">
-    <div className="train-title"><h1>Exercises</h1><button className="button primary" onClick={() => setEditor('new')}><Plus size={18} />New exercise</button></div>
+    <div className="train-title"><h1>Exercises</h1><button className="button primary" onClick={() => setEditor({})}><Plus size={18} />New exercise</button></div>
     <div className="train-filter"><SearchField query={query} setQuery={setQuery} />
       <select value={activeGroup} aria-label="Group" onChange={event => setGroup(event.target.value)}>
         <option value="">All groups</option>{state.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -256,17 +314,22 @@ export function ExerciseLibrary(props: ScreenProps) {
           onClick={() => void save({ ...state, exercises: state.exercises.map(exercise => exercise.id === item.id ? { ...exercise, favorite: !exercise.favorite } : exercise) }).catch(error => notify(error.message))}>
           <Star size={19} fill={item.favorite ? 'currentColor' : 'none'} />
         </button>
-        <button className="icon-button" aria-label={'Settings for ' + item.name} onClick={() => setEditor(item)}><Settings2 size={19} /></button>
+        <button className="icon-button" aria-label={'Settings for ' + item.name} onClick={() => setEditor({existing:item})}><Settings2 size={19} /></button>
         {item.archived && <button className="button" onClick={() => void save({ ...state, exercises: state.exercises.map(exercise => exercise.id === item.id ? { ...exercise, archived: false } : exercise) }).catch(err => notify(err.message))}>Restore</button>}
       </div>)}
       {!items.length && <p className="muted">No {mode === 'Archived' ? 'archived ' : mode === 'Favorites' ? 'favorite ' : ''}exercises {query || activeGroup ? 'match these filters.' : 'yet.'}</p>}
     </div>
-    {editor && <ExerciseEditor {...props} existing={editor === 'new' ? undefined : editor} close={() => {
-      setEditor(undefined)
-      if (id && id !== 'archived') back()
-      else if (editor === 'new') { setMode('All'); setGroup(''); setQuery('') }
-    }} />}
-    {manage && <ExerciseGroups {...props} close={() => { setManage(false); setGroup('') }} />}
+    {editor && <ExerciseEditor key={editor.existing ? 'edit' : 'new'} {...props} {...editor}
+      duplicate={copyOf => setEditor({copyOf})} defaultGroup={activeGroup} close={(_, saved) => {
+        setEditor(undefined)
+        if (id && id !== 'archived') back()
+        else if (saved && !editor.existing) {
+          setMode('All')
+          if (!saved.groupIds.includes(activeGroup)) setGroup('')
+          if (!matches(state, saved, query)) setQuery('')
+        }
+      }} />}
+    {manage && <ExerciseGroups {...props} close={() => setManage(false)} />}
   </div>
 }
 

@@ -1,8 +1,9 @@
 import {useId, useLayoutEffect, useRef, useState} from 'react';
-import {Plus, Trash2, X} from 'lucide-react';
+import {Plus, Trash2, Undo2, X} from 'lucide-react';
 import {formatDuration, MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
 import {focusAddedRow} from './setEntry';
-import {setRows} from './groupedSets';
+import {separateSets, setCount, setRows, splitLimit} from './groupedSets';
+import {useEditGuard} from './EditGuard';
 import {CardioForm, Confirm, Sheet} from './TrainingControls';
 import {correctEntry, effortCardio, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
@@ -10,6 +11,7 @@ import type {Log, ScreenProps} from './types';
 type EditorProps = ScreenProps & {row:HistoryRow, close:() => void, deleteOnly?:boolean};
 const sameRecord = (a:any,b:any) => JSON.stringify(a) === JSON.stringify(b);
 const stale = 'This workout changed. Close the editor and reopen it to see the latest version.';
+type RemovedEffort = {index:number, effort:Log, selected:boolean, label:string};
 
 export function HistoryEditor(props: EditorProps) {
   const {state,row,save,saveDeletion,close,notify,go,id,deleteOnly} = props;
@@ -18,12 +20,20 @@ export function HistoryEditor(props: EditorProps) {
   const [error,setError] = useState('');
   // Bind legacy entry-level cardio to the original effort before the user
   // changes the representative effort. Its splits belong to that row.
-  const [input,setInput] = useState(() => row.entry?.cardio ? {
+  const [original] = useState(() => row.entry?.cardio ? {
     ...row.entry, efforts:row.entry.efforts.map((effort:any) => {
       const cardio = effortCardio(row.entry,effort);
       return cardio ? {...effort,cardio} : effort;
     }), cardio:undefined
   } : row.entry);
+  const [input,setInput] = useState(original);
+  const [removed,setRemoved] = useState<RemovedEffort[]>([]);
+  const [cardioDirty,setCardioDirty] = useState(false);
+  const [nested,setNested] = useState(false);
+  const {requestClose,confirmation} = useEditGuard({
+    dirty:row.cardio ? cardioDirty : !sameRecord(input,original),busy,close,
+    guardNavigation:props.guardNavigation,paused:deleting || nested
+  });
   const [invalid,setInvalid] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   const errorId = useId();
@@ -61,10 +71,44 @@ export function HistoryEditor(props: EditorProps) {
     await saveDeletion(next,'Before deleting ' + row.name);
     close();
     if (props.tab === 'history' && id && (id === row.cardio?.id ||
-      (id === row.workout?.id && !next.workouts.some((w:any) => w.id === id)))) go('history');
+      (id === row.workout?.id && !next.workouts.some((w:any) => w.id === id)))) {
+      if (props.guardNavigation) props.guardNavigation.current=null;
+      go('history',undefined,true);
+    }
   }
   function editEffort(index:number, updates:any) {
     setInput({...input,efforts:input.efforts.map((item:any,i:number) => i === index ? {...item,...updates} : item)});
+  }
+  function replaceRows(index:number,count:number,rows:Log[],selectedEffortId=input.selectedEffortId) {
+    const efforts = input.efforts.slice();
+    efforts.splice(index,count,...rows);
+    setInput({...input,efforts,selectedEffortId});
+    setError('');
+    setInvalid('');
+    requestFocus({index:Math.min(index,efforts.length-1)});
+  }
+  function split(index:number) {
+    const rows = separateSets(input.efforts[index]);
+    // Removed rows keep their original positions, even if a group before them
+    // was expanded while they were out of the list.
+    setRemoved(previous=>{
+      let position=index;
+      const updated=previous.slice();
+      for (let i=updated.length-1;i>=0;i--) {
+        const item=updated[i];
+        if (item.index>position) updated[i]={...item,index:item.index+rows.length-1};
+        else position++;
+      }
+      return updated;
+    });
+    replaceRows(index,1,rows);
+  }
+  function undoRemoval() {
+    const last=removed.at(-1);
+    if (!last) return;
+    setRemoved(removed.slice(0,-1));
+    // Restore only the removed row. Keep later edits and any new selection.
+    replaceRows(last.index,0,[last.effort],input.selectedEffortId ?? (last.selected ? last.effort.id : null));
   }
   function validateIssue() {
     for (const effort of input.efforts) {
@@ -112,21 +156,24 @@ export function HistoryEditor(props: EditorProps) {
     catch { /* A draft correction can be incomplete while editing. */ }
   }
   return <>
-    {!deleteOnly && <Sheet title={'Edit ' + row.name} close={() => { if (!busy) close(); }}>
+    {!deleteOnly && <Sheet title={'Edit ' + row.name} close={() => requestClose()}>
       <div className="report-scope stack">
         <p className="muted">{shortDate(row.date)}{row.exercise?.convention && ' · ' + row.exercise.convention}</p>
         {row.cardio ? <CardioForm item={row.cardio} activityId={row.cardio.activityId} distanceUnit={state.settings.distanceUnit} suggestedMax={state.settings.maxBpm}
+          onDirtyChange={setCardioDirty} onChildChange={setNested}
           onBusyChange={setBusy} onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
             cardio.id === item.id ? {...cardio,...item,heartZones:item.heartZones} : cardio)})} /> :
-          <form className="stack" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
+          <form className="stack history-correction" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
             {setRows(input.efforts,[],sets).map(({effort,label},index) => {
               const cardio = effortCardio(input,effort);
+              const count = setCount(effort);
               return <fieldset className="report-set" disabled={busy} key={effort.id}>
               <legend>{label} {selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
               <div className="report-numbers">
                 {input.measures.map((key:string) => {
                   const raw = effort.values[key];
-                  const unit = raw?.unit || ({weight:row.exercise.unit,assistance:row.exercise.unit,distance:row.exercise.distanceUnit,time:'s'})[key];
+                  const unit = raw?.unit || original.values[key]?.unit ||
+                    ({weight:row.exercise.unit,assistance:row.exercise.unit,distance:row.exercise.distanceUnit,time:'s'})[key];
                   return <label key={key}>{MEASUREMENTS[key].label}{unit && ' (' + unit + ')'}
                     <input type="text" inputMode={['time','reps'].includes(key) ? 'numeric' : 'decimal'} maxLength={152}
                       value={raw?.quantity ?? raw ?? ''} {...inputMeta(effort.id + '-' + key)}
@@ -147,14 +194,17 @@ export function HistoryEditor(props: EditorProps) {
                 <small>Enter one time per mile or clear the splits if they no longer apply.</small>
               </label>}
               <div className="report-line">
+                {sets && count>1 && <button type="button" className="text-link" onClick={()=>split(index)}>
+                  {count>splitLimit ? 'Edit first '+splitLimit+' sets' : 'Edit by set'}
+                </button>}
                 {manual && <label className="report-radio">
                   <input type="radio" {...inputMeta('representative')} checked={input.selectedEffortId === effort.id}
                     onChange={() => setInput({...input,selectedEffortId:effort.id})} /> Use for progress</label>}
                 <button type="button" className="button quiet" onClick={() => {
-                  setInput({...input, efforts:input.efforts.filter((item:any) => item.id !== effort.id),
-                    selectedEffortId:input.selectedEffortId === effort.id ? null : input.selectedEffortId});
-                  setError(''); setInvalid(''); requestFocus({index:Math.min(index,input.efforts.length - 2)});
-                }}><X size={15} />Remove {sets ? 'set' : 'effort'}</button>
+                  const chosen = input.selectedEffortId===effort.id;
+                  setRemoved([...removed,{index,effort,selected:chosen,label}]);
+                  replaceRows(index,1,[],chosen ? null : input.selectedEffortId);
+                }}><X size={15} />Remove {count>1 ? count+(sets?' sets':' efforts') : sets?'set':'effort'}</button>
               </div>
             </fieldset>})}
             <div><button type="button" className="button" data-add disabled={busy} onClick={() => {
@@ -164,13 +214,20 @@ export function HistoryEditor(props: EditorProps) {
             }}><Plus size={16} />Add {sets ? 'set' : 'effort'}</button></div>
             <label>Exercise notes<textarea disabled={busy} rows={2} maxLength={3000} value={input.notes} onChange={event => setInput({...input,notes:event.target.value})} /></label>
             {error && <p role="alert" tabIndex={-1} id={errorId} className="train-error">{error}</p>}
-            <div className="actions">
-              <button className="button primary" disabled={busy}>Save changes</button>
-              <button className="button" type="button" disabled={busy} onClick={close}>Cancel</button>
+            <div className="train-sticky correction-actions">
+              {!!removed.length && <div className="report-line" role="status">
+                <small>{removed.at(-1)!.label} removed</small>
+                <button type="button" className="text-link" disabled={busy} onClick={undoRemoval}><Undo2 size={16}/>Undo</button>
+              </div>}
+              <div className="actions">
+                <button className="button primary" disabled={busy}>Save changes</button>
+                <button className="button" type="button" disabled={busy} onClick={close}>Cancel</button>
+              </div>
             </div>
           </form>}
         <div className="report-delete"><button className="button quiet danger" disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={16} />Delete entry</button></div>
       </div>
+      {confirmation}
     </Sheet>}
     {(deleteOnly || deleting) && <Confirm title={'Delete ' + row.name + '?'} action="Delete entry" close={deleteOnly ? close : () => setDeleting(false)} accept={remove}>
       {removesWorkout ? <>
@@ -183,10 +240,16 @@ export function HistoryEditor(props: EditorProps) {
   </>;
 }
 
-export function EditWorkout({workout, state, save, saveDeletion, close, notify, go, id, deleteOnly}:ScreenProps & {workout:any, close:() => void, deleteOnly?:boolean}) {
+export function EditWorkout({workout, state, save, saveDeletion, close, notify, go, id, deleteOnly,guardNavigation}:ScreenProps & {workout:any, close:() => void, deleteOnly?:boolean}) {
   const [deleting,setDeleting] = useState(false);
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
+  const durationInput = useRef<HTMLInputElement>(null);
+  const durationHint = useId();
+  const dateHint = useId();
+  const [invalidDuration,setInvalidDuration] = useState(false);
+  const [dirty,setDirty] = useState(false);
+  const {requestClose,confirmation}=useEditGuard({dirty,busy,close,guardNavigation,paused:deleting});
   // A late remote change to a linked entry also invalidates the user's review.
   const [linked] = useState(() => state.cardio.filter((item:any) => item.workoutId === workout.id));
   function assertCurrent() {
@@ -198,7 +261,10 @@ export function EditWorkout({workout, state, save, saveDeletion, close, notify, 
     await saveDeletion({...state, workouts:state.workouts.filter((item:any) => item.id !== workout.id),
       cardio:state.cardio.filter((item:any) => item.workoutId !== workout.id)},'Before deleting a workout');
     close();
-    if (id === workout.id) go('history');
+    if (id === workout.id) {
+      if (guardNavigation) guardNavigation.current=null;
+      go('history',undefined,true);
+    }
   }
   async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,16 +274,26 @@ export function EditWorkout({workout, state, save, saveDeletion, close, notify, 
     const date = String(form.get('date'));
     const notes = String(form.get('notes'));
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Enter a workout name and date.');
+    const raw = String(form.get('duration')).trim();
+    const duration = raw.includes(':') ? raw.split(':').reduce((sum,part) => sum * 60 + Number(part),0) : Number(raw) * 60;
+    if (raw && (!/^\d+(:[0-5]\d){0,2}$/.test(raw) || !Number.isSafeInteger(duration))) {
+      setInvalidDuration(true);
+      durationInput.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       assertCurrent();
-      if (workout.name !== name || workout.date !== date || workout.notes !== notes) {
+      const changedDuration = duration !== (workout.duration ?? 0);
+      if (workout.name !== name || workout.date !== date || workout.notes !== notes || changedDuration) {
         const corrected = {...workout,name,date,notes};
+        if (changedDuration) corrected.duration = duration;
+        let cardio = state.cardio;
         if (workout.date !== date) {
           corrected.order = 1 + state.workouts.filter((item:any) => item.date === date).reduce((previous:number,item:any) => Math.max(previous,item.order || 0),0);
+          cardio = cardio.map((item:any) => item.workoutId === workout.id ? {...item,date} : item);
         }
         const workouts = state.workouts.map((item:any) => item.id === workout.id ? corrected : item);
-        const cardio = state.cardio.map((item:any) => item.workoutId === workout.id ? {...item,date} : item);
         await save({...state,workouts,cardio},'Before editing a workout');
         notify('Workout updated.');
       }
@@ -228,16 +304,31 @@ export function EditWorkout({workout, state, save, saveDeletion, close, notify, 
     }
   }
   return <>
-    {!deleteOnly && <Sheet title="Edit workout" close={() => {if (!busy) close();}}>
-      <form className="stack" onSubmit={submit}>
+    {!deleteOnly && <Sheet title="Edit workout" close={()=>requestClose()}>
+      <form className="stack" onSubmit={submit} onChange={event=>{
+        setDirty(Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea'))
+          .some(field=>field.value!==field.defaultValue));
+      }}>
         <label>Workout name<input disabled={busy} name="name" required maxLength={100} defaultValue={workout.name} /></label>
-        <label>Workout date<input disabled={busy} name="date" type="date" required defaultValue={workout.date} /></label>
+        <div>
+          <label>Workout date<input disabled={busy} name="date" type="date" required defaultValue={workout.date}
+            aria-describedby={linked.length ? dateHint : undefined} /></label>
+          {!!linked.length && <small id={dateHint}>Changing this date also moves {linked.length} linked cardio {linked.length === 1 ? 'activity' : 'activities'}. Cardio durations stay the same.</small>}
+        </div>
+        <div>
+          <label>Workout duration<input ref={durationInput} disabled={busy} name="duration" type="text" placeholder="Optional"
+            defaultValue={workout.duration ? formatDuration(workout.duration) : ''} aria-describedby={durationHint}
+            aria-invalid={invalidDuration || undefined} onChange={() => setInvalidDuration(false)} /></label>
+          {invalidDuration ? <p id={durationHint} className="train-error" role="alert">Enter whole minutes, m:ss or h:mm:ss. Use 00–59 for seconds.</p> :
+            <small id={durationHint}>Enter minutes, m:ss or h:mm:ss. Leave blank for an untimed workout.</small>}
+        </div>
         <label>Workout notes<textarea disabled={busy} name="notes" maxLength={3000} defaultValue={workout.notes} /></label>
         {error && <p role="alert" className="train-error">{error}</p>}
         <div className="actions"><button className="button primary" disabled={busy}>Save changes</button>
           <button className="button" type="button" disabled={busy} onClick={close}>Cancel</button></div>
         <div className="report-delete"><button type="button" className="button quiet danger" disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={16} />Delete workout</button></div>
       </form>
+      {confirmation}
     </Sheet>}
     {(deleteOnly || deleting) && <Confirm title="Delete workout?" action="Delete workout" close={deleteOnly ? close : () => setDeleting(false)} accept={remove}>
       <p>Remove {workout.name} from {shortDate(workout.date)}, including all sets, notes and linked cardio? Saved routines and other workouts are kept.</p>
