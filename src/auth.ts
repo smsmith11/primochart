@@ -75,10 +75,17 @@ export async function signInGoogle() {
   await signInWithPopup(auth, provider, browserPopupRedirectResolver)
 }
 
+// Let Firebase verify the code on its hosted page and offer Continue there.
+// Keep the return address independent of the current page, query and account.
+export function sendVerification(user: User = active()) {
+  const url = emulate ? location.origin + '/?verified=1' : 'https://smsmith11.github.io/primochart/?verified=1'
+  return sendEmailVerification(user, {url, handleCodeInApp:false})
+}
+
 export async function createAccount(email: string, password: string) {
   const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password)
   try {
-    await sendEmailVerification(user)
+    await sendVerification(user)
   } catch {
     throw failure('auth/verification-delivery')
   }
@@ -92,7 +99,6 @@ export async function resetPassword(email: string) {
   }
 }
 
-export const sendVerification = () => sendEmailVerification(active())
 export const signOut = () => firebaseSignOut(auth)
 
 export async function verifyEmailLink(code: string) {
@@ -108,6 +114,7 @@ export async function verifyEmailLink(code: string) {
 }
 
 export async function refreshAccount() {
+  await auth.authStateReady()
   const user = auth.currentUser
   if (!user) return null
   await reload(user)

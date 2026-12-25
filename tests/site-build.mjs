@@ -16,10 +16,14 @@ test('the release opens at the Pages subdirectory and installs with the correct 
   assert.match(setup, /Liftfolio%20Import%20Steps\.shortcut/)
   const shortcut = await readFile(new URL('shortcuts/Liftfolio%20Import%20Steps.shortcut', root))
   assert.equal(shortcut.subarray(0, 4).toString('ascii'), 'AEA1')
+  const continueUrl = 'https://smsmith11.github.io/primochart/?verified=1'
+  let includesContinueUrl = false
   for (const script of scripts) {
     const bundle = await readFile(new URL('assets/' + script, root), 'utf8')
+    if (bundle.includes(continueUrl)) includesContinueUrl = true
     assert.equal(bundle.includes('demo-primochart'), false, 'Unexpected demo project in ' + script)
   }
+  assert.ok(includesContinueUrl, 'Production verification emails must return to the published Pages path')
   const executablePath = process.env.PLAYWRIGHT_CHROME_EXECUTABLE || (existsSync(localChrome) ? localChrome : undefined)
   const browser = await chromium.launch({executablePath})
   try {
@@ -65,6 +69,10 @@ test('the release opens at the Pages subdirectory and installs with the correct 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
       if (process.env.PRIMO_SCREENSHOTS) await page.screenshot({path: process.env.PRIMO_SCREENSHOTS + '/primo-login-' + width + '.png',fullPage:true})
     }
+    await page.goto(site.href+new URL(continueUrl).search)
+    await page.getByRole('heading',{name:'Welcome back'}).waitFor()
+    await page.getByText(/return to your signup tab/).waitFor()
+    assert.equal(page.url(), site.href)
     assert.deepEqual(problems, [])
     assert.equal(loaded.some(path => /\/(firestore|Reports|Training|PrivateApp)-.*\.js$/.test(path)), false,
       'Authenticated features should load after sign-in')

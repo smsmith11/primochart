@@ -173,7 +173,7 @@ export function Verify({account,onChange,deliveryFailed,initialNotice=''}:{
   return <AccessFrame>
     <MailCheck className="access-symbol" size={36}/>
     <header><h1>Check your email</h1>
-      <p>Open the link sent to <strong>{account.email}</strong>. This tab will take you to setup once your email is verified.</p></header>
+      <p>Open the link sent to <strong>{account.email}</strong>. Once verified, tap <strong>Continue</strong> or return to this tab to finish setup.</p></header>
     <div className="access-form">
       {deliveryFailed && !message && <p role="alert" className="problem">We couldn’t send the verification email. Try sending it again.</p>}
       {message && <p role="status">{message}</p>}
