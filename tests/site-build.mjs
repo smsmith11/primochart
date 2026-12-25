@@ -69,6 +69,27 @@ test('the release opens at the Pages subdirectory and installs with the correct 
     assert.equal(loaded.some(path => /\/(firestore|Reports|Training|PrivateApp)-.*\.js$/.test(path)), false,
       'Authenticated features should load after sign-in')
     assert.ok(loaded.some(path => /\/training-.*\.webp$/.test(path)), 'Optimized banner image')
+    // Exercise the production handler at the Pages subdirectory. Intercept
+    // every navigation before it leaves this test browser.
+    const handler = 'https://primochart-7e085.firebaseapp.com/__/auth/action'
+    await page.route(handler+'**',route=>route.fulfill({contentType:'text/plain',body:'Firebase handler'}))
+    for (const mode of ['resetPassword','verifyAndChangeEmail','recoverEmail','revertSecondFactorAddition']) {
+      const params = new URLSearchParams({mode, oobCode:'test-code', apiKey:'foreign-key', lang:'en',
+        continueUrl:'https://example.invalid/', authDomain:'example.invalid'})
+      await page.goto(site.href+'?'+params)
+      await page.waitForURL(handler+'**')
+      const destination = new URL(page.url())
+      assert.equal(destination.searchParams.get('mode'),mode)
+      assert.equal(destination.searchParams.get('oobCode'),'test-code')
+      assert.equal(destination.searchParams.get('lang'),'en')
+      assert.ok(destination.searchParams.get('apiKey'))
+      assert.equal(destination.href.includes('foreign-key'),false)
+      assert.equal(destination.href.includes('example.invalid'),false)
+    }
+    await page.goto(site.href+'?mode=verifyEmail&oobCode=a&oobCode=b')
+    await page.getByText(/invalid, expired/).waitFor()
+    assert.equal(page.url(),site.href)
+    assert.deepEqual(problems, [])
   } finally {
     await browser.close()
   }

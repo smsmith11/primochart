@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import {
-  GoogleAuthProvider, EmailAuthProvider, browserLocalPersistence, browserPopupRedirectResolver,
+  ActionCodeOperation, GoogleAuthProvider, EmailAuthProvider, applyActionCode, checkActionCode,
+  browserLocalPersistence, browserPopupRedirectResolver,
   connectAuthEmulator, createUserWithEmailAndPassword, getIdTokenResult, indexedDBLocalPersistence,
   initializeAuth, onIdTokenChanged, reauthenticateWithCredential, reauthenticateWithPopup, reload,
   sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup,
@@ -94,10 +95,24 @@ export async function resetPassword(email: string) {
 export const sendVerification = () => sendEmailVerification(active())
 export const signOut = () => firebaseSignOut(auth)
 
+export async function verifyEmailLink(code: string) {
+  await auth.authStateReady()
+  const info = await checkActionCode(auth, code)
+  if (info.operation !== ActionCodeOperation.VERIFY_EMAIL || !info.data.email) {
+    throw failure('auth/invalid-action-code')
+  }
+  const user = auth.currentUser
+  if (user && user.email?.toLowerCase() !== info.data.email.toLowerCase()) return 'different'
+  await applyActionCode(auth, code)
+  return 'verified'
+}
+
 export async function refreshAccount() {
   const user = auth.currentUser
   if (!user) return null
   await reload(user)
+  if (auth.currentUser !== user) throw failure('auth/no-current-user')
+  if (!user.emailVerified) return account(user)
   const token = await getIdTokenResult(user, true)
   if (auth.currentUser !== user) throw failure('auth/no-current-user')
   const identity = account(user)!

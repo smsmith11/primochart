@@ -96,6 +96,12 @@ pnpm exec firebase deploy --only firestore:rules --project primochart-7e085
 
 The Pages workflow deploys the web app separately. It uses a demo Firebase project for tests and has no access to publish Firebase rules.
 
+## Email links
+
+After the tested site is live, the Firebase Authentication email templates should use `https://smsmith11.github.io/primochart/` as their custom action URL. This is a shared setting. Liftfolio verifies the code with Firebase and refreshes the signed-in account before opening setup. Password resets, email changes and recovery go to the project's original Firebase handler. To roll back, restore `https://primochart-7e085.firebaseapp.com/__/auth/action` before reverting the site. Previously sent links keep their original destination.
+
+New members can return to the original signup tab if their mail app opens a separate browser. Signing in there is also an option. Only a signed-in, verified account can open private setup or workout data.
+
 ## Publish an approved release
 
 1. Confirm **GitHub repository → Settings → Pages → Build and deployment → Source → GitHub Actions**. The workflow publishes the compiled `dist/` folder.
