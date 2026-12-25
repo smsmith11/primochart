@@ -88,6 +88,27 @@ test('weekly targets validate, cancel and sync without sample sessions or a work
   await expect(panel(page,'Workout in progress')).toHaveCount(0)
 })
 
+test('gold outline medals distinguish records from Challenges on desktop and phone',async({page})=>{
+  await page.setViewportSize({width:1240,height:880})
+  await page.emulateMedia({colorScheme:'dark'})
+  await loadHistory(page)
+  const records=panel(page,'Personal records')
+  const medal=records.locator('h2 .lucide-medal')
+  await expect(medal).toHaveAttribute('fill','none')
+  await expect(medal).toHaveAttribute('stroke','currentColor')
+  await expect(medal).toHaveCSS('color','rgb(247, 195, 78)')
+  await expect(page.locator('.nav-challenges .lucide-trophy')).toBeVisible()
+
+  await page.setViewportSize({width:390,height:844})
+  await page.emulateMedia({colorScheme:'light'})
+  await expect(page.locator('.mobile-challenges .lucide-trophy')).toBeVisible()
+  await expect(medal).toHaveCSS('color','rgb(183, 118, 0)')
+  await records.locator('.record-row').first().click()
+  await expect(records.locator('.record-highlight .lucide-medal')).toBeVisible()
+  await button(page.getByRole('navigation',{name:'Main'}),'Home').click()
+  await expect(page.locator('.home .link-info .lucide-medal').first()).toHaveCSS('color','rgb(183, 118, 0)')
+})
+
 test('real weekly totals, chart controls and record histories work on desktop and phone',async({page})=>{
   await page.setViewportSize({width:1240,height:880})
   await loadHistory(page)

@@ -59,8 +59,8 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .workout-records h2 svg { animation: lift-trophy .6s ease-out both; }
-  @keyframes lift-trophy {
+  .workout-records h2 svg { animation: lift-medal .6s ease-out both; }
+  @keyframes lift-medal {
     from { transform: translateY(5px) scale(.82); }
     45% { transform: translateY(-3px) rotate(-9deg) scale(1.14); }
     75% { transform: rotate(5deg); }

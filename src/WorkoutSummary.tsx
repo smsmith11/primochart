@@ -1,5 +1,5 @@
 import {useEffect, useRef} from 'react'
-import {Activity, ArrowRight, Check, Trophy} from 'lucide-react'
+import {Activity, ArrowRight, Check, Medal} from 'lucide-react'
 import {formatDuration} from '../domain.js'
 import {cardioStats, getAchievements, shortDate} from './reportData'
 import type {Log, ScreenProps} from './types'
@@ -54,7 +54,7 @@ export function Summary({state, done, go, back}: Props) {
       </dl>
     </section>}
     {!!done.highlights.length && <section className="workout-records">
-      <h2><Trophy aria-hidden="true"/>Personal records</h2>
+      <h2><Medal aria-hidden="true"/>Personal records</h2>
       {done.highlights.map((highlight, index) => <p key={index}>{highlight}</p>)}
     </section>}
     <div className="actions">

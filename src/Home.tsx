@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Plus, Repeat2, Star, Trophy } from 'lucide-react'
+import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Medal, Plus, Repeat2, Star } from 'lucide-react'
 import { today, formatDuration } from '../domain.js'
 import { getAchievements, latestFirst, shortDate } from './reportData'
 import { WorkoutCalendar } from './WorkoutCalendar'
@@ -78,7 +78,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
       </div>
       {records.length>0 && <section className="card"><h2>Personal records</h2>
         {records.slice(0,4).map(record=><button className="list-link" onClick={()=>go('progress',record.exerciseId)} key={record.exerciseId+record.measure}>
-          <span className="link-info"><Trophy/><span><strong>{record.exerciseName}</strong><small>{shortDate(record.date)} {record.context}</small></span></span>
+          <span className="link-info"><Medal aria-hidden="true"/><span><strong>{record.exerciseName}</strong><small>{shortDate(record.date)} {record.context}</small></span></span>
           <b>{record.formatted}</b></button>)}
       </section>}
       {favorites.length>0 && <section className="card"><h2>Favorite exercises</h2>
