@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import {ChartNoAxesCombined, ChevronLeft, ChevronRight, Trophy} from 'lucide-react'
+import {ChartNoAxesCombined, ChevronLeft, ChevronRight, Medal} from 'lucide-react'
 import {ProgressChange, ProgressSelect} from './ExerciseComparison'
 import {metricLabels, progressNumber, progressUnit, type ProgressLift, type ProgressMetric} from './progressData'
 import {shortDate} from './reportData'
@@ -58,7 +58,7 @@ export function PersonalRecords({lifts,unit,today,compare}:Props){
       </div>
       <h2>{lift.name}</h2>
       <div className="record-highlight">
-        <strong><Trophy size={20}/>{recordTitles[metric]}</strong>
+        <strong><Medal size={20} aria-hidden="true"/>{recordTitles[metric]}</strong>
         <div className="record-value">
           <b>{progressNumber(record.value,metric)} <small>{suffix}</small></b>
           {past[0] && <ProgressChange value={record.value} previous={past[0].value} metric={metric} unit={unit}/>}
@@ -86,7 +86,7 @@ export function PersonalRecords({lifts,unit,today,compare}:Props){
 
   return <section className="card progress-panel personal-records" aria-label="Personal records">
     <div className="row">
-      <h2><Trophy/>Personal records</h2>
+      <h2><Medal aria-hidden="true"/>Personal records</h2>
       {lifts.length>initialCount && <button type="button" className="text-link" aria-expanded={expanded}
         onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'View all'}</button>}
     </div>

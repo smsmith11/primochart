@@ -4,7 +4,6 @@
   --progress-mint:light-dark(#008977,#42d7b0);
   --progress-good:light-dark(#047657,#5de0b5);
   --progress-bad:light-dark(#bc2444,#ff90a4);
-  --progress-gold:light-dark(#b77600,#f7c34e);
   --progress-soft:light-dark(#eff3fa,#202c40);
   container:progress / inline-size;
   display:grid;
@@ -56,7 +55,7 @@
 
 .personal-records .row{flex-wrap:wrap;gap:5px;min-height:36px}
 .personal-records h2,.record-highlight>strong{display:flex;align-items:center;gap:9px}
-.personal-records .lucide-trophy{color:var(--progress-gold);margin:0;width:21px;height:21px}
+.personal-records .lucide-medal{margin:0;width:21px;height:21px}
 .record-list{margin:10px 0 -9px}
 .record-row {
   display:flex;
@@ -100,6 +99,6 @@
 @container progress-panel (max-width:345px){
   .progress-panel h2{font-size:1rem}
   .personal-records h2{gap:6px}
-  .personal-records .lucide-trophy{width:18px;height:18px}
+  .personal-records .lucide-medal{width:18px;height:18px}
   .record-detail h2{font-size:1.2rem}
 }
