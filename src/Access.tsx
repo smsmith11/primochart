@@ -5,6 +5,7 @@ import {
   signInGoogle, signOut, type Account
 } from './auth'
 import type { Log } from './types'
+import { verificationChannel } from './emailAction'
 import { LegalLinks } from './Help'
 import icon from '../icons/icon-192.png'
 
@@ -49,12 +50,12 @@ const accessModes = {
   reset: ['Reset your password', 'Enter your email and we’ll send you a reset link.', 'Send reset email']
 } as const
 
-export function SignIn({deliveryFailed}:{deliveryFailed:(email:string)=>void}) {
+export function SignIn({deliveryFailed,initialNotice=''}:{deliveryFailed:(email:string)=>void,initialNotice?:string}) {
   const [mode,setMode] = useState<keyof typeof accessModes>('signin')
   const [busy,setBusy] = useState(false)
   const [email,setEmail] = useState('')
   const [error,setError] = useState('')
-  const [notice,setNotice] = useState('')
+  const [notice,setNotice] = useState(initialNotice)
   const [title,description,action] = accessModes[mode]
   function switchMode(next:typeof mode) {
     setMode(next)
@@ -120,8 +121,10 @@ export function SignIn({deliveryFailed}:{deliveryFailed:(email:string)=>void}) {
   </AccessFrame>
 }
 
-export function Verify({account,onChange,deliveryFailed}:{account:Account,onChange:(value:Account|null)=>void,deliveryFailed:boolean}) {
-  const [message,setMessage] = useState('')
+export function Verify({account,onChange,deliveryFailed,initialNotice=''}:{
+  account:Account,onChange:(value:Account|null)=>void,deliveryFailed:boolean,initialNotice?:string
+}) {
+  const [message,setMessage] = useState(initialNotice)
   const [busy,setBusy] = useState(false)
   async function check(resend=false) {
     if (busy) return
@@ -139,14 +142,38 @@ export function Verify({account,onChange,deliveryFailed}:{account:Account,onChan
     finally { setBusy(false) }
   }
   useEffect(()=>{
-    function checkOnReturn() { if (!document.hidden) void check() }
+    let stopped=false
+    let checking=false
+    async function checkOnReturn() {
+      if (document.hidden || checking || stopped) return
+      checking=true
+      try {
+        const next=await refreshAccount()
+        if (!stopped && next?.uid===account.uid && next.emailVerified) onChange(next)
+      } catch { /* Silent checks should not replace the resend status. */ }
+      finally { checking=false }
+    }
+    const channel=verificationChannel()
+    if (channel) channel.onmessage=event=>{if(event.data==='verified')void checkOnReturn()}
+    // A link opened on another device cannot signal this tab. Check briefly
+    // while visible, then rely on returning to the tab or the manual button.
+    const timers=[8,20,40,80,160].map(seconds=>window.setTimeout(checkOnReturn,seconds*1000))
     document.addEventListener('visibilitychange',checkOnReturn)
-    return ()=>document.removeEventListener('visibilitychange',checkOnReturn)
-  })
+    window.addEventListener('focus',checkOnReturn)
+    window.addEventListener('pageshow',checkOnReturn)
+    return ()=>{
+      stopped=true
+      channel?.close()
+      timers.forEach(timer=>window.clearTimeout(timer))
+      document.removeEventListener('visibilitychange',checkOnReturn)
+      window.removeEventListener('focus',checkOnReturn)
+      window.removeEventListener('pageshow',checkOnReturn)
+    }
+  },[account.uid,onChange])
   return <AccessFrame>
     <MailCheck className="access-symbol" size={36}/>
     <header><h1>Check your email</h1>
-      <p>Use the verification link for <strong>{account.email}</strong> to finish setting up Liftfolio.</p></header>
+      <p>Open the link sent to <strong>{account.email}</strong>. This tab will take you to setup once your email is verified.</p></header>
     <div className="access-form">
       {deliveryFailed && !message && <p role="alert" className="problem">We couldn’t send the verification email. Try sending it again.</p>}
       {message && <p role="status">{message}</p>}
