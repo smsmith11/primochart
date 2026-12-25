@@ -24,14 +24,19 @@ async function register(page:Page, request:APIRequestContext) {
   await page.getByLabel('Confirm password',{exact:true}).fill(password)
   await button(page,'Create account').click()
   await expect(heading(page,'Check your email')).toBeVisible()
-  let code:string|undefined
+  const mail = await verificationMail(request,email)
+  return {email, password, link:action(mail.oobCode), mail}
+}
+
+async function verificationMail(request:APIRequestContext, email:string, previous?:string) {
+  let mail:{oobCode:string, oobLink:string}|undefined
   await expect.poll(async () => {
     const response = await request.get('http://127.0.0.1:9099/emulator/v1/projects/demo-primochart/oobCodes')
     const {oobCodes} = await response.json()
-    code = oobCodes.find(item => item.email === email && item.requestType === 'VERIFY_EMAIL')?.oobCode
-    return !!code
+    mail = oobCodes.find(item => item.email === email && item.requestType === 'VERIFY_EMAIL' && item.oobCode !== previous)
+    return !!mail
   }).toBe(true)
-  return {email, password, link:action(code!)}
+  return mail!
 }
 
 async function setupVisible(page:Page) {
@@ -42,6 +47,41 @@ async function setupVisible(page:Page) {
   }
   await expect(page).toHaveURL('/')
 }
+
+test('signup and resend provide a Continue link that opens setup after Firebase verification',async ({page,request,baseURL})=>{
+  const {email,mail} = await register(page,request)
+  await button(page,'Resend verification email').click()
+  const resent = await verificationMail(request,email,mail.oobCode)
+  for (const message of [mail,resent]) {
+    const link = new URL(message.oobLink)
+    expect(link.origin).toBe('http://127.0.0.1:9099')
+    expect(link.searchParams.get('continueUrl')).toBe(new URL('/?verified=1',baseURL).href)
+  }
+  // The emulator verifies the code and redirects to the Continue destination.
+  await page.goto(resent.oobLink)
+  await setupVisible(page)
+})
+
+test('visiting the Continue destination alone cannot verify a pending account',async ({page,request})=>{
+  await register(page,request)
+  await page.goto('/?verified=1')
+  await expect(heading(page,'Check your email')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(/still unverified/i)
+  await expect(button(page,'Resend verification email')).toBeEnabled()
+  await expect(page.getByLabel('Display name')).toHaveCount(0)
+  await expect(page).toHaveURL('/')
+})
+
+test('Continue after signing out gives guidance and leaves setup private',async ({page,request})=>{
+  const {mail} = await register(page,request)
+  await button(page,'Sign out').click()
+  await expect(heading(page,'Welcome back')).toBeVisible()
+  await page.goto(mail.oobLink)
+  await expect(heading(page,'Welcome back')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(/sign in.*finish setup/i)
+  await expect(page.getByLabel('Display name')).toHaveCount(0)
+  await expect(page).toHaveURL('/')
+})
 
 test('opening the verification link goes straight to setup and saves preferences on a phone',async ({page,request}) => {
   await page.setViewportSize({width:390,height:844})

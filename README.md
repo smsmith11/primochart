@@ -63,7 +63,7 @@ Keep this terminal open. In a second terminal, start Vite with the emulator flag
 VITE_USE_EMULATORS=true pnpm dev --host 127.0.0.1 --port 5186 --strictPort
 ```
 
-Open [the local app](http://127.0.0.1:5186/), register a test account and open the verification link printed in the emulator terminal. Return to Liftfolio and choose **I verified my email**. The demo project uses Authentication at `127.0.0.1:9099` and Firestore at `127.0.0.1:8080`. The emulator flag works on localhost only. Without it the app uses the Firebase project registered in `firebase-config.js`.
+Open [the local app](http://127.0.0.1:5186/), register a test account and open the verification link printed in the emulator terminal. The emulator redirects to the local app after verification. The demo project uses Authentication at `127.0.0.1:9099` and Firestore at `127.0.0.1:8080`. The emulator flag works on localhost only. Without it the app uses the Firebase project registered in `firebase-config.js`.
 
 ## Test and build
 
@@ -98,9 +98,9 @@ The Pages workflow deploys the web app separately. It uses a demo Firebase proje
 
 ## Email links
 
-After the tested site is live, the Firebase Authentication email templates should use `https://smsmith11.github.io/primochart/` as their custom action URL. This is a shared setting. Liftfolio verifies the code with Firebase and refreshes the signed-in account before opening setup. Password resets, email changes and recovery go to the project's original Firebase handler. To roll back, restore `https://primochart-7e085.firebaseapp.com/__/auth/action` before reverting the site. Previously sent links keep their original destination.
+Leave the Firebase email templates on the default action URL. For signup and resend, Liftfolio sends `https://smsmith11.github.io/primochart/?verified=1` as the Continue URL. The hosted page verifies the code and offers **Continue**. The return address contains no account data. Liftfolio clears the query and checks the signed-in account and refreshed Firebase token before opening setup. Password resets, email changes and recovery still use Firebase’s original handler.
 
-New members can return to the original signup tab if their mail app opens a separate browser. Signing in there is also an option. Only a signed-in, verified account can open private setup or workout data.
+If a mail app opens a separate browser, return to the original signup tab or sign in with the same account. Older emails keep their original links. Use **Resend verification email** to get a new link with Continue.
 
 ## Publish an approved release
 

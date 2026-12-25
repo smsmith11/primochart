@@ -85,7 +85,7 @@ export function Diagnostics() {
 
 export function Help() {
   return <>
-    <details><summary>Sign-in and verification</summary><p>Open the verification link to continue setup. If it opens in another browser, return to your signup tab or sign in there with the same account. If needed, tap <strong>I verified my email</strong>. Check spam or resend the email if it hasn’t arrived. Choose Forgot password to reset access.</p></details>
+    <details><summary>Sign-in and verification</summary><p>Open the link in your email and tap <strong>Continue</strong> after verification. If it opens in another browser, return to your signup tab or sign in with the same account. For older links without a button, return to Liftfolio and tap <strong>I verified my email</strong> if needed. Check spam or resend the email if it hasn’t arrived. Choose Forgot password to reset access.</p></details>
     <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Drag the handle beside an exercise or use the arrows to change its position. Choose Save routine to use the same order next time.</p>
       <p>Enter your weight and reps and check off the set. <strong>Add set</strong> repeats those values so you can edit them. Tap <strong>Previous</strong> to copy that set from your last session. If you remove a set by mistake, tap Undo.</p>
       <p>When you finish, Liftfolio keeps notes from skipped exercises in your workout notes. Choose <strong>Continue logging</strong> to add a set before saving.</p>

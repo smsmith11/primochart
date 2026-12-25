@@ -4,7 +4,9 @@ const hostedModes = new Set(['resetPassword', 'recoverEmail', 'verifyAndChangeEm
 // runs here. Other actions keep the original Firebase UI and project settings.
 export function emailAction(search: string, apiKey: string, hostedHandler: string) {
   const params = new URLSearchParams(search)
-  if (!params.has('mode') && !params.has('oobCode')) return null
+  if (!params.has('mode') && !params.has('oobCode')) {
+    return params.get('verified') === '1' ? {kind:'continue'} as const : null
+  }
   const mode = params.get('mode')
   const code = params.get('oobCode')
   if (!mode || !code?.trim() || params.getAll('mode').length !== 1 || params.getAll('oobCode').length !== 1)

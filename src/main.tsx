@@ -48,6 +48,31 @@ const root = createRoot(document.getElementById('root')!)
 const show = (screen:ReactNode) => root.render(<AppBoundary>{screen}</AppBoundary>)
 const invalidLink = 'This email link is invalid, expired or already used. Sign in or request a new link if needed.'
 
+function notifySignupTab() {
+  const channel = verificationChannel()
+  channel?.postMessage('verified')
+  channel?.close()
+}
+
+// The return URL is public. Only the restored session and its refreshed
+// Firebase token can confirm verification and unlock setup.
+async function resumeSignup() {
+  show(<Launch><span role="status">Checking your account…</span></Launch>)
+  try {
+    const current = await refreshAccount()
+    if (current?.emailVerified) {
+      notifySignupTab()
+      return show(<App/>)
+    }
+    const message = current
+      ? 'This account is still unverified. Open the link sent to this account, then try again.'
+      : 'Sign in with the account you created to finish setup, or return to your signup tab.'
+    show(<App initialNotice={message}/>)
+  } catch (error) {
+    show(<App initialNotice={errorMessage(error)}/>)
+  }
+}
+
 // Run once per navigation, before mounting the account observer. Never put an
 // action code in storage, diagnostics, React state or a return URL.
 async function openVerification(code:string) {
@@ -62,9 +87,7 @@ async function openVerification(code:string) {
       return
     }
     verified = true
-    const channel = verificationChannel()
-    channel?.postMessage('verified')
-    channel?.close()
+    notifySignupTab()
   } catch (error) {
     const reason = (error as {code?:string}).code
     if (reason !== 'auth/invalid-action-code' && reason !== 'auth/expired-action-code') {
@@ -92,6 +115,7 @@ function start() {
     : 'https://' + app.options.authDomain + '/__/auth/action')
   if (!action) return show(<App/>)
   history.replaceState(history.state, '', location.pathname)
+  if (action.kind === 'continue') return void resumeSignup()
   if (action.kind === 'hosted') return location.replace(action.url)
   if (action.kind === 'verify') return void openVerification(action.code)
   show(<App initialNotice={invalidLink}/>)
