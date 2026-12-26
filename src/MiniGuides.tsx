@@ -41,7 +41,7 @@ export function miniEntry(tab:MiniTab, status:MiniStatus, completed:boolean, ope
   const action = status.step !== undefined ? 'Resume' : status.done ? 'Replay' : 'Guide'
   const known = status.step !== undefined || status.done || status.muted
   return {
-    guide:known && <button type="button" className="page-tip" data-tutorial-tip=""
+    guide:known && <button type="button" className="page-tip mini-guide" data-tutorial-tip=""
       aria-label={action+' '+label+' tutorial'} onClick={open}>
       <BookOpen size={16}/>{action}
     </button>,

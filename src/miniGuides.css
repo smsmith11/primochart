@@ -50,7 +50,8 @@
 .mini-nudge button{min-height:40px;min-width:36px;padding:3px;font-size:13px;flex:none}
 .mini-nudge.mini-success{background:color-mix(in srgb,var(--success) 9%,var(--panel));color:var(--success)}
 :is(.train-title,.report-line,.challenge-wrap)>.mini-nudge{flex-basis:100%;order:1}
-:is(.train-title,.report-line,.challenge-wrap)>.page-title:has(.page-tip){min-width:min-content}
+:is(.train-title,.report-line,.challenge-wrap)>.page-title:has(.mini-guide){min-width:max-content}
+.progress-overview>.mini-nudge{margin-bottom:14px}
 .preferences .page-title .page-tip{margin-left:auto}
 
 /* Show only the inert illustration without unmounting a form or changing its state. */

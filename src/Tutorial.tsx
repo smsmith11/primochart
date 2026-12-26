@@ -363,7 +363,10 @@ function followTarget(dialog:HTMLDialogElement, selector:string|undefined, tab:T
     const w = card.offsetWidth, h = card.offsetHeight
     const bottomBar = document.querySelector('.tabbar')?.getBoundingClientRect().height ?? 0
     const toolbar = document.querySelector('.toolbar')
-    const minY = edge + (toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect().height : 0)
+    // On short landscape screens the clocks can take more room than is
+    // available above a side-by-side coach. Keep its controls reachable.
+    const toolbarHeight = toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect().height : 0
+    const minY = clamp(edge + toolbarHeight, edge, height - edge - h)
     const maxY = height - edge - (height > h + minY + bottomBar + 100 ? bottomBar : 0)
     let box = target.getBoundingClientRect()
     let extent = box.height
