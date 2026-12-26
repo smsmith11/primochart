@@ -10,6 +10,29 @@ const root = new URL('../dist/', import.meta.url)
 const site = new URL('http://127.0.0.1/primochart/')
 const localChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
+test('the launch page, Apple icon, install icons and Shortcut guide ship with the same branding', async () => {
+  const html = await readFile(new URL('index.html', root), 'utf8')
+  assert.match(html, /name="apple-mobile-web-app-title" content="LiftFolio"/)
+  assert.match(html, /class="brand-name">LiftFolio</)
+  const apple = html.match(/<link rel="apple-touch-icon"[^>]*href="([^"]+)"/)?.[1]
+  assert.ok(apple)
+  const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'))
+  assert.equal(manifest.name, 'LiftFolio')
+  assert.equal(manifest.short_name, 'LiftFolio')
+  assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'))
+  assert.ok(manifest.icons.some(icon => icon.purpose === 'any'))
+  for (const {src, sizes} of [...manifest.icons, {src:apple, sizes:'180x180'}]) {
+    const png = await readFile(new URL(src, root))
+    assert.equal(png.toString('ascii', 1, 4), 'PNG')
+    assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes)
+  }
+  const guide = await readFile(new URL('shortcuts/setup.html',root),'utf8')
+  assert.match(guide, /class="brand-name">LiftFolio</)
+  for (const asset of ['brand.css','liftfolio-12a.svg','wordmark.svg']) {
+    assert.ok(existsSync(new URL('icons/' + asset, root)), asset)
+  }
+})
+
 test('the release opens at the Pages subdirectory and installs with the correct icons, scope and launch URL', async () => {
   const scripts = (await readdir(new URL('assets/', root))).filter(file => file.endsWith('.js'))
   const setup = await readFile(new URL('shortcuts/setup.html', root), 'utf8')
@@ -43,12 +66,10 @@ test('the release opens at the Pages subdirectory and installs with the correct 
     })
     await page.goto(site.href)
     await page.getByRole('heading', {name: 'Welcome back'}).waitFor({timeout: 8000})
-    assert.match(await page.title(), /Liftfolio/)
+    assert.match(await page.title(), /LiftFolio/)
     const manifestUrl = new URL(await page.locator('[rel=manifest]').getAttribute('href'), site)
     assert.equal(manifestUrl.href, new URL('manifest.webmanifest', site).href)
     const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'))
-    assert.equal(manifest.name, 'Liftfolio')
-    assert.equal(manifest.short_name, 'Liftfolio')
     for (const key of ['scope','id','start_url']) assert.equal(new URL(manifest[key], manifestUrl).href, site.href)
     assert.equal(manifest.display,'standalone')
     for (const {src, sizes} of manifest.icons) {
@@ -66,6 +87,13 @@ test('the release opens at the Pages subdirectory and installs with the correct 
       await page.setViewportSize({width,height})
       await page.emulateMedia({colorScheme:scheme, reducedMotion:'reduce'})
       await page.evaluate(() => document.fonts.ready)
+      const brand = page.locator('.access-art .brand')
+      assert.equal(await brand.locator('.brand-name').textContent(), 'LiftFolio')
+      assert.ok(await brand.locator('img').evaluate(async img => {
+        await img.decode()
+        return img.naturalWidth > 0 && img.clientWidth === img.clientHeight
+      }))
+      assert.notEqual(await brand.locator('.brand-name').evaluate(el => getComputedStyle(el).maskImage), 'none')
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
       if (process.env.PRIMO_SCREENSHOTS) await page.screenshot({path: process.env.PRIMO_SCREENSHOTS + '/primo-login-' + width + '.png',fullPage:true})
     }

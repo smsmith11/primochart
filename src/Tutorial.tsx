@@ -34,7 +34,7 @@ const topics = [
   { tab:'friends', icon:Users, title:'Friends', target:'.friends-page > section:not(.friend-profile), .friend-setup',
     copy:'This is where you find your training partners and see who shares a challenge with you.' },
   { tab:'workout', icon:Plus, title:'Workout shortcuts', target:'.training > .card, .training-hero',
-    copy:'The Liftfolio logo takes you Home without stopping a running workout or rest timer.' }
+    copy:'The LiftFolio logo takes you Home without stopping a running workout or rest timer.' }
 ] as const
 
 const tour = topics.slice(0, 6)
@@ -276,7 +276,7 @@ function TutorialDialog({popup, close, openTopics, start, next, previous, home}:
   const Icon = topic?.icon
   const steps = mini?.steps ?? tour
   const last = step === steps.length - 1
-  const heading = topic?.title ?? (welcome ? 'Welcome to Liftfolio' : 'Tour complete')
+  const heading = topic?.title ?? (welcome ? 'Welcome to LiftFolio' : 'Tour complete')
   useLayoutEffect(() => {
     const node = dialog.current!
     node.showModal()
@@ -298,7 +298,7 @@ function TutorialDialog({popup, close, openTopics, start, next, previous, home}:
     <div aria-hidden="true" className="tutorial-veil" onClick={event => {
       if (mini && event.target === event.currentTarget) close()
     }}><div className="tutorial-focus" hidden/></div>
-    <button className="tutorial-logo" aria-label={popup.tab === 'home' ? 'Liftfolio, scroll Home to the top' : 'Liftfolio, go to Home'} onClick={home}/>
+    <button className="tutorial-logo" aria-label={popup.tab === 'home' ? 'LiftFolio, scroll Home to the top' : 'LiftFolio, go to Home'} onClick={home}/>
     {topic ? <section className={'tutorial-float tutorial-coach'+(mini ? ' mini-coach' : '')} key={heading}>
       <div className="row tutorial-caption">
         {mini ? <span><Icon size={16}/>{mini.label} · {step+1} of {steps.length}</span> :
@@ -325,7 +325,7 @@ function TutorialDialog({popup, close, openTopics, start, next, previous, home}:
       {welcome ? <>
         <button className="tutorial-close" aria-label="Close welcome screen" onClick={close}><X size={18}/></button>
         <WelcomeArt/>
-        <h1>Welcome to Liftfolio</h1>
+        <h1>Welcome to LiftFolio</h1>
         <p id="tutorial-description">See where to find your workouts, goals and personal records. There’s nothing to set up or log.</p>
         <div className="tutorial-duration"><Clock size={15}/>About 30 seconds <span aria-hidden="true">·</span> {tour.length} stops</div>
         <button className="primary" onClick={start}>Show me around<ArrowRight size={16}/></button>

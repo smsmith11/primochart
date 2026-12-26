@@ -84,7 +84,7 @@ export function HealthStepsImport({ workoutDate, dateMode, suggestedDuration, ap
         : <button className="button primary" type="button" disabled>Run Shortcut</button>}
       <a className="text-link" href="./shortcuts/setup.html" target="_blank" rel="noreferrer">Set up on iPhone</a>
     </div>
-    <p className="muted">After the shortcut copies its result, return to Liftfolio and paste it below.</p>
+    <p className="muted">After the shortcut copies its result, return to LiftFolio and paste it below.</p>
     <div className="stack">
       <label htmlFor={resultId}>Shortcut result</label>
       <textarea id={resultId} rows={3} maxLength={512} value={result} placeholder="Paste the shortcut result here" onChange={event => {

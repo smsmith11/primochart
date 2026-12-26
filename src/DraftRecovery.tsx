@@ -104,7 +104,7 @@ export function DraftRecovery({uid, log, save, saving, children}: {
         <button className="button" onClick={()=>exportLog(candidate)}>Download with device edits</button>
       </> : <>
         <p>The workout may already be complete or the exercise library has changed. Download the device draft for reference before continuing.</p>
-        <button className="button" onClick={()=>download('Liftfolio-draft.json',JSON.stringify(pending.draft,null,2),'application/json')}>Download draft</button>
+        <button className="button" onClick={()=>download('LiftFolio-draft.json',JSON.stringify(pending.draft,null,2),'application/json')}>Download draft</button>
       </>}
       <button className="button" disabled={busy} onClick={dismiss}>Keep cloud copy and discard device edits</button>
       {error && <p role="alert" className="problem">{error}</p>}

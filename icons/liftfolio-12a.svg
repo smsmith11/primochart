@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 222 222" width="512" height="512">
+  <title>LiftFolio</title>
+  <defs>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#218cff"/>
+      <stop offset=".42" stop-color="#0d5bed"/>
+      <stop offset="1" stop-color="#0039c9"/>
+    </linearGradient>
+  </defs>
+  <rect width="222" height="222" rx="54" fill="url(#blue)"/>
+  <g fill="#fafcff">
+    <rect x="20" y="47" width="15" height="37" rx="3"/>
+    <rect x="37" y="40" width="17" height="51" rx="3"/>
+    <path d="M53 61.5H169V70H53Z"/>
+    <rect x="168" y="40" width="17" height="51" rx="3"/>
+    <rect x="187" y="47" width="15" height="37" rx="3"/>
+    <circle cx="111" cy="101" r="18"/>
+    <path d="M56.5 77.5 94 121C102 128.5 120 128.5 128 121L165.5 77.5V89Q165.5 93 170.5 93.5L139 144.5 132 187.5H90L83 144.5 51.5 93.5Q56.5 93 56.5 89Z"/>
+  </g>
+</svg>

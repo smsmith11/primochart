@@ -1,0 +1,30 @@
+/* Shared by the launch page, React screens and standalone Shortcut guide. */
+.brand {
+  --mark-size: 35px;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--mark-size) * .21);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.brand img {
+  width: var(--mark-size);
+  height: var(--mark-size);
+}
+.brand-name {
+  font: 700 calc(var(--mark-size) * .64)/1 system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+/* Keep the real name for assistive technology and high-contrast text. */
+@media (forced-colors: none) {
+  @supports (mask-image: url("wordmark.svg")) {
+    .brand-name {
+      width: calc(var(--mark-size) * 3.06);
+      height: calc(var(--mark-size) * .684);
+      overflow: hidden;
+      text-indent: 100%;
+      background: currentColor;
+      mask: url("./wordmark.svg") center / contain no-repeat;
+    }
+  }
+}

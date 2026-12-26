@@ -25,7 +25,7 @@ export function CardioTracker({gps, motion, distanceUnit, apply, tracking, disab
   return <fieldset className="train-capture" disabled={disabled}>
     <legend>Live tracking</legend>
     {!pending ? <>
-      <p className="muted">Keep Liftfolio open while you track. Only the totals you review are saved.</p>
+      <p className="muted">Keep LiftFolio open while you track. Only the totals you review are saved.</p>
       <div className="actions">
         {gps && <button className="button" type="button" onClick={() => void tracking.start('gps')}><LocateFixed size={18} />Track outdoors</button>}
         {motion && <button className="button" type="button" onClick={() => void tracking.start('motion')}><Activity size={18} />Count steps</button>}

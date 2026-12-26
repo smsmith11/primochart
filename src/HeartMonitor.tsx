@@ -27,7 +27,7 @@ const waiting = 'Waiting for a steady reading. Check the sensor fit.'
 function connectionMessage(problem:unknown) {
   const name = problem instanceof Error ? problem.name : ''
   if (name === 'NotFoundError') return 'No monitor connected. Check that the sensor is awake and broadcasting heart rate.'
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Bluetooth access was denied. Allow Bluetooth for Liftfolio or enter zone times manually.'
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Bluetooth access was denied. Allow Bluetooth for LiftFolio or enter zone times manually.'
   return 'Couldn’t connect. Check Bluetooth, wake the sensor and disconnect it from other apps before trying again.'
 }
 
@@ -89,13 +89,13 @@ export function HeartMonitor({maxBpm, apply, onBusyChange}:Props) {
     if (!run || document.hidden || (run.phase !== 'ready' && run.phase !== 'paused')) return
     run.phase = 'recording'
     setPhase('recording')
-    setMessage('Only time between steady readings is counted. Keep Liftfolio visible.')
+    setMessage('Only time between steady readings is counted. Keep LiftFolio visible.')
   }
 
   useEffect(() => {
     function visibility() {
       if (!document.hidden) return
-      pause('Liftfolio was hidden. Resume when you’re ready.')
+      pause('LiftFolio was hidden. Resume when you’re ready.')
       setBpm(null)
     }
     function pageHide() {
@@ -156,7 +156,7 @@ export function HeartMonitor({maxBpm, apply, onBusyChange}:Props) {
     {phase === 'idle' ? !bluetooth?.requestDevice ?
       <p className="muted">Bluetooth heart rate is unavailable in this browser. On iPhone, enter the zone times from your fitness app manually.</p>
       : <>
-        <p className="muted">Choose a sensor that broadcasts Bluetooth heart rate. Keep Liftfolio visible while recording. Only the totals you apply are kept.</p>
+        <p className="muted">Choose a sensor that broadcasts Bluetooth heart rate. Keep LiftFolio visible while recording. Only the totals you apply are kept.</p>
         {!validBpm(maxBpm) && <small>Set your maximum heart rate before connecting.</small>}
         {message && <p role="status">{message}</p>}
         <button type="button" className="button" disabled={!validBpm(maxBpm)} onClick={connect}>

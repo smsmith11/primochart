@@ -207,7 +207,7 @@ test('a different signed-in account cannot consume the link or unlock either pri
     await other.goto(owner.link)
     await expect(heading(other,'Different account')).toBeVisible()
     await expect(other).toHaveURL('/')
-    await button(other,'Return to Liftfolio').click()
+    await button(other,'Return to LiftFolio').click()
     await expect(heading(other,'Check your email')).toBeVisible()
     await expect(other.getByText(otherAccount.email,{exact:true})).toBeVisible()
     await expect(heading(page,'Check your email')).toBeVisible()

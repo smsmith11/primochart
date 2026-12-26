@@ -8,26 +8,27 @@
   <meta name="theme-color" content="#0c111b" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Liftfolio">
+  <meta name="apple-mobile-web-app-title" content="LiftFolio">
   <meta name="description" content="Record strength and cardio workouts, reuse routines and follow your progress on all your devices.">
   <meta name="color-scheme" content="light dark">
-  <title>Liftfolio · Workout Tracker</title>
+  <title>LiftFolio · Workout Tracker</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="icon" href="./icons/liftfolio-12a.svg" sizes="any" type="image/svg+xml">
+  <link rel="stylesheet" href="./icons/brand.css">
   <style>
     body{margin:0}
     .launch{display:grid;place-content:center;justify-items:center;min-height:100svh;background:#0b1b3a;color:white;font:600 15px system-ui;gap:14px}
-    .launch strong{font-size:35px;letter-spacing:-1.5px}
+    .launch .brand{--mark-size:clamp(48px,16vw,72px)}
     .launch a{color:#bdd7ff}
   </style>
 </head>
 <body>
   <div id="root"><div class="launch" role="status">
-    <img src="./icons/icon-192.png" width="72" height="72" alt="">
-    <strong>Liftfolio</strong>
+    <span class="brand"><img src="./icons/liftfolio-12a.svg" width="72" height="72" alt=""><span class="brand-name">LiftFolio</span></span>
     <span id="startup">Opening your account…</span>
-    <noscript>Enable JavaScript to use Liftfolio.</noscript>
+    <noscript>Enable JavaScript to use LiftFolio.</noscript>
   </div></div>
   <script>
     function showRetry() {
@@ -35,7 +36,7 @@
       if (status) status.innerHTML = 'Check your connection. <a href="./">Try again</a>'
     }
     if (location.protocol === 'file:') {
-      document.getElementById('startup').innerHTML = 'Use the <a href="https://smsmith11.github.io/primochart/">Liftfolio website</a> to sign in.'
+      document.getElementById('startup').innerHTML = 'Use the <a href="https://smsmith11.github.io/primochart/">LiftFolio website</a> to sign in.'
     } else {
       window.setTimeout(showRetry, 15000)
     }

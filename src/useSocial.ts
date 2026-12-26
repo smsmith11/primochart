@@ -61,7 +61,7 @@ function watch(uid:string, receive:(value:Feed)=>void) {
         const prev = people.get(id)
         if (prev?.person.status===status) continue
         prev?.stop()
-        const person:Contact = {uid:id,status,name:d.get('name') ?? prev?.person.name ?? 'Liftfolio user',
+        const person:Contact = {uid:id,status,name:d.get('name') ?? prev?.person.name ?? 'LiftFolio user',
           handle:status==='blocked'?'':prev?.person.handle ?? ''}
         const stop = status==='blocked'?()=>{}:onSnapshot(player(db,id),options,s=>{
           if (!fresh(s) || !s.exists()) return

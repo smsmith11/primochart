@@ -123,7 +123,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
   },[session])
   useEffect(()=>{
     content.current?.focus({preventScroll:true})
-    document.title=label+' · Liftfolio'
+    document.title=label+' · LiftFolio'
   },[label,id])
   useEffect(()=>{
     if(remoteVersion)notify('Workout log updated from another device.')
@@ -156,7 +156,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
     window.scrollTo({top:0,behavior:reduce?'instant':'smooth'})
     content.current?.focus({preventScroll:true})
   }
-  const logoProps={onClick:home,'aria-label':tab==='home'?'Liftfolio, scroll Home to the top':'Liftfolio, go to Home'}
+  const logoProps={onClick:home,'aria-label':tab==='home'?'LiftFolio, scroll Home to the top':'LiftFolio, go to Home'}
   const tutorial=useTutorial({uid:account.uid,tab,go,back,home,firstSetup,hasDraft:!!log.draft})
   useLayoutEffect(()=>{ manage(undefined) },[route,log.datasetId,resetVersion])
   useEffect(()=>{ setDeletion(undefined) },[log.datasetId,resetVersion])
@@ -206,7 +206,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
           controlTimer={controlTimer} showRestActions={tab==='workout'}
           resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}/>}
       </header>
-      {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
+      {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing LiftFolio.</p>}
       {deletion && deletion.undo.datasetId===log.datasetId && <DeletionRecovery {...props} key={deletion.key}
         undo={deletion.undo} dismiss={()=>setDeletion(undefined)} notice={!!notice}/>}
       {/* Keep editors mounted through unrelated updates. Only a replaced log or

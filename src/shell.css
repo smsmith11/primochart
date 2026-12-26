@@ -105,8 +105,7 @@
   #shortcuts-panel button:hover{background:color-mix(in srgb,var(--tile) 14%,var(--panel))}
   #shortcuts-panel button[aria-current]{box-shadow:inset 0 0 0 1.5px var(--brand)}
   #shortcuts-panel button>svg{position:absolute;top:7px;right:7px;color:var(--brand)}
-  .toolbar .brand{font-size:1.18rem;gap:8px}
-  .mobile-logo img{width:31px;height:31px;border-radius:9px}
+  .toolbar .brand{--mark-size:31px}
   .toolbar-links .avatar{width:36px;height:36px;font-size:.85rem}
   .app-body:has(.in-session){--workout-bar-height:calc(128px + env(safe-area-inset-top,0px))}
   .app-body:has(.workout-rest-actions[data-workout=true],.workout-bar .resume){--workout-bar-height:calc(168px + env(safe-area-inset-top,0px))}
@@ -138,7 +137,7 @@
 @media(max-width:380px){
  .toolbar-links{gap:6px}
  .toolbar-links .save-status{flex-direction:column;gap:1px;font-size:.7rem}
- .toolbar .brand{font-size:1rem;gap:5px}
+ .toolbar .brand{--mark-size:27px}
  .nav-item{font-size:.68rem}
  .training-hero .button{font-size:.8rem;padding-inline:9px}
  .training-hero .actions{gap:6px}
