@@ -6,7 +6,7 @@ export const nav = (page: Page) => page.getByRole('navigation', {name:'Main'})
 export const heading = (page: Page, name: string) => page.getByRole('heading', {name, exact:true})
 export const handle = () => 'user_' + randomUUID().slice(0,8)
 
-export async function signIn(page: Page, request: APIRequestContext, name: string) {
+export async function signIn(page: Page, request: APIRequestContext, name: string, {showWelcome=false}={}) {
   const email = randomUUID() + '@example.test'
   const password = randomUUID()
   const account = await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-primochart/accounts', {
@@ -22,6 +22,7 @@ export async function signIn(page: Page, request: APIRequestContext, name: strin
   await button(page,'Sign in').click()
   await page.getByLabel('Display name').fill(name)
   await button(page,'Continue').click()
+  if (!showWelcome) await button(page,'Explore on my own').click()
   await expect(page.getByText('Saved to account')).toBeVisible()
   await expect(heading(page,'Active Challenges')).toHaveCount(0)
   return {email,password,uid:(await account.json()).localId as string}

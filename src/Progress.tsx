@@ -1,3 +1,4 @@
+import {PageTitle} from './PageTitle'
 import {useEffect, useMemo, useState} from 'react';
 import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
@@ -8,6 +9,8 @@ import {
 } from './reportData';
 import {ReportChart} from './ReportChart';
 import {WeeklyGoals} from './WeeklyGoals';
+import {WorkoutCalendar} from './WorkoutCalendar';
+import {useCalendar} from './CalendarProvider';
 import {DailyActivity} from './DailyActivity';
 import {ExerciseComparison} from './ExerciseComparison';
 import {PersonalRecords} from './PersonalRecords';
@@ -69,7 +72,7 @@ function DateInputs({from,to,change}:{from:string,to:string,change:(range:{from:
 
 export function ProgressDashboard(props:ScreenProps) {
   const {state,go} = props;
-  const end = today();
+  const {today:end} = useCalendar();
   const unit = state.settings.weightUnit;
   const lifts = useMemo(() => progressLifts(state,end),[state.workouts,state.exercises,unit,end]);
   const [request,compare] = useState<{id:string,metric:ProgressMetric}>();
@@ -87,9 +90,12 @@ export function ProgressDashboard(props:ScreenProps) {
     item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim())).sort((a,b) =>
       Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name));
   return <div className="progress-overview">
-    <h1>Progress</h1>
+    <PageTitle>Progress</PageTitle>
     <div className="progress-dashboard">
-      <WeeklyGoals {...props}/>
+      <div className="calendar-pair">
+        <WorkoutCalendar screen="progress" state={state} go={go}/>
+        <WeeklyGoals {...props} lifts={lifts}/>
+      </div>
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
       <PersonalRecords lifts={lifts} today={end} unit={unit} compare={compare}/>
     </div>

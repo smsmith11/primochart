@@ -21,6 +21,7 @@ test('the phone summary counts four sets, separates cardio and celebrates only n
   await button('Sign in').click()
   await page.getByLabel('Display name').fill('Avery')
   await button('Continue').click()
+  await button('Explore on my own').click()
 
   async function start(reps:string) {
     await button('Start workout').click()

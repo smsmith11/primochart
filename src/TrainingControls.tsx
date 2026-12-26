@@ -126,7 +126,7 @@ export function Reorder({ name, index, count, move }: {
     const list = source.parentElement!
     const sheet = grip.closest<HTMLElement>('.picker-options, dialog')
     const bar = document.querySelector('.tabbar')
-    const timer = document.querySelector('.workout-bar')
+    const toolbar = document.querySelector('.toolbar')
     const {pointerId, clientX:startX, clientY:startY} = event
     const listeners = new AbortController()
     const options = {signal:listeners.signal}
@@ -137,7 +137,8 @@ export function Reorder({ name, index, count, move }: {
       frame = 0
       const bounds = list.getBoundingClientRect()
       const modal = sheet?.getBoundingClientRect()
-      const top = modal?.top ?? timer?.getBoundingClientRect().bottom ?? 0
+      // Phone navigation stays pinned even when there is no workout draft.
+      const top = modal?.top ?? Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0)
       const bottom = modal?.bottom ?? (bar?.getBoundingClientRect().top || window.innerHeight)
       const inside = x >= bounds.left && x <= bounds.right && y >= top && y <= bottom
       let row: HTMLElement | undefined

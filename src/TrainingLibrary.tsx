@@ -1,3 +1,4 @@
+import {PageTitle} from './PageTitle'
 import { useId, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
 import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
@@ -285,7 +286,7 @@ export function ExerciseLibrary(props: ScreenProps) {
     void save({ ...state, settings }).catch(error => notify(error.message))
   }
   return <div className="stack training">
-    <div className="train-title"><h1>Exercises</h1><button className="button primary" onClick={() => setEditor({})}><Plus size={18} />New exercise</button></div>
+    <div className="train-title"><PageTitle>Exercises</PageTitle><button className="button primary" onClick={() => setEditor({})}><Plus size={18} />New exercise</button></div>
     <div className="train-filter"><SearchField query={query} setQuery={setQuery} />
       <select value={activeGroup} aria-label="Group" onChange={event => setGroup(event.target.value)}>
         <option value="">All groups</option>{state.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -551,7 +552,7 @@ export function Routines(props: ScreenProps) {
         <button className="button danger" onClick={() => setDeleting(current)}>Delete</button>
       </div>
     </> : <>
-      <div className="train-title"><h1>Routines</h1><button className="button primary" onClick={() => setMode('new')}><Plus size={17} />New routine</button></div>
+      <div className="train-title"><PageTitle>Routines</PageTitle><button className="button primary" onClick={() => setMode('new')}><Plus size={17} />New routine</button></div>
       {!folders.length && <p className="card">Create a routine to start your favorite workouts faster.</p>}
       {folders.map(folder => <section className="card train-list" key={folder}>
         <h2 className="train-label"><Folder size={18} />{folder || 'Unfiled'}</h2>

@@ -2,11 +2,14 @@ import './shell.css'
 import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {AccessFrame, Brand, Launch, Welcome} from './Access'
 import {signOut, type Account} from './auth'
-import {Activity, ChartNoAxesCombined, CircleCheck, Clock3, Dumbbell, FolderOpen, House, Plus, Settings as Gear} from 'lucide-react'
+import {ArrowLeft, ChartNoAxesCombined, CircleCheck, CircleHelp, Clock3, Dumbbell, House, Plus, Settings as Gear} from 'lucide-react'
 import {exportLog, RepairLog} from './Data'
 import {useLog} from './useLog'
 import {useSocial} from './useSocial'
-import {ArrowLeft, Trophy, Users} from 'lucide-react'
+import {Shortcuts, shortcuts} from './Shortcuts'
+import {PageTitle, TipContext} from './PageTitle'
+import {useTutorial} from './Tutorial'
+import {CalendarProvider} from './CalendarProvider'
 import {Home} from './Home'
 import {Avatar, SecurityForm, Settings} from './Settings'
 import {DraftRecovery} from './DraftRecovery'
@@ -32,8 +35,7 @@ const primary = [
   ['home','Home',House], ['exercises','Exercises',Dumbbell], ['workout','Workout',Plus],
   ['history','History',Clock3], ['progress','Progress',ChartNoAxesCombined]
 ] as const
-const other = [['routines','Routines',FolderOpen],['cardio','Cardio',Activity],
-  ['challenges','Challenges',Trophy],['friends','Friends',Users],['settings','Settings',Gear]] as const
+const other = [...shortcuts,['settings','Settings',Gear]] as const
 type Route = {tab:Tab,id?:string,restoreY?:number}
 const first:Route={tab:'home'}
 
@@ -48,7 +50,7 @@ function RouteScroll({route}:{route:Route}) {
   return null
 }
 
-function Workspace({account,log,store}:{account:Account,log:ScreenProps['state'],store:ReturnType<typeof useLog>}) {
+function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenProps['state'],store:ReturnType<typeof useLog>,firstSetup:boolean}) {
   const [cardio,setCardio]=useState<CardioRequest>()
   const [route,setRoute]=useState<Route>(first)
   const [notice,setNotice]=useState('')
@@ -64,6 +66,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   const position = useRef(0)
   const visits = useRef([newVisit()])
   const {tab,id}=route
+  const label=tab==='help'?'Help & Tutorials':[...primary,...other].find(([value])=>value===tab)?.[1] || 'Home'
   const hasDraft=useRef(false)
   hasDraft.current=!!log.draft
   const [displayedVersion,setDisplayedVersion]=useState(workoutVersion)
@@ -119,8 +122,8 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   },[session])
   useEffect(()=>{
     content.current?.focus({preventScroll:true})
-    document.title=([...primary,...other].find(([value])=>value===tab)?.[1] || 'Home')+' · Liftfolio'
-  },[tab,id])
+    document.title=label+' · Liftfolio'
+  },[label,id])
   useEffect(()=>{
     if(remoteVersion)notify('Workout log updated from another device.')
   },[remoteVersion,notify])
@@ -146,6 +149,14 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
     if(history.state?.session===session && history.state.depth)history.back()
     else go('home')
   }
+  function home() {
+    if (tab!=='home') return go('home')
+    const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({top:0,behavior:reduce?'instant':'smooth'})
+    content.current?.focus({preventScroll:true})
+  }
+  const logoProps={onClick:home,'aria-label':tab==='home'?'Liftfolio, scroll Home to the top':'Liftfolio, go to Home'}
+  const tutorial=useTutorial({uid:account.uid,tab,go,back,home,firstSetup,hasDraft:!!log.draft})
   useLayoutEffect(()=>{ manage(undefined) },[route,log.datasetId,resetVersion])
   useEffect(()=>{ setDeletion(undefined) },[log.datasetId,resetVersion])
   async function saveDeletion(next:Log, reason:string) {
@@ -176,30 +187,31 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to content</a>
     <aside className="sidebar">
-      <button className="brand-link" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
+      <button className="brand-link" {...logoProps}><Brand/></button>
       <nav aria-label="Main">{primary.map(nav)}<hr/>{other.map(nav)}</nav>
+      <button className="nav-item sidebar-help" aria-current={tab==='help'?'page':undefined}
+        onClick={tutorial.openHelp}><CircleHelp size={17} aria-hidden="true"/>Help &amp; Tutorials</button>
     </aside>
     <div className="app-body">
       <header className={draft?'toolbar in-session':'toolbar'}>
         <div className="toolbar-links">
-          <button className="mobile-logo" onClick={()=>go('home')} aria-label="Liftfolio home"><Brand/></button>
-          {!draft && status}
-          <button className="mobile-challenges" aria-label="Challenges" aria-current={tab==='challenges'?'page':undefined}
-            onClick={()=>go('challenges')}><Trophy size={21}/></button>
+          <button className="mobile-logo" {...logoProps}><Brand/></button>
+          {status}
+          <Shortcuts tab={tab} go={go}/>
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
         {draft && <WorkoutBar draft={draft} restSeconds={restSeconds}
           editingRest={editingRest} setEditingRest={setEditingRest}
           controlTimer={controlTimer} showRestActions={tab==='workout'}
-          resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}>
-          {status}
-        </WorkoutBar>}
+          resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}/>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing Liftfolio.</p>}
       {deletion && deletion.undo.datasetId===log.datasetId && <DeletionRecovery {...props} key={deletion.key}
         undo={deletion.undo} dismiss={()=>setDeletion(undefined)} notice={!!notice}/>}
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
           explicit conflict discard resets ordinary forms. */}
+      <CalendarProvider>
+      <TipContext.Provider value={{label,show:tutorial.showTip}}>
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
@@ -210,20 +222,24 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
           tab==='challenges'||tab==='friends'?
             social.error || !social.profile ? <div className="stack">
               <button className="text-link" onClick={back}><ArrowLeft size={18}/>Back</button>
-              <h1>{tab==='friends'?'Friends':'Challenges'}</h1>
+              <PageTitle>{label}</PageTitle>
               {social.error ? <section className="card stack"><p className="problem" role="alert">{social.error}</p>
                 <button className="button" onClick={social.retry}>Retry</button></section>
               : social.loading ? <p role="status">Loading profile…</p> : <SocialSetup social={social}/>}
             </div> : tab==='friends' ? <Friends social={social} back={back} challenges={()=>go('challenges')}/>
             : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
                 open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')} cardio={()=>go('cardio')}/> :
-          tab==='settings'?<Settings {...props} account={account} saving={saving}/>:
+          tab==='help'?tutorial.page:
+          tab==='settings'?<Settings {...props} account={account} saving={saving}
+            openHelp={tutorial.openHelp} showWelcome={tutorial.welcome}/>:
           tab==='history'||tab==='progress'?<Reports {...props}/>:
           <Training key={tab+':'+(id||'')} {...props} openCardio={setCardio}/>}
         <RouteScroll route={route}/>
         </VisitContext.Provider>
         </Suspense>
       </main>
+      </TipContext.Provider>
+      </CalendarProvider>
     </div>
     <nav className="tabbar" aria-label="Main">{primary.map(nav)}</nav>
     {actions && <Suspense fallback={<span className="toast" role="status">Opening actions…</span>}>
@@ -234,6 +250,7 @@ function Workspace({account,log,store}:{account:Account,log:ScreenProps['state']
       <WorkoutCardio {...props} request={cardio} close={()=>setCardio(undefined)}/>
     </Suspense>}
     <RestAlarm draft={draft} sound={log.settings.sound} notify={notify}/>
+    {tutorial.overlay}
     {notice && <div className="toast" role="status"><CircleCheck size={19}/>{notice}</div>}
   </div>
 }
@@ -252,6 +269,7 @@ function SyncDialog({children}:{children:ReactNode}) {
 
 export default function PrivateApp({account}:{account:Account}) {
   const store=useLog(account.uid)
+  const setupUid=useRef<string | null>(null)
   const {log,save,failure}=store
   useEffect(()=>{
     const theme=log?.settings.appearance
@@ -273,9 +291,12 @@ export default function PrivateApp({account}:{account:Account}) {
   </>
   if(failure && (!log?.settings.onboarded || failure.closing || failure.confirmedAction))return <AccessFrame>{problem}</AccessFrame>
   if(!log)return <Launch><span role="status">Loading your workouts…</span></Launch>
-  if(!log.settings.onboarded)return <Welcome account={account} state={log} save={save}/>
+  if(!log.settings.onboarded)return <Welcome account={account} state={log} save={next=>{
+    setupUid.current=account.uid
+    return save(next)
+  }}/>
   return <DraftRecovery uid={account.uid} log={log} save={save} saving={store.saving}>
-    <Workspace key={account.uid} account={account} store={store} log={log}/>
+    <Workspace key={account.uid} account={account} store={store} log={log} firstSetup={setupUid.current===account.uid}/>
     {problem && <SyncDialog>{problem}</SyncDialog>}
   </DraftRecovery>
 }

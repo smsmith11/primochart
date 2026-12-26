@@ -1,5 +1,5 @@
 import {useState, useRef, type FormEvent} from 'react'
-import {ChevronRight, CircleCheck, LogOut, Settings2, ShieldCheck, UserRound} from 'lucide-react'
+import {BookOpen, ChevronLeft, ChevronRight, CircleCheck, House, LogOut, Settings2, ShieldCheck, Sparkles, UserRound} from 'lucide-react'
 import {type Account, changeEmail, changePassword, errorMessage, signOut} from './auth'
 import {deleteAccount} from './cloud'
 import {Data, download, exportLog} from './Data'
@@ -104,7 +104,7 @@ function profileValues(settings:Log):Log {
   }
 }
 
-type Props=ScreenProps & {account:Account,saving:boolean}
+type Props=ScreenProps & {account:Account,saving:boolean,openHelp:()=>void,showWelcome:()=>void}
 export function Settings(props:Props) {
   const {state,save,account,notify,saving}=props
   const settings=state.settings
@@ -153,11 +153,21 @@ export function Settings(props:Props) {
     setModal(key)
   }}>{titles[key]}<ChevronRight size={18}/></button>
   return <div className="stack preferences">
-    <h1>Settings</h1>
+    <div className="page-title">
+      <button className="settings-back" onClick={props.back} aria-label="Back"><ChevronLeft size={22}/></button>
+      <h1>Settings</h1>
+    </div>
     <section className="card"><div className="profile-row"><Avatar settings={settings}/><span><h2>{settings.name}</h2><small>{account.email}</small></span>
       <button className="button" disabled={saving} onClick={()=>signOut().catch(e=>notify(errorMessage(e)))}><LogOut/>Sign out</button></div>
       {item('preferences')}
       {item('reminder')}
+    </section>
+    <section className="card settings-tutorials">
+      <button className="list-link" onClick={props.openHelp} aria-label="Help & Tutorials" aria-describedby="help-description">
+        <BookOpen size={20}/><span>Help &amp; Tutorials<small id="help-description">Take the tour or browse topics</small></span><ChevronRight size={18}/>
+      </button>
+      <button className="list-link" onClick={props.showWelcome}><Sparkles size={20}/><span>Welcome screen</span><ChevronRight size={18}/></button>
+      <button className="list-link" onClick={()=>props.go('home')}><House size={20}/><span>Back to Home</span><ChevronRight size={18}/></button>
     </section>
     <section className="card"><h2><ShieldCheck/>Account security</h2>
       <p className="verified"><CircleCheck size={16}/> Email verified</p>

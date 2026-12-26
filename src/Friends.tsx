@@ -1,3 +1,4 @@
+import {PageTitle} from './PageTitle'
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Ellipsis, LockKeyhole, Search, Trophy, UserRound, UserRoundPlus, Users } from 'lucide-react'
 import { Confirm, Sheet } from './TrainingControls'
@@ -182,7 +183,7 @@ export function Friends({social,back,challenges}:{social:Social,back:()=>void,ch
       <button className="text-link" onClick={challenges}><Trophy size={18} aria-hidden="true"/>Challenges</button>
     </div>
     <div className="train-title">
-      <h1>Friends</h1>
+      <PageTitle>Friends</PageTitle>
       <button className="button primary" onClick={()=>setPanel('find')} aria-haspopup="dialog">
         <UserRoundPlus aria-hidden="true"/>Find friends</button>
     </div>

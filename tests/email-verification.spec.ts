@@ -94,6 +94,7 @@ test('opening the verification link goes straight to setup and saves preferences
   await page.getByRole('combobox',{name:'Distance'}).selectOption('km')
   await page.getByRole('combobox',{name:'Appearance'}).selectOption('dark')
   await button(page,'Continue').click()
+  await button(page,'Explore on my own').click()
   await expect(page.getByRole('heading',{name:/, Rory$/})).toBeVisible()
   await expect(page.locator('.save-status[data-state="Saved"]')).toBeVisible()
   // Reopening a used link must keep an existing member's saved profile.
@@ -116,6 +117,7 @@ test('opening the link in a second tab also advances the original signup tab',as
   await setupVisible(page)
   await page.getByLabel('Display name').fill('Frankie')
   await button(page,'Continue').click()
+  await button(page,'Explore on my own').click()
   for (const tab of [page,second]) {
     await tab.bringToFront()
     await expect(tab.getByRole('heading',{name:/, Frankie$/})).toBeVisible()

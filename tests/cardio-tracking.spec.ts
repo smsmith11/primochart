@@ -101,6 +101,7 @@ test.beforeEach(async ({ page, request }) => {
   await button(page, 'Sign in').click()
   await page.getByLabel('Display name').fill('Ella')
   await button(page, 'Continue').click()
+  await button(page, 'Explore on my own').click()
   await expect(page.getByRole('heading', { name: /, Ella$/ })).toBeVisible()
 })
 
@@ -194,7 +195,7 @@ test('discarding a workout remotely lets the phone finish GPS and save the run s
   await button(page, 'Save separately').click()
   await expect(sheet).toHaveCount(0)
   await expect(button(page, 'Start workout')).toBeVisible()
-  await expect(other.getByRole('button', { name: /^Running/ })).toBeVisible()
+  await expect(other.locator('.home-recent').getByRole('button', { name: /^Running/ })).toBeVisible()
   const { data } = JSON.parse(await downloadBackup(page))
   expect(data.draft).toBeNull()
   expect(data.workouts).toEqual([])

@@ -23,6 +23,7 @@ test('cardio presets sync, start blank on both entry paths and can be removed wi
   await button('Sign in').click()
   await page.getByLabel('Display name').fill('Avery')
   await button('Continue').click()
+  await button('Explore on my own').click()
   await button('Log cardio').click()
   await page.getByRole('button', {name:/^Running/}).click()
   await environment.selectOption('Treadmill')

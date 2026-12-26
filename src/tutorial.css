@@ -1,0 +1,120 @@
+.tutorial-page{max-width:860px;margin:auto}
+.tutorial-page>.page-title{justify-content:flex-start;gap:0}
+.tutorial-page>.page-title button{margin-left:-12px}
+.tutorial-page>.page-title svg{width:22px;height:22px}
+.tutorial-start{display:grid;gap:13px;background:linear-gradient(120deg,var(--tint),var(--panel))}
+.tutorial-start .row>svg{color:var(--brand)}
+.tutorial-start h2{font-size:19px}
+.tutorial-start p{font-size:13px;color:var(--muted)}
+.tutorial-start .button{min-height:41px;padding:9px 15px;gap:7px;font-size:14px}
+.tutorial-start .button svg{width:15px;height:15px}
+.tutorial-page section+section h2{font-size:15px;margin:2px 0 10px}
+.tutorial-topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+.tutorial-topics button{
+  display:flex;align-items:center;text-align:left;gap:10px;padding:13px 11px;min-height:58px;
+  border-radius:9px;border:1px solid var(--border);background:var(--panel);
+  font-size:13px;line-height:1.25;letter-spacing:-.012em;font-weight:600;overflow-wrap:anywhere;
+}
+.tutorial-topics button>svg{margin-left:auto}
+.tutorial-topics button>span{
+  display:grid;place-items:center;width:32px;height:32px;border-radius:50%;
+  flex:none;color:var(--brand);background:var(--tint)
+}
+.tutorial-page>.list-link{font-size:14px;padding-block:8px;min-height:36px}
+.tutorial-page>.row button{font-size:13px}
+
+.tutorial-overlay{
+  --raised:light-dark(#fff,#1b2639);
+  --shade:rgb(3 10 26 / 47%);
+  position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;background:none;border:0;box-shadow:none;overflow:hidden;overscroll-behavior:contain
+}
+.tutorial-overlay[open]{display:grid;place-items:center}
+.tutorial-overlay::backdrop{background:none;backdrop-filter:none}
+.tutorial-veil{position:absolute;inset:0;overflow:hidden}
+.tutorial-veil:has([hidden]){background:var(--shade)}
+.tutorial-focus{
+  position:absolute;border-radius:16px;
+  box-shadow:0 0 0 3px var(--bg),0 0 0 6px #4586fb,0 0 28px #3277ed45,0 0 0 150vmax var(--shade)
+}
+.tutorial-logo{position:absolute;border-radius:9px}
+.tutorial-float{
+  position:relative;max-width:calc(100% - 28px);max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  font-size:14px;line-height:1.42;font-weight:450;letter-spacing:-.012em;
+  border-radius:18px;box-shadow:0 16px 52px #030b2240;background:var(--raised);border:1px solid var(--border)
+}
+.tutorial-float p{color:var(--muted);font-size:13px;letter-spacing:0;line-height:1.45}
+.tutorial-float button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;
+  color:var(--muted);border-radius:9px;padding:4px 6px;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:inherit
+}
+.tutorial-float button.primary{background:var(--action);color:#fff;border-radius:10px;font-weight:630}
+.tutorial-float .tutorial-close{padding:3px;min-width:34px}
+.tutorial-center{padding:25px 28px 20px;width:410px;text-align:center;overflow:auto;overscroll-behavior:contain}
+.tutorial-center h1{font-size:26px;margin-bottom:11px;line-height:1.15}
+.tutorial-center p{font-size:14px;line-height:1.5;max-width:305px;margin:0 auto 16px}
+.tutorial-center button:not(.tutorial-close){width:100%}
+.tutorial-center .primary{min-height:45px;font-size:15px}
+.tutorial-center .primary+button{margin-top:8px}
+.tutorial-center .text-link{color:var(--brand)}
+.tutorial-center .tutorial-close{position:absolute;right:10px;top:10px}
+.tutorial-art{display:block;width:216px;max-width:95%;height:auto;margin:-4px auto 10px;pointer-events:none}
+.tutorial-duration{
+  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  margin:3px 0 18px;color:var(--muted);font-size:12px;font-weight:570
+}
+.tutorial-check{
+  display:grid;place-items:center;margin:3px auto 17px;width:72px;height:72px;border-radius:50%;
+  color:var(--success);background:color-mix(in srgb,var(--success) 12%,var(--panel))
+}
+.tutorial-coach{width:318px;padding:17px 18px}
+.tutorial-coach[data-side]{position:absolute}
+.tutorial-coach[data-side]::after{content:'';position:absolute;background:var(--raised);width:15px;height:15px;transform:rotate(45deg)}
+.tutorial-coach[data-side=below]::after{left:calc(var(--pin) - 7px);top:-7px}
+.tutorial-coach[data-side=above]::after{left:calc(var(--pin) - 7px);bottom:-7px}
+.tutorial-coach[data-side=right]::after{top:calc(var(--pin) - 7px);left:-7px}
+.tutorial-coach[data-side=left]::after{top:calc(var(--pin) - 7px);right:-7px}
+.tutorial-coach h2{font-size:19px;margin:12px 0 5px;line-height:1.25}
+.tutorial-caption{font-size:12px;font-weight:650;color:var(--brand)}
+.tutorial-caption span{display:inline-flex;align-items:center;gap:10px}
+.tutorial-caption button{min-height:32px;font-size:12px}
+.tutorial-steps{display:flex;gap:4px;margin-top:6px}
+.tutorial-steps i{height:4px;border-radius:4px;flex:1;background:var(--border)}
+.tutorial-steps i.current{background:var(--brand)}
+.tutorial-steps i.past{background:var(--action)}
+.tutorial-controls{margin-top:14px;gap:4px}
+.tutorial-controls button{min-height:36px;padding:7px 10px;color:var(--brand)}
+.tutorial-controls .primary{min-width:103px;max-width:72%}
+.tutorial-controls button:first-child{padding-left:1px}
+@media(hover:hover){
+  .tutorial-topics button:hover,.tutorial-float button:hover{background:var(--tint)}
+  .tutorial-float button.primary:hover{background:#124acc}
+}
+@media(max-width:680px){
+  .tutorial-page{gap:12px}
+  .tutorial-start{gap:9px;padding:13px}
+  .tutorial-start .actions{gap:6px}
+  .tutorial-start .button{font-size:13px;min-height:38px;padding:7px 11px}
+  .tutorial-start .text-link{font-size:12px}
+  .tutorial-topics{gap:7px}
+  .tutorial-topics button{gap:7px;min-height:51px;font-size:12px;padding:7px}
+  .tutorial-topics button>svg{display:none}
+  .tutorial-topics button>span{width:26px;height:26px}
+  .tutorial-center{padding:22px 18px 15px}
+  .tutorial-center h1{font-size:23px}
+  .tutorial-art{width:190px}
+  .tutorial-coach{padding:13px 15px;border-radius:15px}
+  .tutorial-coach h2{font-size:17px;margin-top:9px}
+  .tutorial-controls{margin-top:9px}
+}
+@media(max-width:361px){
+  .tutorial-topics button{padding:6px;gap:5px}
+  .tutorial-topics button>span{display:none}
+  .tutorial-controls button{padding-inline:7px}
+}
+@media(max-height:300px){.tutorial-coach{overflow:auto}}
+@media(pointer:coarse){.tutorial-caption button{min-height:38px}}
+@media(prefers-reduced-motion:no-preference){
+  .tutorial-float{animation:tutorial-show .17s ease-out}
+  @keyframes tutorial-show{from{opacity:0}to{opacity:1}}
+}

@@ -1,3 +1,4 @@
+import {PageTitle} from './PageTitle'
 import { useState, type FormEvent } from 'react'
 import {
   ArrowLeft, CalendarCheck, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
@@ -173,7 +174,7 @@ export function Challenges(props: Props) {
     <div className="row"><Back back={back}/><button className="text-link" onClick={friends}><Users size={17}/> Friends
       {social.contacts.some(p=>p.status==='received') && <span className="challenge-badge" aria-hidden="true">!</span>}
     </button></div>
-    <header className="row challenge-wrap"><h1>Challenges</h1>
+    <header className="row challenge-wrap"><PageTitle>Challenges</PageTitle>
       <button className="button primary" onClick={() => open('new')}><Plus/>New challenge</button>
     </header>
     <div className="train-segment" role="group" aria-label="Show challenges">

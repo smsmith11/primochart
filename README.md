@@ -2,9 +2,15 @@
 
 Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
+## Finding your way around
+
+First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** to start, resume or replay the tour, or **Welcome screen** to see the introduction again. Tour progress stays in this browser for the signed-in account. Page tips close in place and never require a practice workout.
+
+Tap the four squares beside your profile on a phone to open Routines, Cardio, Challenges or Friends. The five bottom tabs stay in place. On desktop, use the sidebar. Select the Liftfolio logo to go Home or scroll Home to the top. Your draft and running clocks stay intact.
+
 ## Friends and Challenges
 
-Use **Challenges** in the sidebar, or tap the trophy at the top of the phone screen. Create an optional social profile. Friend requests start off. Turn on **Allow friend requests** to let someone find your exact username. Anyone with a verified account can request a connection if they know that username. Open **Friends** to search, accept or decline requests, edit your profile, remove a friend or block someone.
+Use **Challenges** in the sidebar, or open the four-square menu on your phone and tap **Challenges**. Create an optional social profile. Friend requests start off. Turn on **Allow friend requests** to let someone find your exact username. Anyone with a verified account can request a connection if they know that username. Open **Friends** to search, accept or decline requests, edit your profile, remove a friend or block someone.
 
 Choose **New challenge** and invite friends. Competition, individual accountability, a shared goal and two or three opposing teams are supported. Up to six people can participate for up to 90 days. Select training days, total reps, weight lifted, cardio minutes, steps or heart rate. Reps and weight can be filtered by exercise names. The organizer can edit the name and goal, shorten the date range, manage members, end or cancel the event and start a rematch.
 
@@ -125,15 +131,15 @@ If Liftfolio cannot read a damaged log at startup, a verified owner can review a
 
 ## Browse workouts and adjust rest
 
-On Home, select **This Week** to switch to a month or year. Use the arrows to move back and forward or choose an earlier year directly. Select a month to see its days, then a day to see the activities. Strength sessions with attached cardio count as one workout, and their cardio minutes still count toward the total.
+Choose **Week**, **Month** or **Year** on Home or Progress. These pages share a date and view, and the weekly goals follow that date. History opens in Month view. Pick a day to filter sessions or choose **Show all dates**. Use the arrows to move back and forward or choose an earlier year directly. Select a month to see its days, then a day to see the activities. Strength sessions with attached cardio count as one workout, and their cardio minutes still count toward the total.
 
-In the workout bar, tap the time under **Rest** to choose a preset or enter minutes and seconds. Set the next rest without starting it, start immediately or adjust a countdown in progress. Check **Use as my default rest time** to change future rests too. The separate play and pause controls operate independently of the workout clock.
+Opening Workout leaves the clock stopped. Tap the workout timer to start, pause or resume. The timers stay at the top as you move between screens. On Workout, use **−15s**, **Reset rest** or **+15s** for quick adjustments. In the workout bar, tap the time under **Rest** to choose a preset or enter minutes and seconds. Set the next rest without starting it, start immediately or adjust a countdown in progress. Check **Use as my default rest time** to change future rests too. The separate play and pause controls operate independently of the workout clock.
 
 **Discard Workout** asks for confirmation before removing an unfinished workout. **Keep workout** returns to your entries.
 
 ## Track progress
 
-**Progress** starts with weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.
+**Progress** shows your calendar, weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.
 
 Select two tracked exercises and choose weight, reps, volume or assistance. The 4, 8 and 12 week views use the preferred weight unit. Tap or drag across the chart to inspect a week. Missing weeks appear as gaps. A lower assistance value is an improvement.
 

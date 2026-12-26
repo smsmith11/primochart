@@ -1,65 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Activity, CalendarDays, CalendarFold, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Activity, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react'
 import { formatDuration } from '../domain.js'
-import { activityDays, firstYear, monthDates, moveMonths, type CalendarDay } from './calendarData'
+import { activityDays, calendarViews, calendarYears, monthlyCounts, monthDates, moveMonths, type CalendarDay, type CalendarView } from './calendarData'
+import { useCalendar } from './CalendarProvider'
 import { cardioStats, entryTotals, latestFirst, offsetDay, periodSummary, shortDate, weekdayIndex, weekStart } from './reportData'
 import type { Log, ScreenProps } from './types'
 import './calendar.css'
-import { useVisitState } from './visit'
 
-const views = {Week:CalendarRange, Month:CalendarDays, Year:CalendarFold}
-type View = keyof typeof views
 const weekdays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const fullDate = new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeZone:'UTC'})
-
-function ViewPicker({view, date, today, change}:{
-  view:View, date:string, today:string, change:(view:View)=>void
-}) {
-  const [open,setOpen]=useState(false)
-  const picker=useRef<HTMLDivElement>(null)
-  const trigger=useRef<HTMLButtonElement>(null)
-  const id=useId()
-  function label(period:View) {
-    const current=period==='Week' ? weekStart(date)===weekStart(today)
-      : period==='Month' ? date.slice(0,7)===today.slice(0,7) : date.slice(0,4)===today.slice(0,4)
-    return (current?'This ':'')+period
-  }
-  function close() {
-    setOpen(false)
-    trigger.current?.focus({preventScroll:true})
-  }
-  useEffect(()=>{
-    if (!open) return
-    function outside(event:Event) {
-      if (!picker.current?.contains(event.target as Node)) setOpen(false)
-    }
-    // WebKit doesn't always focus a button on tap.
-    function escape(event:KeyboardEvent) {
-      if (event.key==='Escape') close()
-    }
-    document.addEventListener('pointerdown',outside)
-    document.addEventListener('focusin',outside)
-    document.addEventListener('keydown',escape)
-    return ()=>{
-      document.removeEventListener('pointerdown',outside)
-      document.removeEventListener('focusin',outside)
-      document.removeEventListener('keydown',escape)
-    }
-  },[open])
-  return <div className="cal-picker" ref={picker}>
-    <h2><button ref={trigger} aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)}>
-      {label(view)}<ChevronDown/>
-    </button></h2>
-    <div id={id} className="cal-menu" role="group" aria-label="Calendar view" hidden={!open}>
-      {(Object.keys(views) as View[]).map(period=>{
-        const Icon=views[period]
-        return <button key={period} aria-pressed={view===period} onClick={()=>{change(period);close()}}>
-          <Icon size={18}/>{label(period)}{period===view && <Check size={18}/>}
-        </button>
-      })}
-    </div>
-  </div>
-}
+const short=(date:string)=>shortDate(date,{month:'short',day:'numeric'})
+const dayLabel=(date:string)=>shortDate(date,{weekday:'short',month:'short',day:'numeric'})
+const workoutCount=(n:number)=>n+(n===1?' workout':' workouts')
+const exerciseCount=(n:number)=>n+(n===1?' exercise':' exercises')
 
 function markers(day?:CalendarDay) {
   let strength=false, cardio=false
@@ -72,28 +25,6 @@ function markers(day?:CalendarDay) {
     }
   }
   return strength && cardio ? 'both' : strength ? 'strength' : cardio ? 'cardio' : ''
-}
-
-function YearGrid({year,today,days,select}:{
-  year:string,today:string,days:Map<string,CalendarDay>,select:(date:string)=>void
-}) {
-  return <div className="cal-months">
-    {Array.from({length:12},(_,i)=>{
-      const month=year+'-'+String(i+1).padStart(2,'0')
-      const dates=monthDates(month)
-      const count=dates.reduce((total,date)=>total+(days.get(date)?.sessions ?? 0),0)
-      const current=today.startsWith(month)
-      return <button key={month} disabled={dates[0]>today} aria-current={current?'date':undefined}
-        aria-label={shortDate(dates[0],{month:'long',year:'numeric'})+', '+count+(count===1?' workout':' workouts')}
-        onClick={()=>select(current?today:dates[0])}>
-        <span>{shortDate(dates[0],{month:'short'})}<small>{count}</small></span>
-        <span className="cal-mini" aria-hidden="true">
-          {dates.map((date,n)=><i key={date} className={markers(days.get(date))}
-            style={n===0 ? {gridColumnStart:weekdayIndex(date)+1} : undefined}/>)}
-        </span>
-      </button>
-    })}
-  </div>
 }
 
 const duration=(n:number)=>n%60 ? formatDuration(n) : n/60+' min'
@@ -130,85 +61,193 @@ function DayDetails({date,day,state,close}:{date:string,day?:CalendarDay,state:L
   </section>
 }
 
-type Props = Pick<ScreenProps,'state'|'go'> & {today:string}
-export function WorkoutCalendar({state,today,go}:Props) {
-  const [view,setView]=useVisitState<View>('calendarView','Week')
-  const [anchor,setAnchor]=useVisitState<string>('calendarAnchor','')
-  const [showDay,setShowDay]=useVisitState<boolean>('calendarDay',false)
+function daySummary(date:string,day?:CalendarDay) {
+  if (!day) return short(date)+' · No workout'
+  if (day.sessions>1) return short(date)+' · '+workoutCount(day.sessions)
+  const item=day.items[0]
+  return item.name+' · '+(item.entries?.length ? exerciseCount(item.entries.length) : duration(item.duration))
+}
+
+function periodTitle(view:CalendarView,date:string,today:string,start:string,end:string) {
+  if (view==='Year') return date.slice(0,4)
+  if (view==='Month') return shortDate(date,{month:'long',year:'numeric'})
+  if (start.slice(0,4)!==end.slice(0,4)) return shortDate(start)+' – '+shortDate(end)
+  const range=short(start)+'–'+(start.slice(0,7)===end.slice(0,7)?Number(end.slice(-2)):short(end))
+  return date.slice(0,4)===today.slice(0,4) ? range : range+', '+date.slice(0,4)
+}
+
+type Props = Pick<ScreenProps,'state'|'go'> & (
+  {screen:'home'|'progress'} |
+  {screen:'history', days:Map<string,CalendarDay>, select:(date:string)=>void}
+)
+
+export function WorkoutCalendar(props:Props) {
+  const {screen,state,go}=props
+  const selection=useCalendar()
+  const {date,today}=selection
+  const [historyView,setHistoryView]=useState<CalendarView>('Month')
+  const [details,showDetails]=useState(false)
   const selectedButton=useRef<HTMLButtonElement>(null)
+  const focusDate=useRef(false)
+  const history=screen==='history'
+  const view=history ? historyView : selection.view
+  const changeView=history ? setHistoryView : selection.changeView
+  const select=history ? props.select : selection.select
   const week=view==='Week'
-  const date=anchor || today
   const year=date.slice(0,4)
   const month=date.slice(0,7)
-  const thisYear=Number(today.slice(0,4))
-  const oldest=useMemo(()=>firstYear(today,state.workouts,state.cardio),[state.workouts,state.cardio,today])
-  const earliest=String(oldest).padStart(4,'0')+'-01-01'
+  const years=useMemo(()=>calendarYears(state.workouts,state.cardio),[state.workouts,state.cardio])
   const monday=weekStart(date)
   const dates=week ? Array.from({length:7},(_,n)=>offsetDay(monday,n)) : monthDates(month)
   const start=view==='Year'?year+'-01-01':dates[0]
   const end=view==='Year'?year+'-12-31':dates[dates.length-1]
-  const last=end>today?today:end
-  const days=useMemo(()=>activityDays(state.workouts,state.cardio,start,last),[state.workouts,state.cardio,start,last])
-  const summary=useMemo(()=>periodSummary(state,start,last),[state,start,last])
-  const totals=[[summary.sessions,'Workouts'],[summary.sets,'Sets'],[Math.round(summary.cardioDuration/60),'Cardio min']] as const
-  const short=(day:string)=>shortDate(day,{month:'short',day:'numeric'})
-  const title=week ? short(start)+'–'+(start.slice(0,7)===end.slice(0,7)?Number(end.slice(-2)):short(end))
-    : view==='Month'?shortDate(date,{month:'long'}):''
+  const filtered=history ? props.days : undefined
+  const days=useMemo(()=>filtered ?? activityDays(state.workouts,state.cardio,start,end),
+    [filtered,state.workouts,state.cardio,start,end])
+  const counts=view==='Year'?monthlyCounts(days,year):[]
+  const title=periodTitle(view,date,today,start,end)
+  const summary=view==='Year' ? workoutCount(counts.reduce((n,value)=>n+value,0))+' in '+year : daySummary(date,days.get(date))
+  const target=screen==='home'?'Progress':'History'
 
-  function navigate(day:string, period=view) {
-    setAnchor(day>=today?'':day<earliest?earliest:day)
-    setView(period)
-    setShowDay(false)
+  function navigate(day:string,period=view) {
+    select(day)
+    changeView(period)
+    showDetails(false)
   }
   function step(by:number) {
-    navigate(week?offsetDay(date,by*7):moveMonths(date,by*(view==='Year'?12:1)))
+    return week?offsetDay(date,by*7):moveMonths(date,by*(view==='Year'?12:1))
   }
+  const inRange=(day:string)=>Number(day.slice(0,4))>=years.first && Number(day.slice(0,4))<=years.last
+  useLayoutEffect(()=>{
+    if (focusDate.current) selectedButton.current?.focus({preventScroll:true})
+    focusDate.current=false
+  },[view])
 
-  return <section className="card home-calendar" aria-label="Workout calendar" data-view={view}>
-    <div className="row">
-      <ViewPicker view={view} date={date} today={today} change={period=>navigate(date,period)}/>
-      {date===today ? <button className="text-link" onClick={()=>go('progress')}>Progress <ChevronRight size={16}/></button>
-        : <button className="text-link" onClick={()=>navigate(today)}>Today</button>}
+  return <section className="card home-calendar" aria-label={screen==='home'?'Workout calendar':history?'History calendar':'Progress calendar'}
+    data-view={view} data-tour={screen+'-calendar'}>
+    <div className="cal-tools">
+      <div className="cal-views" role="group" aria-label="Calendar view">
+        {calendarViews.map(period=><button key={period} aria-pressed={view===period}
+          onClick={()=>{changeView(period);showDetails(false)}}>{period}</button>)}
+      </div>
+      <button className="text-link" onClick={()=>navigate(today,view==='Year'?'Month':view)}>Today</button>
     </div>
     <div className="cal-nav">
-      <button className="icon-button" aria-label={'Previous '+view.toLowerCase()} disabled={start<=earliest} onClick={()=>step(-1)}><ChevronLeft/></button>
-      <div>{title}
-        <span className="cal-year">{year}<ChevronDown size={15}/>
-          <select aria-label="Choose year" value={year} onChange={e=>navigate(moveMonths(date,(Number(e.target.value)-Number(year))*12))}>
-            {Array.from({length:thisYear-oldest+1},(_,i)=><option key={i}>{String(thisYear-i).padStart(4,'0')}</option>)}
-          </select>
-        </span>
-      </div>
-      <button className="icon-button" aria-label={'Next '+view.toLowerCase()} disabled={end>=today} onClick={()=>step(1)}><ChevronRight/></button>
+      <button aria-label={'Previous '+view.toLowerCase()} disabled={!inRange(step(-1))} onClick={()=>navigate(step(-1))}><ChevronLeft size={17}/></button>
+      <h2 aria-live="polite">{view==='Year' ? <span className="cal-year">{title}<ChevronDown size={14}/>
+        <select aria-label="Choose year" value={year}
+          onChange={event=>navigate(moveMonths(date,(Number(event.target.value)-Number(year))*12))}>
+          {Array.from({length:years.last-years.first+1},(_,i)=><option key={i}>{String(years.last-i).padStart(4,'0')}</option>)}
+        </select>
+      </span> : title}</h2>
+      <button aria-label={'Next '+view.toLowerCase()} disabled={!inRange(step(1))} onClick={()=>navigate(step(1))}><ChevronRight size={17}/></button>
     </div>
-    {view==='Year' ? <YearGrid year={year} today={today} days={days} select={day=>navigate(day,'Month')}/> :
+    {view==='Year' ? <div className="cal-months" role="group" aria-label="Workouts per month">
+      {counts.map((count,index)=>{
+        const day=moveMonths(date,index+1-Number(month.slice(-2)))
+        return <button key={day} aria-pressed={day===date} aria-current={today.startsWith(day.slice(0,7))?'date':undefined}
+          aria-label={shortDate(day,{month:'long',year:'numeric'})+', '+workoutCount(count)}
+          onClick={event=>{focusDate.current=event.detail===0;navigate(day,'Month')}}>
+          <b>{shortDate(day,{month:'short'})}</b><small>{count||'–'}</small>
+        </button>
+      })}
+    </div> :
       <div className="cal-dates">
-        {weekdays.map(label=><span key={label} aria-hidden="true">{week?label[0]:label}</span>)}
+        {!week && weekdays.map(label=><span key={label} aria-hidden="true">{label}</span>)}
         {dates.map((day,n)=>{
           const activity=days.get(day)
           const status=markers(activity)
           const names=activity?.items.map(item=>item.name).join(', ') || 'no workouts'
-          return <button key={day} ref={day===date?selectedButton:null} disabled={day>today || day<earliest}
+          return <button key={day} ref={day===date?selectedButton:null} disabled={!inRange(day)}
             style={n===0 ? {gridColumnStart:weekdayIndex(day)+1} : undefined}
             aria-label={fullDate.format(new Date(day+'T12:00:00Z'))+', '+names}
-            aria-current={day===today?'date':undefined} aria-pressed={showDay && day===date}
-            onClick={()=>{setShowDay(!showDay || day!==date);setAnchor(day)}}>
-            <span className={week && activity?'trained':''}>{week && activity?<Check size={17}/>:Number(day.slice(-2))}</span>
-            {!week && <span className="cal-marks" aria-hidden="true">
+            aria-current={day===today?'date':undefined} aria-pressed={day===date}
+            onClick={()=>navigate(day)}>
+            {week && <span>{weekdays[n]}</span>}
+            <b>{Number(day.slice(-2))}</b>
+            <span className="cal-marks" aria-hidden="true">
               {(status==='strength' || status==='both') && <i className="strength"/>}
               {(status==='cardio' || status==='both') && <i className="cardio"/>}
-            </span>}
+            </span>
           </button>
         })}
       </div>}
-    {!week && <div className="cal-key">
-      <span><i className="strength"/>Strength</span><span><i className="cardio"/>Cardio</span>
-      {view==='Year' && <small>Workouts per month</small>}
-    </div>}
-    <div role="group" className="cal-totals" aria-label={view+' totals'} aria-live="polite">
+    {!history && <>
+      <div className="cal-foot">
+        <button className="cal-summary" aria-expanded={details} onClick={()=>showDetails(!details)}>
+          <span aria-live="polite">{summary}</span><ChevronDown size={14}/>
+        </button>
+        <button className="text-link" aria-label={'View '+target+' for '+dayLabel(date)}
+          onClick={()=>{
+            if (screen==='progress') selection.setFilterHistory(true)
+            go(screen==='home'?'progress':'history')
+          }}>{target}<ArrowRight size={14}/></button>
+      </div>
+      {details && <CalendarDetails state={state} start={start} end={end} date={date} view={view} day={days.get(date)}
+        close={()=>{showDetails(false);selectedButton.current?.focus({preventScroll:true})}}/>}
+    </>}
+  </section>
+}
+
+function CalendarDetails({state,start,end,date,view,day,close}:{
+  state:Log,start:string,end:string,date:string,view:CalendarView,day?:CalendarDay,close:()=>void
+}) {
+  const summary=periodSummary(state,start,end)
+  const totals=[[summary.sessions,'Workouts'],[summary.sets,'Sets'],[Math.round(summary.cardioDuration/60),'Cardio min']] as const
+  return <>
+    <div role="group" className="cal-totals" aria-label={view+' totals'}>
       {totals.map(([value,label])=><div key={label}><strong>{value.toLocaleString('en-US')}</strong><small>{label}</small></div>)}
     </div>
-    {showDay && <DayDetails date={date} day={days.get(date)} state={state}
-      close={()=>{setShowDay(false);selectedButton.current?.focus({preventScroll:true})}}/>}
-  </section>
+    {view!=='Year' && <DayDetails date={date} day={day} state={state} close={close}/>}
+  </>
+}
+
+type HistoryProps=Extract<Props,{screen:'history'}>
+
+export function HistoryCalendar({days,select,go,state}:Omit<HistoryProps,'screen'>) {
+  const {date}=useCalendar()
+  const day=days.get(date)
+  const month=date.slice(0,7)
+  const activeDates=monthDates(month).filter(day=>days.has(day)).reverse()
+  const count=activeDates.reduce((sum,day)=>sum+days.get(day)!.sessions,0)
+  return <div className="calendar-pair">
+    <WorkoutCalendar screen="history" state={state} go={go} days={days} select={select}/>
+    <div className="stack">
+      <section className="card cal-history" aria-label="Selected day">
+        <div className="row">
+          <h2 aria-live="polite">{dayLabel(date)}</h2>
+          <button className="text-link" aria-label={'View Progress for '+dayLabel(date)} onClick={()=>go('progress')}>Progress<ArrowRight size={14}/></button>
+        </div>
+        {!day && <p>No activity on this date.</p>}
+        {day?.items.filter(item=>!item.entries || item.entries.length).sort(latestFirst).map(item=>
+          <HistorySession key={item.id} item={item} state={state} go={go}/>)}
+      </section>
+      <section className="card cal-log" aria-label="Training days this month">
+        <div className="row"><h2>{shortDate(date,{month:'long'})}</h2><small>{workoutCount(count)}</small></div>
+        {activeDates.length>0 && <div>{activeDates.map(day=>
+          <button key={day} aria-pressed={date===day} onClick={()=>select(day)}>{short(day)}</button>)}</div>}
+      </section>
+    </div>
+  </div>
+}
+
+function HistorySession({state,go,item}:Pick<ScreenProps,'state'|'go'> & {item:Log}) {
+  const [open,toggle]=useState(false)
+  const totals=item.entries && entryTotals(item.entries)
+  const info=totals ? [exerciseCount(item.entries.length),totals.sets && setCount(totals.sets),
+    totals.cardioDuration && duration(totals.cardioDuration)] : [cardioStats(item,state.settings.distanceUnit).formatted,duration(item.duration)]
+  return <div className="cal-history-session">
+    <button className="cal-title" aria-expanded={open} aria-label={'Details for '+item.name} onClick={()=>toggle(!open)}>
+      {totals?.sets ? <Dumbbell/> : <Activity/>}
+      <span><strong>{item.name}</strong><small>{info.filter(Boolean).join(' · ')}</small></span>
+      <ChevronDown size={17}/>
+    </button>
+    {open && <div className="cal-history-detail">
+      {item.entries ? item.entries.map(entry=><div className="cal-entry" key={entry.id}>
+        <span>{state.exercises.find(exercise=>exercise.id===entry.exerciseId)?.name}</span><span>{entryLabel(entry)}</span>
+      </div>) : <span>{[item.environment,cardioStats(item,state.settings.distanceUnit).pace].filter(Boolean).join(' · ')}</span>}
+      {item.notes && <p>{item.notes}</p>}
+      <button className="text-link" onClick={()=>go('history',item.id)}>{item.entries?'View workout':'View activity'}<ArrowRight size={14}/></button>
+    </div>}
+  </div>
 }

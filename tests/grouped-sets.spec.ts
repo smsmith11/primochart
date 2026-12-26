@@ -21,6 +21,7 @@ test('a grouped entry splits into editable sets and Undo preserves the following
   await button('Sign in').click()
   await page.getByLabel('Display name').fill('Avery')
   await button('Continue').click()
+  await button('Explore on my own').click()
   await button('Start workout').click()
   await button('Add exercises').click()
   await page.getByRole('checkbox',{name:/Bench press/}).check()

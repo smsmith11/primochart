@@ -1,8 +1,7 @@
-import {useEffect, useReducer, useRef, useState, type ReactNode} from 'react'
-import {ArrowRight, CloudCheck, CloudOff, LoaderCircle, Pause, Pencil, Play, X} from 'lucide-react'
-import {formatDuration} from '../domain.js'
+import {useEffect, useReducer, useRef, useState} from 'react'
+import {ArrowRight, CloudCheck, CloudOff, LoaderCircle, Pause, Pencil, Play} from 'lucide-react'
 import type {Log} from './types'
-import {remainingRestMs, workoutSeconds, type TimerAction} from './workoutTimers'
+import {displayedRestMs, formatTimer, workoutSeconds, type TimerAction} from './workoutTimers'
 import {RestTimerEditor} from './RestTimerEditor'
 import './rest-timer.css'
 
@@ -33,27 +32,25 @@ type Props = {
   setEditingRest:(open:boolean)=>void
   showRestActions:boolean
   resume?:()=>void
-  children:ReactNode
 }
 
 function playback(action:string) {
   const Icon = action === 'Pause' ? Pause : Play
-  return <><Icon size={15} fill="currentColor" aria-hidden="true"/><span>{action}</span></>
+  return <><Icon size={17} aria-hidden="true"/><span>{action}</span></>
 }
 
-export function WorkoutBar({draft,restSeconds,controlTimer,showRestActions,resume,children,editingRest,setEditingRest}:Props) {
+export function WorkoutBar({draft,restSeconds,controlTimer,showRestActions,resume,editingRest,setEditingRest}:Props) {
   const [, tick] = useReducer(value => value + 1, 0)
   const editButton = useRef<HTMLButtonElement>(null)
   const now = Date.now()
   const running = !!draft.startedAt
-  const remaining = remainingRestMs(draft, now)
-  const resting = remaining > 0 && draft.restUntil != null
+  const seconds = Math.ceil(displayedRestMs(draft, restSeconds, now) / 1000)
+  const resting = draft.restUntil > now
   const ticking = running || resting
-  const workout = formatDuration(workoutSeconds(draft, now))
+  const workout = formatTimer(workoutSeconds(draft, now))
   const workoutAction = running ? 'Pause' : draft.workoutElapsedMs != null ? 'Resume' : 'Start'
-  const restAction = resting ? 'Pause' : draft.restRemainingMs != null ? 'Resume' : 'Start'
-  const seconds = remaining > 0 ? Math.ceil(remaining / 1000) : draft.restReadySeconds ?? restSeconds
-  const rest = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  const restAction = resting ? 'Pause' : !seconds ? 'Restart' : draft.restRemainingMs != null ? 'Resume' : 'Start'
+  const rest = formatTimer(seconds)
   function close() {
     setEditingRest(false)
     editButton.current?.focus({preventScroll:true})
@@ -72,36 +69,38 @@ export function WorkoutBar({draft,restSeconds,controlTimer,showRestActions,resum
     }
   }, [ticking, tick, draft.startedAt, draft.restUntil])
 
-  return <section className="workout-bar" aria-label="Workout in progress"
-    onKeyDown={event=>{if (editingRest && event.key==='Escape') {event.preventDefault();close()}}}>
-    <button type="button" className="workout-time" data-running={running}
-      aria-label={workoutAction+' workout timer'} aria-description={workout}
-      onClick={()=>controlTimer(running ? 'pauseWorkout' : 'startWorkout')}>
-      <small>Workout</small>
-      <strong role="timer" aria-label="Elapsed workout time">{workout}</strong>
-      <span className="timer-action">{playback(workoutAction)}</span>
-    </button>
-    <div className="workout-time rest-time" data-running={resting}>
-      <button ref={editButton} type="button" className="rest-time-edit" aria-label="Edit rest timer"
-        aria-description={rest} aria-expanded={editingRest} aria-haspopup="dialog" onClick={()=>setEditingRest(!editingRest)}>
-        <small>Rest <Pencil size={12} aria-hidden="true"/></small>
-        <strong role="timer" aria-label="Rest remaining">{rest}</strong>
+  return <section className="workout-bar" aria-label="Workout and rest timers">
+    <div className="clock-pair">
+      <button type="button" className="workout-time" data-running={running}
+        aria-label={workoutAction+' workout timer'} aria-description={workout}
+        onClick={()=>controlTimer(running ? 'pauseWorkout' : 'startWorkout')}>
+        <span className="clock-face">
+          <small>Workout</small>
+          <strong role="timer" aria-label="Elapsed workout time">{workout}</strong>
+        </span>
+        <span className="timer-action">{playback(workoutAction)}</span>
       </button>
-      <button type={editingRest?'submit':'button'} form={editingRest?'rest-editor':undefined} value="toggle"
-        className="timer-action" aria-label={restAction+' rest timer'} aria-description={rest}
-        onClick={editingRest?undefined:()=>controlTimer(resting?'pauseRest':'startRest')}>
-        {playback(restAction)}
-      </button>
+      <div className="workout-time rest-time" data-running={resting}>
+        <button ref={editButton} type="button" className="clock-face rest-time-edit" aria-label="Edit rest timer"
+          aria-description={rest} aria-expanded={editingRest} aria-haspopup="dialog" onClick={()=>setEditingRest(true)}>
+          <small>Rest <Pencil size={12} aria-hidden="true"/></small>
+          <strong role="timer" aria-label="Rest remaining">{rest}</strong>
+        </button>
+        <button type="button" className="timer-action" aria-label={restAction+' rest timer'} aria-description={rest}
+          onClick={()=>controlTimer(resting?'pauseRest':'startRest')}>
+          {playback(restAction)}
+        </button>
+      </div>
     </div>
-    {editingRest && <RestTimerEditor draft={draft} seconds={seconds} restSeconds={restSeconds} running={resting}
+    {editingRest && <RestTimerEditor draft={draft} seconds={seconds || restSeconds} restSeconds={restSeconds} running={resting}
       controlTimer={controlTimer} close={close}/>}
-    {showRestActions && remaining > 0 && !editingRest && <div className="workout-rest-actions">
-      <button className="icon-button" aria-label="Add 15 seconds" onClick={()=>controlTimer('extendRest')}>+15</button>
-      <button className="icon-button" aria-label="End rest" onClick={()=>controlTimer('endRest')}><X/></button>
-    </div>}
-    {children}
-    {resume && <button className="button quiet resume" aria-label="Resume workout" onClick={resume}>
-      <span>Resume<span className="resume-detail"> workout</span></span><ArrowRight/>
+    <div className="workout-rest-actions" role="group" aria-label="Adjust rest" data-workout={showRestActions}>
+      <button type="button" aria-label="Shorten rest by 15 seconds" onClick={()=>controlTimer('shortenRest')}>−15s</button>
+      <button type="button" className="text-link" onClick={()=>controlTimer('endRest')}>Reset rest</button>
+      <button type="button" aria-label="Extend rest by 15 seconds" onClick={()=>controlTimer('extendRest')}>+15s</button>
+    </div>
+    {resume && <button type="button" className="button quiet resume" aria-label="Resume workout" onClick={resume}>
+      <span>Resume<span> workout</span></span><ArrowRight aria-hidden="true"/>
     </button>}
   </section>
 }
