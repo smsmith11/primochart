@@ -4,7 +4,9 @@ Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in,
 
 ## Finding your way around
 
-First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** to start, resume or replay the tour, or **Welcome screen** to see the introduction again. Tour progress stays in this browser for the signed-in account. Page tips close in place and never require a practice workout.
+First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** for eight optional mini tutorials. Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. Both leave you on the page you were learning about. You can dismiss a suggestion and open its **Guide** later.
+
+Choose **Quick tips** (**Tips** on a phone) inside Help & Tutorials to browse individual tips or start, resume or replay the welcome tour. Choose **Welcome screen** in Settings to see the introduction again. Progress stays in this browser for the signed-in account. The examples do not create workouts, change your log, invite friends or start tracking.
 
 Tap the four squares beside your profile on a phone to open Routines, Cardio, Challenges or Friends. The five bottom tabs stay in place. On desktop, use the sidebar. Select the Liftfolio logo to go Home or scroll Home to the top. Your draft and running clocks stay intact.
 

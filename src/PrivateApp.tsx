@@ -211,7 +211,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
           explicit conflict discard resets ordinary forms. */}
       <CalendarProvider>
-      <TipContext.Provider value={{label,show:tutorial.showTip}}>
+      <TipContext.Provider value={{label,show:tutorial.showTip,...tutorial.entry}}>
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
@@ -237,6 +237,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
         <RouteScroll route={route}/>
         </VisitContext.Provider>
         </Suspense>
+        {tutorial.sample}
       </main>
       </TipContext.Provider>
       </CalendarProvider>

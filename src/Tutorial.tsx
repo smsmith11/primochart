@@ -1,12 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Activity, ArrowRight, BookOpen, CalendarDays, ChartNoAxesCombined, Check,
-  ChevronLeft, ChevronRight, Clock, Compass, Dumbbell, FolderClosed, History, Play, Plus,
+  ChevronLeft, ChevronRight, CircleHelp, Clock, Compass, Dumbbell, FolderClosed, History, Play, Plus,
   Repeat2, RotateCcw, Trophy, Users, X
 } from 'lucide-react'
 import { Help, Modal } from './Help'
+import { MiniDirectory, miniEntry } from './MiniGuides'
+import { isMiniTab, miniTutorials, readMiniProgress, type MiniTab, type MiniStatus } from './miniTutorials'
 import type { ScreenProps, Tab } from './types'
 import './tutorial.css'
+
+const MiniExamples = lazy(() => import('./MiniExamples'))
 
 // The tour and the individual page tips use the same destinations and copy.
 const topics = [
@@ -33,8 +37,8 @@ const topics = [
 ] as const
 
 const tour = topics.slice(0, 6)
-type Topic = typeof topics[number]
 type Popup = { mode:'welcome'|'complete', tab:Tab } | { mode:'tour'|'tip', tab:Tab, step:number }
+  | { mode:'mini', tab:MiniTab, step:number }
 type Options = Pick<ScreenProps,'tab'|'go'|'back'> & {
   uid:string, firstSetup:boolean, hasDraft:boolean, home:()=>void
 }
@@ -50,9 +54,15 @@ function readStep(key:string) {
 export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:Options) {
   const key = 'liftfolio:tour:v1:' + encodeURIComponent(uid)
   const [progress, setProgress] = useState(() => readStep(key))
+  const prefix = 'liftfolio:mini:v1:' + encodeURIComponent(uid) + ':'
+  const [minis, setMinis] = useState(() => readMiniProgress(prefix))
+  const [completed, setCompleted] = useState<MiniTab>()
+  const [quickTips, setQuickTips] = useState(false)
   const [popup, setPopup] = useState<Popup | null>(firstSetup ? {mode:'welcome', tab:'home'} : null)
   const tip = topics.findIndex(topic => topic.tab === tab)
   const active = popup?.tab === tab
+  const mini = active && popup.mode === 'mini' ? popup : null
+  useEffect(() => { setCompleted(undefined) }, [tab])
   // Browser navigation, a blocked route change or a remote workout update
   // must not leave a tip attached to the wrong screen.
   useEffect(() => {
@@ -73,7 +83,29 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
       document.querySelector<HTMLElement>('[data-tutorial-tip]')?.focus({preventScroll:true})
     })
   }
-  function openHelp() { setPopup(null); go('help') }
+  function showDirectory(quick:boolean) {
+    setQuickTips(quick)
+    setPopup(null)
+    go('help')
+  }
+  function openHelp() { showDirectory(false) }
+  function updateMini(name:MiniTab, changes:MiniStatus) {
+    const status = {...minis[name], ...changes}
+    setMinis({...minis, [name]:status})
+    try { localStorage.setItem(prefix + name, JSON.stringify(status)) } catch { /* Resume in memory. */ }
+  }
+  function openMini(name:MiniTab, step = minis[name]?.step ?? 0) {
+    if (tab !== name) go(name)
+    setCompleted(undefined)
+    updateMini(name, {step})
+    setPopup({mode:'mini', tab:name, step})
+  }
+  function hidePrompt() {
+    if (!isMiniTab(tab)) return
+    if (completed === tab) setCompleted(undefined)
+    else updateMini(tab, {muted:true})
+    dismiss()
+  }
   function welcome() {
     if (tab !== 'home') go('home')
     setPopup({mode:'welcome', tab:'home'})
@@ -88,6 +120,15 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
     setPopup({mode, step, tab:destination})
   }
   function next() {
+    if (mini) {
+      if (mini.step + 1 < miniTutorials[mini.tab].steps.length) openMini(mini.tab, mini.step + 1)
+      else {
+        updateMini(mini.tab, {step:undefined, done:true})
+        setCompleted(mini.tab)
+        dismiss()
+      }
+      return
+    }
     if (popup?.mode !== 'tour') return
     if (popup.step + 1 < tour.length) open(popup.step + 1, 'tour')
     else {
@@ -96,6 +137,11 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
     }
   }
   function previous() {
+    if (mini) {
+      if (mini.step === 0) openHelp()
+      else openMini(mini.tab, mini.step - 1)
+      return
+    }
     if (popup?.mode !== 'tour') return
     if (popup.step === 0) welcome()
     else open(popup.step - 1, 'tour')
@@ -103,15 +149,28 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
 
   return {
     active, openHelp, welcome, dismiss,
+    entry: !active && isMiniTab(tab) ?
+      miniEntry(tab, minis[tab] ?? {}, completed === tab, () => openMini(tab), hidePrompt, openHelp) : undefined,
+    // Keep the underlying screen mounted, including the user's filters, form
+    // edits and live trackers. No account data or save callbacks reach the examples.
+    sample: mini && <div className="mini-sample" inert>
+      <h1>{miniTutorials[mini.tab].label}</h1>
+      <Suspense fallback={<p>Loading example…</p>}>
+        <MiniExamples tab={mini.tab} step={mini.step}/>
+      </Suspense>
+    </div>,
     showTip: tip < 0 ? undefined : () => open(tip, 'tip'),
     page: <TutorialPage progress={progress} back={back} start={step => open(step, 'tour')}
+      quick={quickTips} toggle={() => setQuickTips(!quickTips)}
+      directory={<MiniDirectory progress={minis} open={openMini}/>}
       showTopic={step => open(step, 'tip')} settings={() => go('settings')} home={home}/>,
-    overlay: active && <TutorialDialog popup={popup} close={dismiss} openHelp={openHelp}
+    overlay: active && <TutorialDialog popup={popup} close={dismiss} openTopics={() => showDirectory(true)}
       start={() => open(0, 'tour')} next={next} previous={previous} home={() => { setPopup(null); home() }}/>
   }
 }
 
-function TutorialPage({progress, back, start, showTopic, settings, home}:{
+function TutorialPage({progress, back, start, showTopic, settings, home, quick, toggle, directory}:{
+  quick:boolean, toggle:()=>void, directory:React.ReactNode,
   progress:number, back:()=>void, start:(step:number)=>void, showTopic:(step:number)=>void,
   settings:()=>void, home:()=>void
 }) {
@@ -123,7 +182,12 @@ function TutorialPage({progress, back, start, showTopic, settings, home}:{
     <div className="page-title">
       <button className="icon-button" onClick={back} aria-label="Back"><ChevronLeft size={22}/></button>
       <h1>Help &amp; Tutorials</h1>
+      {quick ? <button className="page-tip" onClick={toggle} aria-label="Mini tutorials"><BookOpen size={16}/>Guides</button>
+        : <button className="page-tip" onClick={toggle} aria-label="Quick tips and welcome tour">
+          <CircleHelp size={16}/><span className="mini-wide">Quick tips</span><span className="mini-small">Tips</span>
+        </button>}
     </div>
+    {!quick ? directory : <>
     <section className="card tutorial-start">
       <div className="row"><h2>Show me around</h2><Compass size={23} aria-hidden="true"/></div>
       <p>{paused ? 'You left off at “' + topics[progress].title + '.”' : 'See the highlights in about 30 seconds.'}</p>
@@ -150,6 +214,7 @@ function TutorialPage({progress, back, start, showTopic, settings, home}:{
       <button className="text-link muted" onClick={home}>Back to Home</button>
     </div>
     {help && <Modal title="Help and feedback" close={() => setHelp(false)}><Help/></Modal>}
+    </>}
   </div>
 }
 
@@ -177,16 +242,19 @@ function WelcomeArt() {
   </svg>
 }
 
-function TutorialDialog({popup, close, openHelp, start, next, previous, home}:{
-  popup:Popup, close:()=>void, openHelp:()=>void, start:()=>void, next:()=>void, previous:()=>void, home:()=>void
+function TutorialDialog({popup, close, openTopics, start, next, previous, home}:{
+  popup:Popup, close:()=>void, openTopics:()=>void, start:()=>void, next:()=>void, previous:()=>void, home:()=>void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const welcome = popup.mode === 'welcome'
   const tip = popup.mode === 'tip'
+  const mini = popup.mode === 'mini' ? miniTutorials[popup.tab] : null
   const step = 'step' in popup ? popup.step : -1
-  const topic = topics[step]
+  const topic = mini ? { ...mini, tab:popup.tab, target:'[data-mini-target]', title:mini.steps[step][0], copy:mini.steps[step][1] }
+    : topics[step]
   const Icon = topic?.icon
-  const last = step === tour.length - 1
+  const steps = mini?.steps ?? tour
+  const last = step === steps.length - 1
   const heading = topic?.title ?? (welcome ? 'Welcome to Liftfolio' : 'Tour complete')
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -196,36 +264,40 @@ function TutorialDialog({popup, close, openHelp, start, next, previous, home}:{
   useLayoutEffect(() => {
     const node = dialog.current!
     node.querySelector<HTMLButtonElement>('.primary')?.focus({preventScroll:true})
-    return followTarget(node, topic)
-  }, [topic, popup.mode])
+    return followTarget(node, topic?.target, popup.tab)
+  }, [topic?.target, popup.tab, popup.mode, step])
 
-  return <dialog className="tutorial-overlay" aria-label={heading} aria-describedby="tutorial-description"
+  return <dialog className="tutorial-overlay" aria-label={mini ? mini.label+' tutorial' : heading} aria-describedby="tutorial-description"
     ref={dialog} onCancel={event => { event.preventDefault(); close() }}
     onKeyDown={event => {
-      if (popup.mode !== 'tour' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if ((!mini && popup.mode !== 'tour') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.key === 'ArrowRight') { event.preventDefault(); next() }
       if (event.key === 'ArrowLeft') { event.preventDefault(); previous() }
     }}>
-    <div aria-hidden="true" className="tutorial-veil"><div className="tutorial-focus" hidden/></div>
+    <div aria-hidden="true" className="tutorial-veil" onClick={event => {
+      if (mini && event.target === event.currentTarget) close()
+    }}><div className="tutorial-focus" hidden/></div>
     <button className="tutorial-logo" aria-label={popup.tab === 'home' ? 'Liftfolio, scroll Home to the top' : 'Liftfolio, go to Home'} onClick={home}/>
-    {topic ? <section className="tutorial-float tutorial-coach" key={heading}>
+    {topic ? <section className={'tutorial-float tutorial-coach'+(mini ? ' mini-coach' : '')} key={heading}>
       <div className="row tutorial-caption">
-        {tip ? <span><Icon size={15}/>{topic.tab[0].toUpperCase() + topic.tab.slice(1)}</span> :
+        {mini ? <span><Icon size={16}/>{mini.label} · {step+1} of {steps.length}</span> :
+          tip ? <span><Icon size={15}/>{topic.tab[0].toUpperCase() + topic.tab.slice(1)}</span> :
           <span>Stop {step + 1} of {tour.length}</span>}
-        {tip ? <button className="tutorial-close" aria-label="Close tip" onClick={close}><X size={17}/></button> :
+        {mini ? <button onClick={close} aria-label="Skip tutorial">Skip</button> :
+          tip ? <button className="tutorial-close" aria-label="Close tip" onClick={close}><X size={17}/></button> :
           <button onClick={close}>Skip tour</button>}
       </div>
       {!tip && <div className="tutorial-steps" aria-hidden="true">
-        {tour.map(({title}, i) => <i key={title} className={i === step ? 'current' : i < step ? 'past' : ''}/>)}
+        {steps.map((_, i) => <i key={i} className={i === step && !mini ? 'current' : i <= step ? 'past' : ''}/>)}
       </div>}
       <div aria-live="polite" aria-atomic="true">
         <h2>{heading}</h2>
         <p id="tutorial-description">{topic.copy}</p>
       </div>
       <div className="row tutorial-controls">
-        <button onClick={tip ? openHelp : previous}><ChevronLeft size={15}/>{tip ? 'All topics' : 'Back'}</button>
+        <button onClick={tip ? openTopics : previous}><ChevronLeft size={15}/>{tip ? 'All topics' : mini && !step ? 'All tutorials' : 'Back'}</button>
         <button className="primary" onClick={tip ? close : next}>
-          {tip ? 'Got it' : last ? 'Finish' : 'Next'}{tip || last ? <Check size={17}/> : <ArrowRight size={16}/>}
+          {tip || (mini && last) ? 'Got it' : last ? 'Finish' : 'Next'}{tip || last ? <Check size={17}/> : <ArrowRight size={16}/>}
         </button>
       </div>
     </section> : <section className="tutorial-float tutorial-center">
@@ -242,7 +314,7 @@ function TutorialDialog({popup, close, openHelp, start, next, previous, home}:{
         <h1>You’re all set</h1>
         <p id="tutorial-description">You can revisit any topic or replay the tour in <strong>Settings → Help &amp; Tutorials</strong>.</p>
         <button className="primary" onClick={home}>Back to Home<ArrowRight size={16}/></button>
-        <button className="text-link" onClick={openHelp}>Browse topics</button>
+        <button className="text-link" onClick={openTopics}>Browse topics</button>
       </>}
     </section>}
   </dialog>
@@ -255,7 +327,7 @@ function rect(element:HTMLElement, left:number, top:number, width:number, height
 
 // The transparent modal keeps the live screen in place and blocks edits.
 // Only the highlighted area and the Home logo show through its shade.
-function followTarget(dialog:HTMLDialogElement, topic?:Topic) {
+function followTarget(dialog:HTMLDialogElement, selector:string|undefined, tab:Tab) {
   const workspace = document.getElementById('workspace')!
   const veil = dialog.querySelector<HTMLElement>('.tutorial-veil')!
   const focus = dialog.querySelector<HTMLElement>('.tutorial-focus')!
@@ -280,21 +352,25 @@ function followTarget(dialog:HTMLDialogElement, topic?:Topic) {
       veil.style.clipPath = 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' +
         path.map(([x,y]) => x + 'px ' + y + 'px').join(', ') + ', 0 0)'
     } else veil.style.clipPath = ''
-    if (!topic) return center()
+    if (!selector) return center()
 
     // A lazy-loaded page may replace a loading indicator after the dialog opens.
-    const target = workspace.querySelector(topic.target) ?? workspace.querySelector('.card, h1')
+    const target = workspace.querySelector(selector) ??
+      (selector === '[data-mini-target]' ? null : workspace.querySelector('.card, h1'))
     if (!target?.getBoundingClientRect().width) return center()
     const edge = 14, gap = 17
     const width = dialog.clientWidth, height = dialog.clientHeight
     const w = card.offsetWidth, h = card.offsetHeight
     const bottomBar = document.querySelector('.tabbar')?.getBoundingClientRect().height ?? 0
     const toolbar = document.querySelector('.toolbar')
-    const minY = edge + (toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect().height : 0)
+    // On short landscape screens the clocks can take more room than is
+    // available above a side-by-side coach. Keep its controls reachable.
+    const toolbarHeight = toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect().height : 0
+    const minY = clamp(edge + toolbarHeight, edge, height - edge - h)
     const maxY = height - edge - (height > h + minY + bottomBar + 100 ? bottomBar : 0)
     let box = target.getBoundingClientRect()
     let extent = box.height
-    if (topic.tab === 'exercises') {
+    if (tab === 'exercises' && selector === '.train-filter') {
       // Include filters, favorite toggles and the first rows, even in long libraries.
       const sample = workspace.querySelector('.exercise-library .train-line:nth-of-type(2)') ??
         workspace.querySelector('.exercise-library')
