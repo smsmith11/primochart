@@ -22,6 +22,7 @@ test.beforeEach(async ({page, request}) => {
   await button(page,'Sign in').click()
   await page.getByLabel('Display name').fill('Rowan')
   await button(page,'Continue').click()
+  await button(page,'Explore on my own').click()
   await expect(home(page)).toBeVisible()
   await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
 })

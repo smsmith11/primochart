@@ -1,9 +1,12 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react'
-import {Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Layers, Minus, Pencil, Plus} from 'lucide-react'
-import {today, validWeeklyGoal, WEEKLY_GOAL_LIMITS} from '../domain.js'
+import {Activity, Check, ChevronLeft, ChevronRight, Dumbbell, Layers, Medal, Minus, Pencil, Plus} from 'lucide-react'
+import {validWeeklyGoal, WEEKLY_GOAL_LIMITS} from '../domain.js'
 import {offsetDay, periodSummary, shortDate, weekStart} from './reportData'
 import {completedGoals, defaultGoals, goalKeys, mergeWeeklyGoals, type Goal, type Goals} from './weeklyGoalData'
 import type {ScreenProps} from './types'
+import {useCalendar} from './CalendarProvider'
+import {calendarYears} from './calendarData'
+import {metricLabels, progressNumber, progressUnit, type ProgressLift} from './progressData'
 import './weeklyGoals.css'
 
 const fields = {
@@ -108,32 +111,32 @@ function GoalEditor({state, notify, save, current, close}:EditorProps) {
   </form>
 }
 
-function weekTitle(start:string,end:string) {
+function weekTitle(start:string,end:string,today:string) {
   if (start.slice(0,4)!==end.slice(0,4)) return shortDate(start)+'–'+shortDate(end)
   const short = (date:string)=>shortDate(date,{month:'short',day:'numeric'})
   const last = start.slice(0,7)===end.slice(0,7) ? Number(end.slice(-2)) : short(end)
-  return short(start)+'–'+last+', '+end.slice(0,4)
+  return short(start)+'–'+last+(start.slice(0,4)===today.slice(0,4)?'':', '+end.slice(0,4))
 }
 
-export function WeeklyGoals({state,save,notify}:ScreenProps) {
-  const [week,setWeek] = useState('')
+export function WeeklyGoals({state,save,notify,lifts,go}:ScreenProps & {lifts:ProgressLift[]}) {
+  const {date,today,select}=useCalendar()
   const [editing,setEditing] = useState(false)
   const edit = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
-  const date = today()
-  const monday = weekStart(date)
-  // Always offer twelve weeks, plus the complete history if it goes further back.
-  const oldest = useMemo(()=>{
-    let first = offsetDay(monday,-11*7)
-    for (const list of [state.workouts,state.cardio]) {
-      for (const item of list) if (item.date < first) first = item.date
+  const start=weekStart(date)
+  const end=offsetDay(start,6)
+  const years=useMemo(()=>calendarYears(state.workouts,state.cardio),[state.workouts,state.cardio])
+  const previous=offsetDay(date,-7)
+  const next=offsetDay(date,7)
+  const counts=useMemo(()=>completedGoals(periodSummary(state,start,end>today?today:end)),[state,start,end,today])
+  const records=useMemo(()=>lifts.flatMap(lift=>{
+    // Highlight one record per exercise, preferring its primary measure.
+    for (const metric of lift.metrics) {
+      const record=lift.records[metric]?.find(item=>item.date>=start && item.date<=end)
+      if (record) return [{lift,metric,record}]
     }
-    return weekStart(first)
-  },[monday,state.workouts,state.cardio])
-  const start = !week || week>monday ? monday : week<oldest ? oldest : week
-  const end = offsetDay(start,6)
-  const nextWeek = offsetDay(start,7)
-  const counts = useMemo(()=>completedGoals(periodSummary(state,start,end>date?date:end)),[state,start,end,date])
+    return []
+  }).sort((a,b)=>b.record.date.localeCompare(a.record.date)),[lifts,start,end])
   const targets:Goals = state.settings.weeklyGoals ?? defaultGoals
   useEffect(()=>{
     if (!editing && restoreFocus.current) {
@@ -150,14 +153,24 @@ export function WeeklyGoals({state,save,notify}:ScreenProps) {
       <div className="goal-heading">
         <h2>Weekly goals</h2>
         <div className="goal-week">
-          <button aria-label="Previous week" disabled={start<=oldest} onClick={()=>setWeek(offsetDay(start,-7))}><ChevronLeft size={17}/></button>
-          <span aria-live="polite">{weekTitle(start,end)}</span>
-          <button aria-label="Next week" disabled={start>=monday} onClick={()=>setWeek(nextWeek===monday?'':nextWeek)}><ChevronRight size={17}/></button>
+          <button aria-label="Previous week" disabled={Number(previous.slice(0,4))<years.first} onClick={()=>select(previous)}><ChevronLeft size={17}/></button>
+          <span aria-live="polite">{weekTitle(start,end,today)}</span>
+          <button aria-label="Next week" disabled={Number(next.slice(0,4))>years.last} onClick={()=>select(next)}><ChevronRight size={17}/></button>
         </div>
         <button className="text-link" ref={edit} onClick={()=>setEditing(true)}><Pencil size={15}/>Edit goals</button>
       </div>
       <div className="goal-grid">
         {goalKeys.map(key=><GoalRing key={key} goal={key} count={counts[key]} target={targets[key]}/>)}
+      </div>
+      <div className="goal-records">
+        <h3><Medal/>Personal records</h3>
+        {!records.length && <p>No new records this week.</p>}
+        {records.slice(0,3).map(({lift,metric,record})=>
+          <button key={lift.id} onClick={()=>go('progress',lift.id)}>
+            <span>{lift.name}<small>{shortDate(record.date,{month:'short',day:'numeric'})} · {metric==='weight' && record.reps ?
+              record.reps+(record.reps===1?' rep':' reps') : metricLabels[metric]}</small></span>
+            <strong>{progressNumber(record.value,metric)} {progressUnit(metric,state.settings.weightUnit)}</strong>
+          </button>)}
       </div>
     </>}
   </section>

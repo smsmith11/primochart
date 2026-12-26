@@ -20,6 +20,7 @@ test.beforeEach(async ({ page, request }) => {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.getByLabel('Display name').fill('Casey')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Explore on my own', exact: true }).click()
   await page.getByRole('button', { name: 'Start workout', exact: true }).click()
   await page.getByRole('button', { name: 'Add exercises', exact: true }).click()
 })

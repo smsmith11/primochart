@@ -1,7 +1,12 @@
 import type { Log } from './types'
+import {formatDuration} from '../domain.js'
 
 export type RestEdit = { seconds: number, start: boolean, makeDefault: boolean, edited: boolean }
-export type TimerAction = 'startWorkout' | 'pauseWorkout' | 'startRest' | 'pauseRest' | 'extendRest' | 'endRest' | RestEdit
+export type TimerAction = 'startWorkout' | 'pauseWorkout' | 'startRest' | 'pauseRest' | 'shortenRest' | 'extendRest' | 'endRest' | RestEdit
+
+export function formatTimer(seconds: number) {
+  return formatDuration(seconds).padStart(5, '0')
+}
 
 export function restDuration(minutes: string, seconds: string): number | null {
   const total = Number(minutes) * 60 + Number(seconds)
@@ -24,6 +29,13 @@ export function remainingRestMs(draft: Log, now: number) {
   return draft.restUntil == null ? draft.restRemainingMs ?? 0 : Math.max(0, draft.restUntil - now)
 }
 
+// Keep a finished countdown at zero until the user restarts or resets it.
+export function displayedRestMs(draft: Log, restSeconds: number, now: number) {
+  return draft.restUntil == null && draft.restRemainingMs == null
+    ? (draft.restReadySeconds ?? restSeconds) * 1000
+    : remainingRestMs(draft, now)
+}
+
 export function freshRest(seconds: number, now: number) {
   return { restUntil: now + seconds * 1000, restRemainingMs: null, restReadySeconds: null }
 }
@@ -38,7 +50,7 @@ export function changeTimer(draft: Log, action: TimerAction, restSeconds: number
     if (draft.restRemainingMs != null) return edited ? { ...draft, restRemainingMs: seconds * 1000 } : draft
     // Set time prepares the next manual or automatic rest without starting it.
     const ready = makeDefault || seconds === restSeconds ? null : seconds
-    if (ready === (draft.restReadySeconds ?? null)) return draft
+    if (draft.restUntil == null && ready === (draft.restReadySeconds ?? null)) return draft
     return { ...draft, restUntil: null, restReadySeconds: ready }
   }
   switch (action) {
@@ -53,13 +65,19 @@ export function changeTimer(draft: Log, action: TimerAction, restSeconds: number
     case 'pauseRest':
       if (!(draft.restUntil > now)) return draft
       return { ...draft, restRemainingMs: draft.restUntil - now, restUntil: null }
+    case 'shortenRest':
     case 'extendRest': {
-      const remaining = remainingRestMs(draft, now)
-      if (!remaining || remaining >= 3600000) return draft
-      const extended = Math.min(remaining + 15000, 3600000)
-      return draft.restRemainingMs ? { ...draft, restRemainingMs: extended } : { ...draft, restUntil: now + extended }
+      const remaining = displayedRestMs(draft, restSeconds, now)
+      const adjusted = Math.max(0, Math.min(3600000, remaining + (action === 'extendRest' ? 15000 : -15000)))
+      if (remaining === adjusted) return draft
+      if (!adjusted) return { ...draft, ...freshRest(0, now) }
+      if (draft.restUntil > now) return { ...draft, restUntil: now + adjusted }
+      if (draft.restRemainingMs != null) return { ...draft, restRemainingMs: adjusted }
+      // The next one-time duration must be a valid preset, even after subtracting.
+      return changeTimer(draft, {seconds:Math.max(5, adjusted / 1000), start:false, makeDefault:false, edited:true}, restSeconds, now)
     }
     case 'endRest':
+      if (draft.restRemainingMs == null && draft.restUntil == null && draft.restReadySeconds == null) return draft
       return { ...draft, restRemainingMs: null, restUntil: null, restReadySeconds: null }
   }
 }

@@ -1,7 +1,8 @@
+import {PageTitle} from './PageTitle'
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {zoneLabels} from './heartRate.js';
-import {Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
-import {CARDIO_FIELDS, formatDuration, today} from '../domain.js';
+import {Activity, ArrowLeft, CalendarDays, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
+import {CARDIO_FIELDS, formatDuration} from '../domain.js';
 import {Confirm} from './TrainingControls';
 import {useSessionStart} from './useSessionStart';
 import {setRows} from './groupedSets';
@@ -9,36 +10,12 @@ import {useVisitState} from './visit';
 import {EditWorkout, HistoryEditor} from './HistoryEditor';
 import {ActionButton} from './ActionButton';
 import {ProgressDashboard, ProgressDetail, type ChartOptions} from './Progress';
-import {cardioStats, createHistorySearch, historyRows, offsetDay, shortDate, showEffort, weekdayIndex, type HistoryRow} from './reportData';
+import {cardioStats, createHistorySearch, historyRows, shortDate, showEffort, type HistoryRow} from './reportData';
 import type {ScreenProps} from './types';
+import {useCalendar} from './CalendarProvider';
+import {HistoryCalendar} from './WorkoutCalendar';
+import {historyDays} from './calendarData';
 import './reports.css';
-
-function MonthCalendar({dates, selected, select}: {
-  dates:Set<string>, selected:string, select:(date:string) => void
-}) {
-  const [month,setMonth] = useVisitState<string>('historyMonth',(selected || today()).slice(0,7) + '-01');
-  const next = offsetDay(month,32).slice(0,7) + '-01';
-  const days = Number(offsetDay(next,-1).slice(-2));
-  return <section className="card report-calendar">
-    <div className="report-line">
-      <button className="icon-button" aria-label="Previous month" onClick={() => setMonth(offsetDay(month,-1).slice(0,7)+'-01')}><ChevronLeft /></button>
-      <h2>{shortDate(month,{month:'long', year:'numeric'})}</h2>
-      <button className="icon-button" aria-label="Next month" onClick={() => setMonth(next)}><ChevronRight /></button>
-    </div>
-    <div className="report-month-grid">
-      {['M','T','W','T','F','S','S'].map((name,index) => <small key={index}>{name}</small>)}
-      {Array.from({length:days},(_,i) => {
-        const date = offsetDay(month,i);
-        return <button key={date} style={i === 0 ? {gridColumnStart:weekdayIndex(month)+1} : undefined}
-          aria-label={shortDate(date) + (dates.has(date) ? ', workouts logged' : '')}
-          data-active={dates.has(date)} aria-pressed={selected === date}
-          aria-current={date === today() ? 'date' : undefined}
-          onClick={() => select(selected === date ? '' : date)}>{i+1}</button>;
-      })}
-    </div>
-    {selected && <button className="report-link" onClick={() => select('')}>Show all dates</button>}
-  </section>;
-}
 
 function legacyCardio(data:any) {
   if (!data) return '';
@@ -103,12 +80,18 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
 function HistoryList({rows,go,state,edit,manage}:ReportProps) {
   const [query,setQuery] = useVisitState<string>('historySearch','');
   const [kind,setKind] = useVisitState<string>('historyFilter','all');
-  const [calendar,setCalendar] = useVisitState<boolean>('historyCalendar',false);
-  const [date,setDate] = useVisitState<string>('historyDate','');
+  const {date:current,select,filterHistory,setFilterHistory} = useCalendar();
+  const [calendar,setCalendar] = useState(true);
+  const date = filterHistory ? current : '';
   const [limit,setLimit] = useVisitState<number>('historyLimit',25);
   const panel = useRef<HTMLDivElement>(null);
   const search = useMemo(() => createHistorySearch(rows),[rows]);
   const matching = useMemo(() => search(query,kind),[search,query,kind]);
+  const days = useMemo(()=>historyDays(matching),[matching]);
+  function chooseDay(day:string) {
+    select(day);
+    setLimit(25);
+  }
   const selected = date ? matching.filter(row => row.date === date) : matching;
   const groups = new Map<string,HistoryRow[]>();
   for (const row of selected.slice(0,limit)) {
@@ -121,11 +104,16 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
     requestAnimationFrame(() => panel.current?.querySelectorAll<HTMLButtonElement>('.report-line-item')[limit]?.focus());
   }
   return <div className="stack">
-    <div className="report-line"><h1>History</h1>
-      <button className="button" aria-pressed={calendar} onClick={() => {setCalendar(!calendar);setDate('');}}>
+    <div className="report-line"><PageTitle>History</PageTitle>
+      <button className="button" aria-pressed={calendar} onClick={() => {setCalendar(!calendar);setFilterHistory(false);}}>
         <CalendarDays size={17} />{calendar ? 'Hide calendar' : 'Calendar'}
       </button>
     </div>
+    {calendar && <HistoryCalendar state={state} go={go} days={days} select={chooseDay}/>}
+    {date && <div className="row cal-filter">
+      <strong>{shortDate(date)}</strong>
+      <button className="text-link" onClick={()=>{setFilterHistory(false);setLimit(25);}}>Show all dates</button>
+    </div>}
     <div className="report-filterbar">
       <label className="report-search"><Search size={18}/><input type="search" aria-label="Search history" placeholder="Search workouts and exercises"
         value={query} onChange={event => {setQuery(event.target.value);setLimit(25);}} /></label>
@@ -134,9 +122,8 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
           onClick={() => {setKind(name.toLowerCase());setLimit(25);}}>{name}</button>)}
       </div>
     </div>
-    {calendar && <MonthCalendar dates={new Set(matching.map(row=>row.date))} selected={date} select={day => {setDate(day);setLimit(25);}} />}
     {selected.length > 0 ? <div ref={panel}>
-      <div className="report-count">{date && shortDate(date)+' · '}Showing {Math.min(limit,selected.length)} of {selected.length} {selected.length === 1 ? 'entry' : 'entries'}</div>
+      <div className="report-count">Showing {Math.min(limit,selected.length)} of {selected.length} {selected.length === 1 ? 'entry' : 'entries'}</div>
       <div className="stack">{[...groups].map(([id,items]) => {
         const first = items[0];
         return <section key={id} className="card report-session">
@@ -153,7 +140,7 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
       {limit < selected.length && <button className="button report-more-button" onClick={more}>Load older entries</button>}
     </div> : <div className="card report-empty">
       <CalendarDays size={29} /><h2>{rows.length ? 'No matching entries' : 'Your first workout starts here'}</h2>
-      {rows.length ? <button className="button" onClick={() => {setQuery('');setDate('');setKind('all');}}>Clear filters</button> :
+      {rows.length ? <button className="button" onClick={() => {setQuery('');setFilterHistory(false);setKind('all');setLimit(25);}}>Clear filters</button> :
         <button className="button primary" onClick={() => go('workout')}>Start workout</button>}
     </div>}
   </div>;
@@ -200,7 +187,7 @@ export function Reports(props:ScreenProps) {
   useEffect(() => {setPreferences({});},[state.datasetId]);
   const common = {...props,rows,edit};
   return <div className="report-scope">
-    <div hidden={tab !== 'history' || !!id}><HistoryList {...common} key={state.datasetId} /></div>
+    {tab === 'history' && !id && <HistoryList {...common} key={state.datasetId} />}
     {tab === 'history' && id && <WorkoutDetail key={id} {...common}/>}
     {tab === 'progress' && !id && <ProgressDashboard {...props} />}
     {tab === 'progress' && id && <ProgressDetail key={id} {...common} options={preferences[id]}

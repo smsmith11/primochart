@@ -1,4 +1,8 @@
 import type { Log } from './types'
+import type { HistoryRow } from './reportData'
+
+export const calendarViews = ['Week','Month','Year'] as const
+export type CalendarView = typeof calendarViews[number]
 
 // Calendar keys are the saved training dates, independent of the viewer's time zone.
 function monthLength(month:string) {
@@ -20,18 +24,22 @@ export function moveMonths(date:string, amount:number) {
   return month+'-'+String(day).padStart(2,'0')
 }
 
-export function firstYear(today:string, workouts:Log[], cardio:Log[]) {
-  let year=Number(today.slice(0,4))-15
-  // Keep the full history reachable even if an imported log predates the picker.
+export function calendarYears(workouts:Log[], cardio:Log[]) {
+  let first=1900, last=2100
+  // Also keep any activity imported outside the normal browsing range reachable.
   for (const list of [workouts,cardio]) {
-    for (const item of list) year=Math.min(year,Number(item.date.slice(0,4)))
+    for (const item of list) {
+      const year=Number(item.date.slice(0,4))
+      first=Math.min(first,year)
+      last=Math.max(last,year)
+    }
   }
-  return year
+  return {first,last}
 }
 
 export type CalendarDay = {items:Log[], sessions:number}
 
-export function activityDays(workouts:Log[], cardio:Log[], start:string, end:string) {
+export function activityDays(workouts:Log[], cardio:Log[], start='', end='9999-12-31') {
   const days=new Map<string,CalendarDay>()
   for (const list of [workouts,cardio]) {
     for (const item of list) {
@@ -44,4 +52,27 @@ export function activityDays(workouts:Log[], cardio:Log[], start:string, end:str
     }
   }
   return days
+}
+
+// Match the dots, session counts and selected-day drilldown to the active
+// History search. A linked cardio match still belongs to its original visit.
+export function historyDays(rows:HistoryRow[]) {
+  const workouts=new Map<string,Log>()
+  const activities:Log[]=[]
+  for (const {workout,entry,cardio} of rows) {
+    if (workout) {
+      if (!workouts.has(workout.id)) workouts.set(workout.id,{...workout,entries:[]})
+      if (entry) workouts.get(workout.id)!.entries.push(entry)
+    }
+    if (cardio) activities.push(cardio)
+  }
+  return activityDays([...workouts.values()],activities)
+}
+
+export function monthlyCounts(days:Map<string,CalendarDay>, year:string) {
+  const counts=Array<number>(12).fill(0)
+  for (const [day,activity] of days) {
+    if (day.startsWith(year)) counts[Number(day.slice(5,7))-1]+=activity.sessions
+  }
+  return counts
 }

@@ -1,8 +1,10 @@
+import {PageTitle} from './PageTitle'
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Medal, Plus, Repeat2, Star } from 'lucide-react'
-import { today, formatDuration } from '../domain.js'
+import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Medal, Plus, Repeat2, Star, Trophy } from 'lucide-react'
+import { formatDuration } from '../domain.js'
 import { getAchievements, latestFirst, shortDate } from './reportData'
 import { WorkoutCalendar } from './WorkoutCalendar'
+import { useCalendar } from './CalendarProvider'
 import { ActionButton } from './ActionButton'
 import { Data } from './Data'
 import { InstallHelp } from './Help'
@@ -21,7 +23,9 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const {state,go,notify}=props
   const [choosing,setChoosing]=useState(false)
   const {busy,pending,launch,repeat,replace,cancelRepeat}=useSessionStart(props)
-  const day=today()
+  const {today:day,select,setFilterHistory}=useCalendar()
+  const challenges=props.social.challenges.filter(item=>item.status==='active' && item.end>=day &&
+    item.members.some(member=>member.uid===props.social.uid && member.status==='joined'))
   const hour=new Date().getHours()
   const sessions = useMemo(()=>[...state.workouts, ...state.cardio.filter(item=>!item.workoutId)].sort(latestFirst),[state.workouts,state.cardio])
   const records=useMemo(()=>getAchievements(state).filter(item=>item.kind!=='first'),[state])
@@ -31,7 +35,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const name=state.settings.name?.split(' ')[0]
   return <div className="stack home">
     <header className="home-heading"><p>{shortDate(day,{weekday:'long',month:'long',day:'numeric'})}</p>
-      <h1>{greeting}{name?', '+name:''}</h1></header>
+      <PageTitle>{greeting}{name?', '+name:''}</PageTitle></header>
     <Data {...props} promptOnly/>
     <InstallHelp compact/>
     <div className="dash-grid">
@@ -63,11 +67,15 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
         </section>
       </div>
       <div className="home-column">
-        <WorkoutCalendar state={state} today={day} go={go}/>
+        <WorkoutCalendar state={state} screen="home" go={go}/>
+        <section className="card home-shortcuts" aria-label="Training shortcuts">
+          <button onClick={()=>go('routines')}><FolderOpen size={18}/>Saved routines<small>{state.routines.length}</small><ChevronRight size={16}/></button>
+          <button onClick={()=>go('challenges')}><Trophy size={18}/>Active challenges<small>{challenges.length}</small><ChevronRight size={16}/></button>
+        </section>
         <section className="card home-recent">
-          <div className="row"><h2>Recent activity</h2><button className="text-link" onClick={()=>go('history')}>View all <ChevronRight size={16}/></button></div>
+          <div className="row"><h2>Recent activity</h2><button className="text-link" onClick={()=>{setFilterHistory(false);go('history')}}>View all <ChevronRight size={16}/></button></div>
           {sessions.slice(0,4).map(item=><div className="list-link shortcut-row managed-row" key={item.id}>
-            <button className="link-info" onClick={()=>go('history',item.id)}>{item.entries?<Dumbbell/>:<Activity/>}<span><strong>{item.name}</strong>
+            <button className="link-info" onClick={()=>{select(item.date);go('history',item.id)}}>{item.entries?<Dumbbell/>:<Activity/>}<span><strong>{item.name}</strong>
               <small>{shortDate(item.date,{month:'short',day:'numeric'})} · {item.entries?item.entries.length+(item.entries.length===1?' exercise':' exercises'):formatDuration(item.duration)}</small></span></button>
             <button className="text-link" disabled={busy} aria-label={'Repeat '+item.name+' from '+shortDate(item.date)}
               onClick={()=>repeat(item).catch(error=>notify(error.message))}><Repeat2 size={16}/>Repeat</button>

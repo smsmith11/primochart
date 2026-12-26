@@ -1,0 +1,348 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Activity, ArrowRight, BookOpen, CalendarDays, ChartNoAxesCombined, Check,
+  ChevronLeft, ChevronRight, Clock, Compass, Dumbbell, FolderClosed, History, Play, Plus,
+  Repeat2, RotateCcw, Trophy, Users, X
+} from 'lucide-react'
+import { Help, Modal } from './Help'
+import type { ScreenProps, Tab } from './types'
+import './tutorial.css'
+
+// The tour and the individual page tips use the same destinations and copy.
+const topics = [
+  { tab:'home', icon:CalendarDays, title:'Your training calendar', target:'.home-calendar',
+    copy:'Dots mark training days. Home and Progress share your selected date and calendar view.' },
+  { tab:'home', icon:Repeat2, title:'Repeat a workout', target:'.training-hero',
+    copy:'Repeat Workout brings back a past session or a saved routine so you can skip retyping it.' },
+  { tab:'exercises', icon:Dumbbell, title:'Your exercise library', target:'.train-filter',
+    copy:'Filter by group to narrow the list. A star marks a favorite exercise.' },
+  { tab:'history', icon:History, title:'Past workouts', target:'.home-calendar, .report-line > button:has(.lucide-calendar-days)[aria-pressed=false]',
+    copy:'History opens with the month in view. Pick a day to see its activity below the calendar.' },
+  { tab:'progress', icon:ChartNoAxesCombined, title:'Goals and records', target:'.home-calendar',
+    copy:'The calendar follows your selection on Home. The rings track goals for that week, and the medal marks personal records.' },
+  { tab:'challenges', icon:Trophy, title:'Challenges', target:'.challenges > .card, .friend-setup',
+    copy:'Follow your team’s score here. Use Friends to see your training partners.' },
+  { tab:'routines', icon:FolderClosed, title:'Saved routines', target:'.training > .card',
+    copy:'Your saved exercise lists live here. Open a routine to see the exercises it includes.' },
+  { tab:'cardio', icon:Activity, title:'Cardio', target:'.training > .card',
+    copy:'You can review time and distance here. Cardio minutes count toward your weekly goal.' },
+  { tab:'friends', icon:Users, title:'Friends', target:'.friends-page > section:not(.friend-profile), .friend-setup',
+    copy:'This is where you find your training partners and see who shares a challenge with you.' },
+  { tab:'workout', icon:Plus, title:'Workout shortcuts', target:'.training > .card, .training-hero',
+    copy:'The Liftfolio logo takes you Home without stopping a running workout or rest timer.' }
+] as const
+
+const tour = topics.slice(0, 6)
+type Topic = typeof topics[number]
+type Popup = { mode:'welcome'|'complete', tab:Tab } | { mode:'tour'|'tip', tab:Tab, step:number }
+type Options = Pick<ScreenProps,'tab'|'go'|'back'> & {
+  uid:string, firstSetup:boolean, hasDraft:boolean, home:()=>void
+}
+
+function readStep(key:string) {
+  try {
+    const value = Number(localStorage.getItem(key) ?? -1)
+    if (Number.isInteger(value) && value >= 0 && value <= tour.length) return value
+  } catch { /* Tour progress is optional when browser storage is unavailable. */ }
+  return -1
+}
+
+export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:Options) {
+  const key = 'liftfolio:tour:v1:' + encodeURIComponent(uid)
+  const [progress, setProgress] = useState(() => readStep(key))
+  const [popup, setPopup] = useState<Popup | null>(firstSetup ? {mode:'welcome', tab:'home'} : null)
+  const tip = topics.findIndex(topic => topic.tab === tab)
+  const active = popup?.tab === tab
+  // Browser navigation, a blocked route change or a remote workout update
+  // must not leave a tip attached to the wrong screen.
+  useEffect(() => {
+    if (!popup) return
+    if (!active) { setPopup(null); return }
+    function leave() { setPopup(null) }
+    window.addEventListener('popstate', leave)
+    return () => window.removeEventListener('popstate', leave)
+  }, [popup, active])
+
+  function remember(step:number) {
+    setProgress(step)
+    try { localStorage.setItem(key, String(step)) } catch { /* Resume in memory. */ }
+  }
+  function dismiss() {
+    setPopup(null)
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-tutorial-tip]')?.focus({preventScroll:true})
+    })
+  }
+  function openHelp() { setPopup(null); go('help') }
+  function welcome() {
+    if (tab !== 'home') go('home')
+    setPopup({mode:'welcome', tab:'home'})
+  }
+  function open(step:number, mode:'tip'|'tour') {
+    const target = topics[step].tab
+    // Opening the workout editor with no draft would create a real workout.
+    // Show its Home shortcuts instead. A page tip never navigates away.
+    const destination = target === 'workout' && !hasDraft && tab !== 'workout' ? 'home' : target
+    if (tab !== destination) go(destination, undefined, popup?.mode === 'tour')
+    if (mode === 'tour') remember(step)
+    setPopup({mode, step, tab:destination})
+  }
+  function next() {
+    if (popup?.mode !== 'tour') return
+    if (popup.step + 1 < tour.length) open(popup.step + 1, 'tour')
+    else {
+      remember(tour.length)
+      setPopup({mode:'complete', tab})
+    }
+  }
+  function previous() {
+    if (popup?.mode !== 'tour') return
+    if (popup.step === 0) welcome()
+    else open(popup.step - 1, 'tour')
+  }
+
+  return {
+    active, openHelp, welcome, dismiss,
+    showTip: tip < 0 ? undefined : () => open(tip, 'tip'),
+    page: <TutorialPage progress={progress} back={back} start={step => open(step, 'tour')}
+      showTopic={step => open(step, 'tip')} settings={() => go('settings')} home={home}/>,
+    overlay: active && <TutorialDialog popup={popup} close={dismiss} openHelp={openHelp}
+      start={() => open(0, 'tour')} next={next} previous={previous} home={() => { setPopup(null); home() }}/>
+  }
+}
+
+function TutorialPage({progress, back, start, showTopic, settings, home}:{
+  progress:number, back:()=>void, start:(step:number)=>void, showTopic:(step:number)=>void,
+  settings:()=>void, home:()=>void
+}) {
+  const [help, setHelp] = useState(false)
+  const finished = progress === tour.length
+  const paused = progress >= 0 && !finished
+  const Icon = finished ? RotateCcw : Play
+  return <div className="stack tutorial-page">
+    <div className="page-title">
+      <button className="icon-button" onClick={back} aria-label="Back"><ChevronLeft size={22}/></button>
+      <h1>Help &amp; Tutorials</h1>
+    </div>
+    <section className="card tutorial-start">
+      <div className="row"><h2>Show me around</h2><Compass size={23} aria-hidden="true"/></div>
+      <p>{paused ? 'You left off at “' + topics[progress].title + '.”' : 'See the highlights in about 30 seconds.'}</p>
+      <div className="actions">
+        <button className="button primary" onClick={() => start(paused ? progress : 0)}>
+          <Icon size={15}/>{finished ? 'Replay tour' : paused ? 'Resume tour' : 'Start tour'}
+        </button>
+        {paused && <button className="text-link" onClick={() => start(0)}>Start over</button>}
+      </div>
+    </section>
+    <section aria-label="Browse topics">
+      <h2>Browse topics</h2>
+      <div className="tutorial-topics">
+        {topics.map(({icon:Icon, title}, step) => <button key={title} onClick={() => showTopic(step)}>
+          <span><Icon size={17}/></span>{title}<ChevronRight size={16}/>
+        </button>)}
+      </div>
+    </section>
+    <button className="list-link" onClick={() => setHelp(true)} aria-haspopup="dialog">
+      <span className="link-info"><BookOpen/>Help and feedback</span><ChevronRight size={18}/>
+    </button>
+    <div className="row">
+      <button className="text-link" onClick={settings}><ChevronLeft size={15}/>Settings</button>
+      <button className="text-link muted" onClick={home}>Back to Home</button>
+    </div>
+    {help && <Modal title="Help and feedback" close={() => setHelp(false)}><Help/></Modal>}
+  </div>
+}
+
+function WelcomeArt() {
+  return <svg className="tutorial-art" viewBox="0 0 240 114" aria-hidden="true">
+    <defs><linearGradient id="tour-art" x1="0" y1="0" x2=".82" y2="1">
+      <stop stopColor="#548fff"/><stop offset="1" stopColor="#124bd7"/>
+    </linearGradient></defs>
+    <ellipse cx="120" cy="58" rx="93" ry="48" fill="var(--tint)"/>
+    <path d="M29 74 Q58 17 130 23 T219 53" stroke="var(--brand)" strokeDasharray="2 6" strokeLinecap="round" strokeWidth="1.6" opacity=".6" fill="none"/>
+    <g fill="var(--brand)" opacity=".38">
+      <rect x="134" y="66" width="10" height="19" rx="3"/><rect x="151" y="53" width="10" height="32" rx="3"/><rect x="168" y="42" width="10" height="43" rx="3"/>
+    </g>
+    <path d="m129 58 15-15 9 3 19-20m-13 0h13v13" stroke="var(--brand)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3.5" fill="none"/>
+    <g transform="translate(97 57) rotate(-35)">
+      <rect x="-55" y="-5" width="110" height="11" rx="4" fill="#174fc3"/>
+      <rect x="-22" width="44" height="3" y="-4" fill="#9ac4ff"/>
+      <g stroke="var(--tint)" strokeWidth="2" fill="url(#tour-art)">
+        <rect x="-40" y="-28" width="17" height="56" rx="6"/><rect x="23" y="-28" width="17" height="56" rx="6"/>
+        <rect x="-51" y="-18" width="12" height="36" rx="5"/><rect x="39" y="-18" width="12" height="36" rx="5"/>
+      </g>
+    </g>
+    <path fill="#f3af26" d="M47 24q1 10 11 11-10 1-11 11-1-10-11-11 10-1 11-11zm148 30q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9z"/>
+    <circle cx="122" cy="91" r="3" fill="var(--brand)"/><circle cx="190" cy="35" r="2.5" fill="var(--brand)"/>
+  </svg>
+}
+
+function TutorialDialog({popup, close, openHelp, start, next, previous, home}:{
+  popup:Popup, close:()=>void, openHelp:()=>void, start:()=>void, next:()=>void, previous:()=>void, home:()=>void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const welcome = popup.mode === 'welcome'
+  const tip = popup.mode === 'tip'
+  const step = 'step' in popup ? popup.step : -1
+  const topic = topics[step]
+  const Icon = topic?.icon
+  const last = step === tour.length - 1
+  const heading = topic?.title ?? (welcome ? 'Welcome to Liftfolio' : 'Tour complete')
+  useLayoutEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    return () => node.close()
+  }, [])
+  useLayoutEffect(() => {
+    const node = dialog.current!
+    node.querySelector<HTMLButtonElement>('.primary')?.focus({preventScroll:true})
+    return followTarget(node, topic)
+  }, [topic, popup.mode])
+
+  return <dialog className="tutorial-overlay" aria-label={heading} aria-describedby="tutorial-description"
+    ref={dialog} onCancel={event => { event.preventDefault(); close() }}
+    onKeyDown={event => {
+      if (popup.mode !== 'tour' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (event.key === 'ArrowRight') { event.preventDefault(); next() }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); previous() }
+    }}>
+    <div aria-hidden="true" className="tutorial-veil"><div className="tutorial-focus" hidden/></div>
+    <button className="tutorial-logo" aria-label={popup.tab === 'home' ? 'Liftfolio, scroll Home to the top' : 'Liftfolio, go to Home'} onClick={home}/>
+    {topic ? <section className="tutorial-float tutorial-coach" key={heading}>
+      <div className="row tutorial-caption">
+        {tip ? <span><Icon size={15}/>{topic.tab[0].toUpperCase() + topic.tab.slice(1)}</span> :
+          <span>Stop {step + 1} of {tour.length}</span>}
+        {tip ? <button className="tutorial-close" aria-label="Close tip" onClick={close}><X size={17}/></button> :
+          <button onClick={close}>Skip tour</button>}
+      </div>
+      {!tip && <div className="tutorial-steps" aria-hidden="true">
+        {tour.map(({title}, i) => <i key={title} className={i === step ? 'current' : i < step ? 'past' : ''}/>)}
+      </div>}
+      <div aria-live="polite" aria-atomic="true">
+        <h2>{heading}</h2>
+        <p id="tutorial-description">{topic.copy}</p>
+      </div>
+      <div className="row tutorial-controls">
+        <button onClick={tip ? openHelp : previous}><ChevronLeft size={15}/>{tip ? 'All topics' : 'Back'}</button>
+        <button className="primary" onClick={tip ? close : next}>
+          {tip ? 'Got it' : last ? 'Finish' : 'Next'}{tip || last ? <Check size={17}/> : <ArrowRight size={16}/>}
+        </button>
+      </div>
+    </section> : <section className="tutorial-float tutorial-center">
+      {welcome ? <>
+        <button className="tutorial-close" aria-label="Close welcome screen" onClick={close}><X size={18}/></button>
+        <WelcomeArt/>
+        <h1>Welcome to Liftfolio</h1>
+        <p id="tutorial-description">See where to find your workouts, goals and personal records. There’s nothing to set up or log.</p>
+        <div className="tutorial-duration"><Clock size={15}/>About 30 seconds <span aria-hidden="true">·</span> {tour.length} stops</div>
+        <button className="primary" onClick={start}>Show me around<ArrowRight size={16}/></button>
+        <button onClick={close}>Explore on my own</button>
+      </> : <>
+        <span className="tutorial-check"><Check size={34}/></span>
+        <h1>You’re all set</h1>
+        <p id="tutorial-description">You can revisit any topic or replay the tour in <strong>Settings → Help &amp; Tutorials</strong>.</p>
+        <button className="primary" onClick={home}>Back to Home<ArrowRight size={16}/></button>
+        <button className="text-link" onClick={openHelp}>Browse topics</button>
+      </>}
+    </section>}
+  </dialog>
+}
+
+const clamp = (value:number, min:number, max:number) => Math.max(min, Math.min(value, max))
+function rect(element:HTMLElement, left:number, top:number, width:number, height:number) {
+  Object.assign(element.style, { left:left+'px', top:top+'px', width:width+'px', height:height+'px' })
+}
+
+// The transparent modal keeps the live screen in place and blocks edits.
+// Only the highlighted area and the Home logo show through its shade.
+function followTarget(dialog:HTMLDialogElement, topic?:Topic) {
+  const workspace = document.getElementById('workspace')!
+  const veil = dialog.querySelector<HTMLElement>('.tutorial-veil')!
+  const focus = dialog.querySelector<HTMLElement>('.tutorial-focus')!
+  const logo = dialog.querySelector<HTMLElement>('.tutorial-logo')!
+  const card = dialog.querySelector<HTMLElement>('.tutorial-float')!
+
+  function center() {
+    focus.hidden = true
+    card.removeAttribute('data-side')
+    card.style.removeProperty('top')
+    card.style.removeProperty('left')
+  }
+
+  function position() {
+    const brand = Array.from(document.querySelectorAll('.brand-link, .mobile-logo'))
+      .map(node => node.getBoundingClientRect()).find(box => box.width && box.bottom > 0)
+    logo.hidden = !brand
+    if (brand) {
+      const {left, top, right, bottom, width, height} = brand
+      rect(logo, left, top, width, height)
+      const path = [[left,top],[right,top],[right,bottom],[left,bottom],[left,top]]
+      veil.style.clipPath = 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' +
+        path.map(([x,y]) => x + 'px ' + y + 'px').join(', ') + ', 0 0)'
+    } else veil.style.clipPath = ''
+    if (!topic) return center()
+
+    // A lazy-loaded page may replace a loading indicator after the dialog opens.
+    const target = workspace.querySelector(topic.target) ?? workspace.querySelector('.card, h1')
+    if (!target?.getBoundingClientRect().width) return center()
+    const edge = 14, gap = 17
+    const width = dialog.clientWidth, height = dialog.clientHeight
+    const w = card.offsetWidth, h = card.offsetHeight
+    const bottomBar = document.querySelector('.tabbar')?.getBoundingClientRect().height ?? 0
+    const toolbar = document.querySelector('.toolbar')
+    const minY = edge + (toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect().height : 0)
+    const maxY = height - edge - (height > h + minY + bottomBar + 100 ? bottomBar : 0)
+    let box = target.getBoundingClientRect()
+    let extent = box.height
+    if (topic.tab === 'exercises') {
+      // Include filters, favorite toggles and the first rows, even in long libraries.
+      const sample = workspace.querySelector('.exercise-library .train-line:nth-of-type(2)') ??
+        workspace.querySelector('.exercise-library')
+      if (sample) extent = sample.getBoundingClientRect().bottom - box.top
+    }
+    // On short landscape screens, keep the first part of the highlighted
+    // section visible beside the card when there's no room below it.
+    const split = maxY - minY < h + gap + 72 && width - edge - w - gap > box.left + 120
+    const endX = split ? Math.min(box.right, width - edge - w - gap) : box.right
+    const right = endX + gap + w <= width - edge
+    const left = box.left - gap - w >= edge
+    const side = left || right
+    const room = Math.max(0, maxY - minY - (side ? 0 : gap + h))
+    const visible = Math.min(extent, room)
+    const above = !side && box.top >= minY + h + gap && box.top + visible + gap + h > maxY
+    const low = minY + (above ? h + gap : 0)
+    const high = maxY - visible - (side || above ? 0 : gap + h)
+    const move = box.top - clamp(box.top, low, high)
+    if (Math.abs(move) >= 1) {
+      window.scrollBy({ top:move, behavior:'instant' })
+      box = target.getBoundingClientRect()
+    }
+    const y = Math.max(minY, box.top)
+    const end = Math.min(box.top + extent, maxY - (above || side ? 0 : gap + h))
+    if (end <= y) return center()
+    focus.hidden = false
+    rect(focus, box.left, y, endX - box.left, end - y)
+    const cx = (box.left + endX) / 2, cy = (y + end) / 2
+    const x = side ? (right ? endX + gap : box.left - gap - w) : clamp(cx - w / 2, edge, width - w - edge)
+    const top = side ? clamp(cy - h / 2, edge, maxY - h) : above ? y - h - gap : end + gap
+    const pin = side ? clamp(cy - top, 24, h - 24) : clamp(cx - x, 24, w - 24)
+    card.dataset.side = side ? (right ? 'right' : 'left') : above ? 'above' : 'below'
+    card.style.left = Math.round(x) + 'px'
+    card.style.top = Math.round(top) + 'px'
+    card.style.setProperty('--pin', Math.round(pin) + 'px')
+  }
+
+  position()
+  const resize = new ResizeObserver(position)
+  for (const element of [workspace, dialog, card]) resize.observe(element)
+  const content = new MutationObserver(position)
+  content.observe(workspace, { childList:true, subtree:true })
+  workspace.addEventListener('animationend', position)
+  window.addEventListener('scroll', position, true)
+  return () => {
+    resize.disconnect()
+    content.disconnect()
+    workspace.removeEventListener('animationend', position)
+    window.removeEventListener('scroll', position, true)
+  }
+}

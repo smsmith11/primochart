@@ -1,11 +1,49 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, newDraft, withValidatedDraft } from '../domain.js'
-import { changeTimer, freshRest, remainingRestMs, restDuration, workoutSeconds } from '../src/workoutTimers.ts'
+import { changeTimer, displayedRestMs, formatTimer, freshRest, remainingRestMs, restDuration, workoutSeconds } from '../src/workoutTimers.ts'
 
 const base = Date.parse('2026-12-17T14:00:00Z')
 const change = (draft, action, offset) => changeTimer(draft, action, 90, base + offset)
 const edit = (seconds, options = {}) => ({seconds, edited:true, start:false, makeDefault:false, ...options})
+const display = (draft, offset) => formatTimer(Math.ceil(displayedRestMs(draft,90,base+offset)/1000))
+
+test('idle quick actions prepare one rest and reset to the default without starting either timer', () => {
+  const draft = newDraft()
+  assert.equal(formatTimer(workoutSeconds(draft,base)),'00:00')
+  assert.equal(formatTimer(3600),'1:00:00')
+  assert.equal(display(draft,0),'01:30')
+  assert.equal(change(draft,'endRest',0),draft)
+  const shorter = change(draft,'shortenRest',0)
+  assert.equal(display(shorter,60000),'01:15')
+  assert.equal(remainingRestMs(shorter,base),0)
+  assert.equal(display(change(shorter,'startRest',60000),65001),'01:10')
+  const longer = change(draft,'extendRest',20000)
+  assert.equal(display(longer,60000),'01:45')
+  assert.equal(workoutSeconds(longer,base+60000),0)
+  assert.equal(display(change(longer,'endRest',60000),61000),'01:30')
+  const minimum = change(change(draft,edit(16),0),'shortenRest',0)
+  assert.equal(withValidatedDraft(createState(),minimum).draft.restReadySeconds,5)
+})
+
+test('quick changes preserve playback and sub-second accuracy, including after expiry and restart', () => {
+  const draft = change(newDraft(),'startWorkout',0)
+  const running = change(change(draft,'startRest',1000),'shortenRest',1250)
+  assert.equal(running.restUntil,base+76000)
+  const paused = change(change(running,'pauseRest',58300),'shortenRest',59000)
+  assert.equal(paused.restRemainingMs,2700)
+  assert.equal(display(paused,200000),'00:03')
+  const finished = change(paused,'shortenRest',200000)
+  assert.equal(display(finished,201000),'00:00')
+  assert.equal(workoutSeconds(finished,base+201000),201)
+  assert.equal(display(change(finished,'extendRest',201000),202000),'00:15')
+  assert.equal(display(change(finished,edit(90),201000),202000),'01:30')
+  const {draft:loaded} = importBackup(exportBackup({...createState(),draft:finished}))
+  const restarted = change(loaded,'startRest',201000)
+  assert.equal(display(restarted,202000),'01:29')
+  assert.equal(display(restarted,291000),'00:00')
+  assert.equal(display(change(restarted,'endRest',291000),300000),'01:30')
+})
 
 test('custom rest accepts whole minutes and seconds from 0:05 through 60:00', () => {
   for (const [minutes,seconds,result] of [['0','05',5],['1','12',72],['59','59',3599],['60','00',3600]]) {

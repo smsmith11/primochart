@@ -1,7 +1,7 @@
-import {Fragment, useEffect, useRef, useState, type FormEvent} from 'react'
+import {Fragment, useLayoutEffect, useRef, useState, type FormEvent} from 'react'
 import {X} from 'lucide-react'
 import type {Log} from './types'
-import {restDuration, type TimerAction} from './workoutTimers'
+import {formatTimer, restDuration, type TimerAction} from './workoutTimers'
 
 type Props = {
   draft:Log
@@ -17,8 +17,8 @@ function fields(total:number) {
 }
 
 export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,close}:Props) {
-  const panel = useRef<HTMLFormElement>(null)
-  const [original,setOriginal] = useState(draft)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [original] = useState(draft)
   const [originalDefault] = useState(restSeconds)
   const [edit,setEdit] = useState<ReturnType<typeof fields>>()
   const [makeDefault,setMakeDefault] = useState(false)
@@ -31,8 +31,10 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
     original.restRemainingMs!==draft.restRemainingMs || original.restReadySeconds!==draft.restReadySeconds ||
     (makeDefault && restSeconds!==originalDefault)
 
-  useEffect(()=>{
-    panel.current?.focus({preventScroll:true})
+  useLayoutEffect(()=>{
+    const panel = dialog.current!
+    panel.showModal()
+    return ()=>panel.close()
   },[])
 
   function update(next:ReturnType<typeof fields>) {
@@ -47,13 +49,10 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
     event.preventDefault()
     if (changed) return
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    if (button?.value==='toggle' && (running || !edit && !makeDefault)) {
-      setOriginal(controlTimer(running?'pauseRest':'startRest'))
-      return
-    }
-    const start = button?.value==='start' || button?.value==='toggle'
+    const start = button?.value==='start'
     if (!edit && !makeDefault) {
       if (start) controlTimer('startRest')
+      else if (!running && draft.restUntil != null) controlTimer('endRest')
     } else {
       if (duration===null) {
         setInvalid(true)
@@ -64,9 +63,9 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
     close()
   }
 
-  return <div className="rest-shade" onClick={event=>{if(event.target===event.currentTarget)close()}}>
-    <form role="dialog" aria-label="Rest timer" ref={panel} id="rest-editor" tabIndex={-1}
-      noValidate className="card stack rest-editor" onSubmit={submit}>
+  return <dialog ref={dialog} aria-label="Rest timer" className="rest-dialog"
+    onCancel={close} onClick={event=>{if(event.target===event.currentTarget)close()}}>
+    <form noValidate className="rest-editor" onSubmit={submit}>
       <div className="row">
         <h2>Rest timer</h2>
         <button type="button" className="icon-button" aria-label="Close rest timer" onClick={close}><X/></button>
@@ -74,27 +73,24 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
       <div className="rest-entry" onKeyDown={event=>{
         if(event.key==='Enter' && event.target instanceof HTMLInputElement){
           event.preventDefault()
-          panel.current?.requestSubmit()
+          event.target.form?.requestSubmit()
         }
       }}>
         <button type="button" className="button" aria-label="Subtract 15 seconds" onClick={()=>adjust(-15)}>−15s</button>
         {(['minutes','seconds'] as const).map(key=><Fragment key={key}>
           {key==='seconds' && <span aria-hidden="true">:</span>}
           <label>
+            {key==='minutes'?'Minutes':'Seconds'}
             <input type="number" inputMode="numeric" min="0" max={key==='minutes'?60:59} step="1" value={values[key]}
               onFocus={event=>{setEdit(values); event.currentTarget.select()}}
               onChange={event=>update({...values,[key]:event.target.value})}/>
-            {key==='minutes'?'Minutes':'Seconds'}
           </label>
         </Fragment>)}
         <button type="button" className="button" aria-label="Add 15 seconds" onClick={()=>adjust(15)}>+15s</button>
       </div>
       <div className="rest-presets" role="group" aria-label="Rest presets">
-        {[30,60,90,120,180].map(n=>{
-          const preset = fields(n)
-          return <button type="button" className="button" key={n}
-            aria-pressed={duration===n} onClick={()=>update(preset)}>{preset.minutes}:{preset.seconds}</button>
-        })}
+        {[30,60,90,120,180].map(n=><button type="button" className="button" key={n}
+          aria-pressed={duration===n} onClick={()=>update(fields(n))}>{formatTimer(n)}</button>)}
       </div>
       <label className="check"><input type="checkbox" checked={makeDefault}
         onChange={event=>setMakeDefault(event.target.checked)}/>Use as my default rest time</label>
@@ -110,5 +106,5 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
         </button>
       </div>
     </form>
-  </div>
+  </dialog>
 }

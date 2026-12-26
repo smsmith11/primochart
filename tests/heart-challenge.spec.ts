@@ -51,7 +51,8 @@ test('heart rate challenges share custom points across accounts and keep zone ti
 
     await test.step('Connect two opt-in profiles', async () => {
       const username = handle()
-      await button(page,'Challenges').click()
+      await button(page,'Open shortcuts menu').click()
+      await button(page.getByRole('navigation',{name:'Shortcuts'}),'Challenges').click()
       await createProfile(page,'Avery',handle())
       await button(main,'Friends').click()
       await button(nav(friend),'Friends').click()

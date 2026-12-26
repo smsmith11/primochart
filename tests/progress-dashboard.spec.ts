@@ -25,6 +25,7 @@ test.beforeEach(async ({page,request})=>{
   await button(page,'Sign in').click()
   await page.getByLabel('Display name').fill('Jordan')
   await button(page,'Continue').click()
+  await button(page,'Explore on my own').click()
   await saved(page)
 })
 
@@ -85,7 +86,7 @@ test('weekly targets validate, cancel and sync without sample sessions or a work
   await page.reload()
   await openProgress(page)
   for(const name of ['Workouts, 0 of 3','Sets, 0 of 40','Cardio min, 0 of 95'])await expect(total(name)).toBeVisible()
-  await expect(panel(page,'Workout in progress')).toHaveCount(0)
+  await expect(panel(page,'Workout and rest timers')).toHaveCount(0)
 })
 
 test('gold outline medals distinguish records from Challenges on desktop and phone',async({page})=>{
@@ -101,7 +102,9 @@ test('gold outline medals distinguish records from Challenges on desktop and pho
 
   await page.setViewportSize({width:390,height:844})
   await page.emulateMedia({colorScheme:'light'})
-  await expect(page.locator('.mobile-challenges .lucide-trophy')).toBeVisible()
+  await button(page,'Open shortcuts menu').click()
+  await expect(page.locator('[data-shortcut=challenges] .lucide-trophy')).toBeVisible()
+  await button(page,'Close shortcuts menu').click()
   await expect(medal).toHaveCSS('color','rgb(183, 118, 0)')
   await records.locator('.record-row').first().click()
   await expect(records.locator('.record-highlight .lucide-medal')).toBeVisible()

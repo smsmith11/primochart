@@ -51,6 +51,7 @@ async function register(page: Page, request: APIRequestContext, email: string, n
   await expect(page.getByRole('heading', {name:'Make it yours'})).toBeVisible()
   await page.getByLabel('Display name').fill(name)
   await button(page, 'Continue').click()
+  await button(page, 'Explore on my own').click()
   await expect(page.getByRole('heading', { name: new RegExp(', ' + name + '$') })).toBeVisible()
 }
 
@@ -90,7 +91,7 @@ test('sign-in comes first, workouts follow the account and switching accounts hi
     await expect(desktop.getByRole('heading', { name: /, Alex$/ })).toBeVisible()
     await desktop.reload()
     await button(desktop, 'History').click()
-    await desktop.getByRole('button', { name: new RegExp(workoutName) }).click()
+    await desktop.locator('.report-session-title').filter({hasText:workoutName}).click()
     await expect(desktop.getByRole('heading', { name: workoutName })).toBeVisible()
     await expect(desktop.getByRole('button', { name: /Bench press.*135 lb.*8 reps/i })).toBeVisible()
   } finally {

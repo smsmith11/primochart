@@ -20,6 +20,7 @@ test.beforeEach(async ({page,request}) => {
   await button(page,'Sign in').click()
   await page.getByLabel('Display name').fill('Casey')
   await button(page,'Continue').click()
+  await button(page,'Explore on my own').click()
   await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
 
   const state = createState()
@@ -147,16 +148,15 @@ test('repeating from History protects a draft edited in another tab during confi
 test('Back restores the calendar view and filtered progress list',async({page})=>{
   await button(page,'Home').click()
   const calendar=page.getByRole('region',{name:'Workout calendar'})
-  await button(calendar,'This Week').click()
-  await button(calendar,'This Month').click()
-  await button(calendar,'Progress').click()
+  await button(calendar,'Month').click()
+  await calendar.getByRole('button',{name:/^View Progress for/}).click()
   const search=page.getByLabel('Search progress')
   await search.fill('bench')
   await page.locator('.report-catalog').getByRole('button',{name:/^Bench press/}).click()
   await button(page,'Back').click()
   await expect(search).toHaveValue('bench')
   await page.goBack()
-  await expect(button(calendar,'This Month')).toBeVisible()
+  await expect(button(calendar,'Month')).toHaveAttribute('aria-pressed','true')
 })
 
 test('Back and Forward restore each visit to Home and History, but new tabs start at the top',async({page})=>{

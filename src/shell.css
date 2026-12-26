@@ -1,6 +1,17 @@
 .app-shell{--sidebar:224px;--workout-bar-height:calc(56px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);min-height:100svh}
 .sidebar{height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;padding:26px 16px 20px;background:var(--panel);border-right:1px solid var(--border);overflow:auto}
 .brand-link{align-self:flex-start;margin:0 10px 34px}
+.brand-link,.mobile-logo{min-height:44px;border-radius:10px;text-align:left}
+.brand-link:hover,.mobile-logo:hover{background:var(--tint)}
+.sidebar .sidebar-help{margin-top:auto;padding:10px 6px;color:var(--brand);font-size:.83rem;gap:7px}
+.page-title{display:flex;min-width:0;align-items:center;gap:12px;justify-content:space-between}
+.page-tip{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;border-radius:20px;min-height:40px;color:var(--brand);font-size:.82rem;font-weight:590;padding:4px 9px}
+.page-tip:hover,.settings-back:hover{background:var(--tint)}
+.train-title>.page-title,.report-line>.page-title,.challenge-wrap>.page-title{flex:1 1 auto;justify-content:flex-start}
+.settings-tutorials .list-link{font-weight:600;text-align:left;gap:12px}
+.settings-tutorials small{display:block;color:var(--muted);font-weight:450}
+.settings-tutorials span{flex:1}
+.settings-tutorials svg{color:var(--brand)}
 .sidebar nav{display:grid;gap:6px}
 .sidebar hr{border:0;border-top:1px solid var(--border);margin:14px 8px}
 .nav-item{display:flex;align-items:center;gap:12px;min-height:46px;padding:10px 13px;font-size:.945rem;line-height:1.2;letter-spacing:-.014em;font-weight:545;color:var(--muted);border-radius:11px}
@@ -13,26 +24,14 @@
 .save-status[data-state="Saving…"]{color:var(--brand)}
 .save-status[data-state=Offline],.save-status[data-state=Interrupted]{color:var(--danger)}
 .app-body{min-width:0}
-.toolbar,.toolbar-links,.workout-bar,.workout-rest-actions{display:flex;align-items:center}
+.toolbar,.toolbar-links{display:flex;align-items:center}
 .toolbar{flex-direction:row-reverse;gap:18px;padding:0 clamp(20px,4vw,56px);min-height:76px}
 .toolbar-links{gap:15px}
-.toolbar .mobile-logo,.tabbar,.mobile-challenges{display:none}
-.toolbar.in-session{position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--border);min-height:var(--workout-bar-height);padding-top:env(safe-area-inset-top);margin-bottom:20px}
-.workout-bar{flex:1;min-width:0;gap:16px}
-.workout-time{
-  display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;
-  text-align:left;min-height:44px;min-width:64px;padding:4px 10px;line-height:1.15;
-  border:1px solid transparent;border-radius:11px;background:var(--tint);
-}
-.workout-time[data-running=true]{background:var(--bg);border-color:var(--border)}
-.workout-time small{font-size:.74rem;font-weight:540}
-.workout-time strong{grid-row:2;font-size:1.03rem;font-variant-numeric:tabular-nums;font-weight:680}
-.timer-action{grid-area:1/2/3/3;display:flex;align-items:center;gap:5px;color:var(--brand);font-weight:620;font-size:.84rem}
-.workout-rest-actions{gap:3px}
-.workout-rest-actions .icon-button{border-radius:12px;font-size:.89rem;padding:6px}
-.workout-rest-actions .icon-button:first-child{background:var(--tint)}
-.workout-bar .button{font-size:.86rem;padding-inline:10px}
-.workout-bar .resume{background:var(--tint);gap:5px}
+.toolbar .mobile-logo,.tabbar,.shortcuts,.settings-back{display:none}
+.toolbar.in-session{position:sticky;top:0;z-index:3;min-height:var(--workout-bar-height);padding-top:calc(10px + env(safe-area-inset-top));margin-bottom:12px;background:var(--bg);border-bottom:1px solid var(--border)}
+.toolbar.in-session .toolbar-links{padding-bottom:12px}
+.workout-bar{flex:1}
+.app-body:has(.in-session){--workout-bar-height:calc(76px + env(safe-area-inset-top,0px))}
 .profile-menu{border-radius:50%;display:grid;place-items:center;min-height:44px;min-width:44px}
 .avatar{display:grid;place-items:center;height:41px;width:41px;border-radius:50%;background:var(--tint);color:var(--brand);border:1px solid color-mix(in srgb,var(--brand) 18%,transparent);font-size:.92rem;font-weight:700;letter-spacing:-.02em;overflow:hidden;flex:none}
 .avatar img{width:100%;height:100%;object-fit:cover}
@@ -68,20 +67,52 @@
 @media(max-width:880px){
   .app-shell{display:block}
   .sidebar{display:none}
-  .toolbar{display:contents}
+  .toolbar,.toolbar.in-session{
+    display:block;position:sticky;top:0;z-index:4;background:var(--bg);
+    min-height:0;padding:0;margin:0;border:0;
+  }
   .toolbar-links{position:relative;z-index:4;gap:10px;padding:calc(9px + env(safe-area-inset-top)) var(--edge) 9px;min-height:66px;border-bottom:1px solid var(--border);background:var(--panel)}
   .toolbar .mobile-logo{display:flex;text-align:left;align-items:center;min-height:44px;margin-right:auto}
-  .mobile-challenges{display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--muted);border-radius:50%}
-  .mobile-challenges[aria-current]{color:var(--brand)}
+  .page-title{gap:5px}
+  .page-title h1{font-size:clamp(1.25rem,5.8vw,1.8rem)}
+  .page-tip{font-size:.77rem;padding-inline:5px}
+  .preferences .page-title{justify-content:flex-start}
+  .shortcuts{display:block;position:relative;margin-right:-5px}
+  .shortcuts-toggle,.shortcuts-toggle span,#shortcuts-panel button span{display:grid;place-items:center}
+  .shortcuts-toggle{width:44px;height:44px;border-radius:14px}
+  .shortcuts-toggle span{width:35px;height:35px;border-radius:11px;color:var(--brand)}
+  .shortcuts-toggle:hover span,.shortcuts-toggle[data-current=true] span{background:var(--tint)}
+  .shortcuts-toggle[aria-expanded=true] span{background:var(--action);color:white}
+  #shortcuts-panel{
+    position:absolute;right:-49px;top:52px;z-index:1;width:min(256px,calc(100vw - 2 * var(--edge)));
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+    padding:11px;background:var(--panel);border:1px solid var(--border);border-radius:20px;
+    box-shadow:0 7px 14px #030a2215,0 18px 44px #02091c35;
+  }
+  #shortcuts-panel:before{
+    content:"";width:12px;height:12px;background:var(--panel);border:1px solid var(--border);border-width:1px 0 0 1px;
+    position:absolute;right:64px;top:-7px;transform:rotate(45deg);
+  }
+  #shortcuts-panel button{
+    --tile:var(--brand);position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;
+    gap:7px;min-height:87px;font-weight:600;font-size:.82rem;line-height:1.3;padding:10px 4px;
+    border-radius:13px;background:color-mix(in srgb,var(--tile) 7%,var(--panel));color:var(--ink);
+  }
+  #shortcuts-panel button[data-shortcut=cardio]{--tile:var(--success)}
+  #shortcuts-panel button[data-shortcut=challenges]{--tile:var(--progress-gold)}
+  #shortcuts-panel button[data-shortcut=friends]{--tile:light-dark(#8052d4,#bc9aff)}
+  #shortcuts-panel button span{color:var(--tile);height:32px;width:32px}
+  #shortcuts-panel button:hover{background:color-mix(in srgb,var(--tile) 14%,var(--panel))}
+  #shortcuts-panel button[aria-current]{box-shadow:inset 0 0 0 1.5px var(--brand)}
+  #shortcuts-panel button>svg{position:absolute;top:7px;right:7px;color:var(--brand)}
   .toolbar .brand{font-size:1.18rem;gap:8px}
   .mobile-logo img{width:31px;height:31px;border-radius:9px}
   .toolbar-links .avatar{width:36px;height:36px;font-size:.85rem}
-  .workout-bar{
-    position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--border);
-    min-height:var(--workout-bar-height);gap:12px;
-    /* Share the logo row's top inset until it scrolls out of view. */
-    margin-top:calc(0px - env(safe-area-inset-top));padding:calc(5px + env(safe-area-inset-top)) var(--edge) 5px;
-  }
+  .app-body:has(.in-session){--workout-bar-height:calc(128px + env(safe-area-inset-top,0px))}
+  .app-body:has(.workout-rest-actions[data-workout=true],.workout-bar .resume){--workout-bar-height:calc(168px + env(safe-area-inset-top,0px))}
+  .toolbar .workout-bar{margin:0;padding:6px var(--edge);border-bottom:1px solid var(--border)}
+  .toolbar-links .save-status{font-size:.74rem;gap:4px}
+  .settings-back{display:inline-flex;align-items:center;gap:4px;color:var(--brand);min-height:44px}
   .workspace{padding:23px var(--edge) calc(110px + env(safe-area-inset-bottom))}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:5;bottom:0;inset-inline:0;background:var(--panel);padding:6px 5px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
   .nav-item{flex-direction:column;justify-content:flex-end;gap:4px;font-size:.72rem;padding:2px 0;min-width:0;min-height:53px}
@@ -91,25 +122,11 @@
   .toast{bottom:calc(85px + env(safe-area-inset-bottom))}
   .home{gap:18px}
 }
-@media(max-width:680px), (min-width:881px) and (max-width:1040px){
-  .timer-action span{display:none}
-  .workout-time{column-gap:6px;padding-inline:7px}
+@media(max-width:560px),(min-width:881px) and (max-width:1080px){
+  .save-detail{position:absolute;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px}
 }
-@media(max-width:560px){
-  .save-detail,.resume-detail{position:absolute;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px}
-  .workout-bar .save-status{flex-direction:column;gap:1px;font-size:.70rem;line-height:1.2}
-  .workout-bar .button{padding-inline:7px;gap:3px}
-  .workout-time strong{font-size:.92rem}
-  .workout-time small{font-size:.7rem;margin-bottom:2px}
-}
-@media(max-width:450px){
-  .workout-time{column-gap:4px;padding-inline:6px}
-  .timer-action{grid-row:1;justify-self:end}
-  .timer-action svg{width:13px;height:13px}
-  .workout-time strong{grid-column:1/-1}
-  .workout-rest-actions{gap:0}
-  .workout-bar{gap:9px}
-  .workout-bar .resume svg{display:none}
+@media(max-width:390px),(min-width:881px) and (max-width:960px){
+  .toolbar-links .save-status{flex-direction:column;gap:1px;font-size:.7rem;line-height:1.1}
 }
 @media(max-width:680px){
   .dash-grid{grid-template-columns:minmax(0,1fr)}
@@ -119,14 +136,14 @@
   .modal{width:100%;max-height:90dvh;margin:auto 0 0;bottom:0;border-radius:22px 22px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 @media(max-width:380px){
- .workout-bar{gap:6px;padding-inline:12px}
- .workout-time strong{font-size:.85rem}
- .workout-time{padding-inline:4px;min-width:58px}
- .workout-bar .button{font-size:.8rem}
  .toolbar-links{gap:6px}
  .toolbar-links .save-status{flex-direction:column;gap:1px;font-size:.7rem}
  .toolbar .brand{font-size:1rem;gap:5px}
  .nav-item{font-size:.68rem}
  .training-hero .button{font-size:.8rem;padding-inline:9px}
  .training-hero .actions{gap:6px}
+}
+@media(max-width:880px) and (max-height:480px){
+  /* Keep the clocks visible without giving up the editor in landscape. */
+  .toolbar.in-session{top:calc(-66px - env(safe-area-inset-top,0px))}
 }

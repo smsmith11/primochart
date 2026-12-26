@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {activityDays, firstYear, monthDates, moveMonths} from '../src/calendarData.ts'
-import {offsetDay, periodSummary, weekdayIndex, weekStart} from '../src/reportData.ts'
+import {activityDays, calendarYears, historyDays, monthlyCounts, monthDates, moveMonths} from '../src/calendarData.ts'
+import {createHistorySearch, historyRows, offsetDay, periodSummary, weekdayIndex, weekStart} from '../src/reportData.ts'
 import {createState, makeCardio, makeWorkout, newDraft} from '../domain.js'
 
 test('calendar navigation clamps short months, leap days and year changes',()=>{
@@ -26,11 +26,9 @@ test('month grids preserve dates through clock changes and align with Monday wee
   assert.equal(weekStart('2026-01-01'),'2025-12-29')
 })
 
-test('the year picker includes 15 preceding years and older imported activity',()=>{
-  const today='2026-01-01'
-  assert.equal(firstYear(today,[],[]),2011)
-  assert.equal(firstYear(today,[{date:'2007-03-01'}],[]),2007)
-  assert.equal(firstYear(today,[{date:'2019-03-01'}],[{date:'1998-04-01'}]),1998)
+test('the year picker spans the browsing range and any imports beyond it',()=>{
+  assert.deepEqual(calendarYears([],[]),{first:1900,last:2100})
+  assert.deepEqual(calendarYears([{date:'1899-03-01'}],[{date:'2103-04-01'}]),{first:1899,last:2103})
 })
 
 test('daily and monthly session counts agree with reports and preserve linked cardio details',()=>{
@@ -51,4 +49,12 @@ test('daily and monthly session counts agree with reports and preserve linked ca
   assert.equal([...days.values()].reduce((n,d)=>n+d.sessions,0),summary.sessions)
   assert.equal(summary.sets,4)
   assert.equal(summary.cardioDuration,45*60)
+  const search=createHistorySearch(historyRows(state))
+  const all=historyDays(search(''))
+  assert.deepEqual(monthlyCounts(all,'2024'),[1,3,1,0,0,0,0,0,0,0,0,0])
+  const cardio=historyDays(search('running','cardio'))
+  assert.equal(cardio.get(end).sessions,2)
+  assert.equal(cardio.get(end).items[0].entries.length,0)
+  assert.equal(historyDays(search('bench','lifting')).get(end).sessions,1)
+  assert.equal(all.get(end).items[0].entries.length,1)
 })

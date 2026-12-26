@@ -21,6 +21,7 @@ test.beforeEach(async ({ page, request }) => {
   await button(page, 'Sign in').click()
   await page.getByLabel('Display name').fill('Casey')
   await button(page, 'Continue').click()
+  await button(page, 'Explore on my own').click()
   await button(page, 'Start workout').click()
   await button(page, 'Add exercises').click()
   await page.getByRole('checkbox', { name: /Bench press/ }).check()

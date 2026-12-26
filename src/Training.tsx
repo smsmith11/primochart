@@ -1,3 +1,4 @@
+import {PageTitle} from './PageTitle'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ArrowLeftRight, Bookmark, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
@@ -306,7 +307,7 @@ function Cardio(props: ScreenProps) {
   }
   const close = () => guardNavigation?.current ? guardNavigation.current(leave) : leave()
   return <div className="stack training"><div><button className="button quiet" onClick={close}><ArrowLeft size={16} />Back</button></div>
-    <h1>{activity?.name || 'Log cardio'}</h1>
+    <PageTitle>{activity?.name || 'Log cardio'}</PageTitle>
     <section className="card">{activity ?
       <CardioForm activityId={activity.id} initialEnvironment={selected.environment} presets={presets} suggestedMax={state.settings.maxBpm}
         distanceUnit={state.settings.distanceUnit} guardNavigation={guardNavigation} onCancel={close} onSave={async item => {
@@ -482,7 +483,7 @@ function Workout(props: TrainingProps) {
     }
   }
   return <div className="stack training">
-    <div className="train-title"><h1>{activeRoutine?.name ?? 'Workout'}</h1>
+    <div className="train-title"><PageTitle>{activeRoutine?.name ?? 'Workout'}</PageTitle>
       <button className="button" onClick={() => go('routines')}>Routines</button>
     </div>
     <div className="card stack">

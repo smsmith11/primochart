@@ -1,63 +1,119 @@
-/* The time and the playback button share one compact tile on the sticky bar. */
-.workout-bar .rest-time{display:flex;align-items:stretch;gap:0;flex:none;padding:0}
-.rest-time:has([aria-expanded=true]){border-color:var(--brand)}
-.rest-time-edit{display:grid;align-content:center;text-align:left;min-width:44px;padding:3px 9px;border-radius:10px 0 0 10px}
-.rest-time-edit small{display:flex;align-items:center;gap:4px;line-height:1.15}
-.rest-time-edit svg{color:var(--brand)}
-.rest-time .timer-action{
-  justify-content:center;padding:0 10px;min-width:42px;min-height:42px;border-radius:0 10px 10px 0;
-  border-left:1px solid color-mix(in srgb,var(--brand) 20%,transparent)
+/* The toolbar supplies the page gutters and keeps the clocks in view. */
+.workout-bar {
+  display:flex;align-items:center;gap:12px;margin-bottom:12px;min-width:0;
+  letter-spacing:-.012em;container-type:inline-size;
 }
-@media(hover:hover){
-  .rest-time button:hover{background:color-mix(in srgb,var(--brand) 9%,transparent)}
+.clock-pair {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1;max-width:440px;min-width:0;
+}
+.workout-time {
+  display:flex;align-items:stretch;justify-content:space-between;min-width:0;
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;
+}
+.clock-face {
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;
+  min-height:50px;padding:4px 11px;text-align:left;
+}
+.clock-face small {
+  display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.1;font-weight:560;
+}
+.clock-face svg {color:var(--brand)}
+.clock-face strong {
+  font-size:18px;line-height:1.15;font-weight:670;font-variant-numeric:tabular-nums;letter-spacing:-.03em;
+}
+.rest-time-edit {flex:1;min-width:44px;border-radius:11px 0 0 11px}
+.timer-action {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-width:44px;min-height:46px;padding:0 10px;border-radius:0 11px 11px 0;
+  color:var(--brand);border-left:1px solid var(--border);background:color-mix(in srgb,var(--brand) 5%,transparent);
+  font-size:12px;font-weight:620;
+}
+.workout-rest-actions {display:flex;align-items:center;gap:3px}
+.workout-rest-actions button {
+  min-height:44px;min-width:44px;padding:5px;border-radius:9px;
+  font-size:13px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;
+}
+.workout-rest-actions button:not(.text-link) {color:var(--muted)}
+.workout-bar .resume {margin-left:auto;gap:5px;padding-inline:8px;font-size:13px}
+@media(hover:hover) {
+  button.workout-time:hover,.workout-time button:hover,.workout-rest-actions button:hover {
+    background:var(--tint);text-decoration:none;
+  }
+}
+@container (max-width:750px) {
+  .clock-pair:has(~.resume) .timer-action span {display:none}
+}
+@media(min-width:881px) {
+  @container (max-width:640px) {
+    .workout-bar .resume span span {display:none}
+  }
+  @container (max-width:535px) {
+    .workout-bar .resume svg {display:none}
+    .workout-time .clock-face {padding-inline:6px}
+    .workout-time .clock-face strong {font-size:15px}
+  }
+}
+@media(max-width:1160px) {
+  .workout-bar {gap:6px}
+  .timer-action {padding:0 5px}
+  .timer-action span {display:none}
+  .clock-face {padding:4px 8px;min-height:46px}
+  .clock-face strong {font-size:16px}
+  .workout-rest-actions button {font-size:12px;padding:3px}
+}
+@media(max-width:880px) {
+  .workout-bar {display:block;margin-bottom:7px}
+  .clock-pair {max-width:none;gap:8px}
+  .clock-face small {font-size:11.5px}
+  .workout-rest-actions {justify-content:flex-end;gap:6px}
+  .workout-rest-actions[data-workout=false] {display:none}
+  .workout-rest-actions,.workout-bar .resume {margin-block:1px -6px}
+  .workout-rest-actions button {padding:5px}
+}
+@media(max-width:362px) {
+  .clock-pair {gap:6px}
+  .clock-face {padding-inline:6px}
+  .clock-face strong {font-size:15px}
 }
 
-/* Anchor to the sticky toolbar on desktop, or the sticky bar itself on mobile.
-   The controls above the editor stay usable while the workspace is inert. */
-body:has(.rest-shade){overflow:hidden}
-.rest-shade{
-  position:absolute;inset:100% 0 auto;z-index:1;height:calc(100dvh - var(--workout-bar-height));
-  background:#030a175c;overflow:auto;overscroll-behavior:contain;padding:10px 14px 22px
+.rest-dialog {
+  width:min(370px,calc(100% - 28px));max-height:calc(100dvh - 28px);padding:0;
+  border-radius:18px;overscroll-behavior:contain;box-shadow:0 16px 52px #030b2240;
 }
-.rest-editor{width:min(100%,460px);margin:0 auto;gap:12px;padding:18px 20px;box-shadow:0 10px 35px #08172a26}
-.rest-editor:focus{outline:none}
-.rest-editor .row{margin:-4px -5px 0 0}
-.rest-editor button{font-size:.875rem;padding:0 9px}
-.rest-entry{
-  display:grid;grid-template-columns:auto minmax(0,90px) auto minmax(0,90px) auto;
-  align-items:center;justify-content:center;gap:12px
+.rest-editor {padding:17px 19px;text-align:left}
+.rest-editor h2 {font-size:17px;font-weight:670}
+.rest-editor .icon-button {color:var(--muted)}
+.rest-editor button {font-size:13px;min-height:44px;border-radius:10px}
+.rest-entry {
+  display:grid;grid-template-columns:1fr 1.2fr 6px 1.2fr 1fr;
+  align-items:end;gap:6px;margin:14px 0 12px;
 }
-.rest-entry label{gap:5px;text-align:center;font-size:.75rem;color:var(--muted)}
-.rest-entry span{margin-bottom:23px;font-size:1.6rem;line-height:58px;font-weight:630}
-.rest-entry input[type=number]{
-  appearance:textfield;height:58px;font-size:1.8rem;font-weight:670;color:var(--ink);
-  background:var(--bg);text-align:center;padding:6px 2px;font-variant-numeric:tabular-nums
+.rest-entry label {gap:4px;text-align:center;font-size:11px;color:var(--muted)}
+.rest-entry span {line-height:44px;text-align:center}
+.rest-entry input[type=number] {
+  appearance:textfield;min-height:44px;padding:0;border-radius:9px;text-align:center;
+  font-size:17px;font-weight:650;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;
 }
-.rest-entry input::-webkit-inner-spin-button,.rest-entry input::-webkit-outer-spin-button{-webkit-appearance:none}
-.rest-entry .button{background:var(--tint);color:var(--brand);margin-bottom:23px;min-width:58px}
-.rest-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
-.rest-presets .button{padding:0 3px;font-variant-numeric:tabular-nums}
-.rest-presets [aria-pressed=true]{color:var(--brand);border-color:var(--brand);font-weight:730;background:var(--tint)}
-.rest-footer{display:flex;align-items:center;gap:7px}
-.rest-footer .text-link{min-height:44px;margin-right:auto}
-.rest-footer .button{flex:1}
-@media(max-width:880px){
-  .rest-shade{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px) + env(safe-area-inset-top,0px))}
+.rest-entry input::-webkit-inner-spin-button,.rest-entry input::-webkit-outer-spin-button {
+  -webkit-appearance:none;margin:0;
 }
-@media(max-width:505px){
-  .rest-shade{padding:7px 7px calc(160px + env(safe-area-inset-bottom,0px) + env(safe-area-inset-top,0px))}
-  .rest-editor{padding:13px}
-  .rest-editor button{padding-inline:6px;font-size:.82rem}
-  .rest-entry{gap:7px}
-  .rest-entry input[type=number]{font-size:1.5rem}
-  .rest-presets{gap:5px}
-  .rest-time-edit{padding:3px 6px}
-  .rest-time .timer-action{padding-inline:5px}
-  .rest-time .timer-action svg{width:15px;height:15px}
+.rest-entry .button {padding:0 2px}
+.rest-presets {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.rest-presets .button {
+  padding:0 2px;border:0;background:var(--bg);font-size:12px;font-variant-numeric:tabular-nums;
 }
-@media(max-width:380px){
-  .workout-bar .workout-rest-actions~.save-status>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  .rest-time-edit{padding:3px 4px}
-  .rest-time-edit small{gap:3px}
-  .rest-entry .button{min-width:51px}
+.rest-presets [aria-pressed=true],.rest-presets .button:hover {color:var(--brand);background:var(--tint)}
+.rest-editor .check {gap:9px;min-height:44px;margin:7px 0;font-size:13px}
+.rest-editor input[type=checkbox] {width:17px;height:17px}
+.rest-editor .problem {font-size:12px}
+.rest-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:10px}
+.rest-footer button {padding:6px 9px}
+.rest-footer .text-link:not(.danger) {color:var(--muted)}
+@media(max-width:880px) {
+  .rest-editor {padding:13px}
+  .rest-footer button {font-size:12px;padding-inline:6px}
+}
+@media(max-width:362px) {
+  .rest-presets .button {font-size:11px}
+  .rest-entry {gap:4px}
 }
