@@ -10,6 +10,7 @@ async function settingsHelp(page:Page) {
   await button(page,'Profile and settings').click()
   await button(page.getByRole('main'),'Help & Tutorials').click()
   await expect(heading(page,'Help & Tutorials')).toBeVisible()
+  await button(page,'Quick tips and welcome tour').click()
 }
 
 async function coach(page:Page, title:string) {
@@ -47,6 +48,7 @@ test('first setup offers the tour, with keyboard navigation, saved progress, rep
   await expect(button(page,'Start workout')).toBeVisible()
   await expect(welcome).toHaveCount(0)
   await button(page,'Help & Tutorials').click()
+  await button(page,'Quick tips and welcome tour').click()
   await expect(page.getByText(/You left off at “Repeat a workout/)).toBeVisible()
   await button(page,'Resume tour').click()
   for (let i=1; i<stops.length; i++) {
