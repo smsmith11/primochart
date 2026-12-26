@@ -1,4 +1,5 @@
 import {PageTitle} from './PageTitle'
+import {WhatsNew} from './TutorialPreferences'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Medal, Plus, Repeat2, Star, Trophy } from 'lucide-react'
 import { formatDuration } from '../domain.js'
@@ -34,7 +35,8 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening'
   const name=state.settings.name?.split(' ')[0]
   return <div className="stack home">
-    <header className="home-heading"><p>{shortDate(day,{weekday:'long',month:'long',day:'numeric'})}</p>
+    <header className="home-heading">
+      <div className="home-day"><p>{shortDate(day,{weekday:'long',month:'long',day:'numeric'})}</p><WhatsNew home/></div>
       <PageTitle>{greeting}{name?', '+name:''}</PageTitle></header>
     <Data {...props} promptOnly/>
     <InstallHelp compact/>

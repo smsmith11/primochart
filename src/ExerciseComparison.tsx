@@ -1,6 +1,7 @@
 import {useEffect, useId, useRef, useState} from 'react'
 import {ArrowDown, ArrowUp, ChartNoAxesCombined, ChevronDown, ChevronLeft, ChevronRight} from 'lucide-react'
 import {offsetDay, shortDate, weekStart} from './reportData'
+import {FeatureTip} from './FeatureTip'
 import {metricLabels, progressNumber, progressUnit, type ProgressLift, type ProgressMetric} from './progressData'
 import './exerciseComparison.css'
 
@@ -235,6 +236,7 @@ export function ExerciseComparison({lifts,today,unit,request}:Props) {
         {columns.some(({values})=>values[0]!=null && values[selected]!=null) && selected>0 && ' · Change since '+short(dates[0])}
         {metric==='assistance' && '. Less assistance is better.'}
       </small>
+      {columns.some(({values})=>values.some(value=>value!=null)) && <FeatureTip topic="comparison"/>}
     </>}
   </section>
 }

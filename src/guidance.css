@@ -1,0 +1,62 @@
+.home-day{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;margin-bottom:7px}
+.home-day>p{margin:0}
+.guidance-news{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;
+  padding:6px 12px;border:1px solid color-mix(in srgb,var(--brand) 16%,transparent);
+  background:var(--tint);border-radius:20px;color:var(--brand);font-size:.8rem;font-weight:620
+}
+.guidance-new{
+  display:inline-block;margin-left:9px;font-size:.69rem;line-height:1.4;color:var(--brand);
+  background:var(--tint);border-radius:10px;padding:2px 8px;vertical-align:middle
+}
+.guidance-options{min-width:0}
+.guidance-options label{
+  display:flex;justify-content:space-between;align-items:center;min-height:60px;padding:14px 0;
+  gap:18px;cursor:pointer
+}
+.guidance-options label:first-child{padding-top:0}
+.guidance-options label+label{border-top:1px solid var(--border)}
+.guidance-options label strong{display:block;font-size:.93rem;font-weight:640}
+.guidance-options label small{display:block;margin-top:3px;font-size:.82rem;font-weight:450}
+.guidance-options input[type=checkbox]{width:22px;height:22px;cursor:pointer}
+.guidance-reset{justify-self:start}
+.guidance-confirm{display:grid;gap:12px;background:var(--tint);border-radius:13px;padding:15px}
+.guidance-confirm .actions{justify-content:flex-end}
+.guidance-confirm button{font-size:.84rem;padding-inline:12px}
+.guidance-release{display:grid;gap:20px;min-width:0}
+.guidance-release section{display:flex;gap:13px;align-items:start}
+.guidance-release section>svg{
+  width:36px;height:36px;color:var(--brand);padding:8px;background:var(--tint);border-radius:11px
+}
+.guidance-release h3{margin-bottom:4px;font-size:1rem}
+.modal :is(.guidance-release p,.guidance-description,.guidance-confirm p){
+  font-size:.88rem;line-height:1.5;color:var(--muted);margin:0
+}
+.modal .guidance-description[role=status]{color:var(--ink)}
+.feature-tip{
+  display:flex;align-items:flex-start;gap:8px;min-width:0;
+  padding:11px 13px 5px;color:var(--ink);background:var(--tint);
+  font-size:.82rem;line-height:1.45;font-weight:450;letter-spacing:0;
+  text-align:left;border-radius:12px;overflow-wrap:anywhere
+}
+.feature-tip>svg{color:var(--brand);margin-top:1px}
+.feature-tip>div{min-width:0}
+.feature-tip button{
+  display:block;color:var(--brand);font-size:.77rem;line-height:1.2;
+  min-height:34px;font-weight:610;text-align:left
+}
+.home-calendar .feature-tip,.exercise-groups .feature-tip,.exercise-comparison .feature-tip{margin-block:8px}
+@media(pointer:coarse){
+  .feature-tip button,.guidance-news{min-height:44px}
+}
+@media(hover:hover){
+  .feature-tip button:hover{text-decoration:underline}
+  .guidance-news:hover{border-color:var(--brand)}
+}
+@media(max-width:380px){
+  .home-day>p{font-size:.78rem}
+  .guidance-news{font-size:.74rem;gap:4px;padding-inline:8px}
+  .guidance-release section{gap:9px}
+  .guidance-release section>svg{width:30px;height:30px;padding:6px}
+  .guidance-confirm{padding:12px}
+}

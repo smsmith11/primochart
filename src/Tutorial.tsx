@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { Help, Modal } from './Help'
 import { MiniDirectory, miniEntry } from './MiniGuides'
-import { isMiniTab, miniTutorials, readMiniProgress, type MiniTab, type MiniStatus } from './miniTutorials'
+import { isMiniTab, miniTabs, miniTutorials, readMiniProgress, type MiniTab, type MiniStatus } from './miniTutorials'
+import { guidanceStore, type Preferences } from './guidance'
 import type { ScreenProps, Tab } from './types'
 import './tutorial.css'
 
@@ -52,13 +53,16 @@ function readStep(key:string) {
 }
 
 export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:Options) {
-  const key = 'liftfolio:tour:v1:' + encodeURIComponent(uid)
+  // Workspace is keyed by account. Avoid syncing hints or visit history to the training log.
+  const [store] = useState(() => guidanceStore(uid))
+  const {tourKey:key, miniPrefix:prefix} = store
+  const [preferences, setPreferences] = useState(() => store.preferences())
+  const [unread,setUnread] = useState(() => store.unread())
   const [progress, setProgress] = useState(() => readStep(key))
-  const prefix = 'liftfolio:mini:v1:' + encodeURIComponent(uid) + ':'
   const [minis, setMinis] = useState(() => readMiniProgress(prefix))
   const [completed, setCompleted] = useState<MiniTab>()
   const [quickTips, setQuickTips] = useState(false)
-  const [popup, setPopup] = useState<Popup | null>(firstSetup ? {mode:'welcome', tab:'home'} : null)
+  const [popup, setPopup] = useState<Popup | null>(firstSetup && preferences.suggestions ? {mode:'welcome', tab:'home'} : null)
   const tip = topics.findIndex(topic => topic.tab === tab)
   const active = popup?.tab === tab
   const mini = active && popup.mode === 'mini' ? popup : null
@@ -89,6 +93,16 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
     go('help')
   }
   function openHelp() { showDirectory(false) }
+  function reset() {
+    setProgress(-1)
+    setMinis({})
+    setCompleted(undefined)
+    return store.reset(miniTabs)
+  }
+  function setOption(option:keyof Preferences, on:boolean) {
+    setPreferences(current => ({...current, [option]:on}))
+    return store.setOption(option,on)
+  }
   function updateMini(name:MiniTab, changes:MiniStatus) {
     const status = {...minis[name], ...changes}
     setMinis({...minis, [name]:status})
@@ -147,10 +161,17 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
     else open(popup.step - 1, 'tour')
   }
 
+  const highlight = preferences.updates && unread && !hasDraft && !active
   return {
     active, openHelp, welcome, dismiss,
+    guidance: {
+      store, preferences, setOption, reset, openHelp, highlight,
+      tipsEnabled:preferences.tips && !hasDraft && !active,
+      announce:highlight && !firstSetup,
+      acknowledge:() => {store.readRelease(); setUnread(false)}
+    },
     entry: !active && isMiniTab(tab) ?
-      miniEntry(tab, minis[tab] ?? {}, completed === tab, () => openMini(tab), hidePrompt, openHelp) : undefined,
+      miniEntry(tab, minis[tab] ?? {}, completed === tab, () => openMini(tab), hidePrompt, openHelp, preferences.suggestions) : undefined,
     // Keep the underlying screen mounted, including the user's filters, form
     // edits and live trackers. No account data or save callbacks reach the examples.
     sample: mini && <div className="mini-sample" inert>

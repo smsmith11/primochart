@@ -36,10 +36,10 @@ export function MiniDirectory({progress, open}:{progress:MiniProgress, open:(tab
 
 // PageTitle puts the action in the heading and the invitation under the
 // entire row, including any existing New exercise or calendar buttons.
-export function miniEntry(tab:MiniTab, status:MiniStatus, completed:boolean, open:()=>void, hide:()=>void, all:()=>void) {
+export function miniEntry(tab:MiniTab, status:MiniStatus, completed:boolean, open:()=>void, hide:()=>void, all:()=>void, suggestions:boolean) {
   const {label, steps} = miniTutorials[tab]
   const action = status.step !== undefined ? 'Resume' : status.done ? 'Replay' : 'Guide'
-  const known = status.step !== undefined || status.done || status.muted
+  const known = !suggestions || status.step !== undefined || status.done || status.muted
   return {
     guide:known && <button type="button" className="page-tip mini-guide" data-tutorial-tip=""
       aria-label={action+' '+label+' tutorial'} onClick={open}>
