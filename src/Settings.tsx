@@ -5,6 +5,7 @@ import {deleteAccount} from './cloud'
 import {Data, download, exportLog} from './Data'
 import {Help, LegalLinks, Modal} from './Help'
 import {PageTitle} from './PageTitle'
+import {TutorialPreferences, WhatsNew} from './TutorialPreferences'
 import {PasswordField} from './Access'
 import type {ScreenProps, Log} from './types'
 
@@ -166,6 +167,8 @@ export function Settings(props:Props) {
       <button className="list-link" onClick={props.openHelp} aria-label="Help & Tutorials" aria-describedby="help-description">
         <BookOpen size={20}/><span>Help &amp; Tutorials<small id="help-description">Mini tutorials, quick tips and the welcome tour</small></span><ChevronRight size={18}/>
       </button>
+      <TutorialPreferences/>
+      <WhatsNew/>
       <button className="list-link" onClick={props.showWelcome}><Sparkles size={20}/><span>Welcome screen</span><ChevronRight size={18}/></button>
       <button className="list-link" onClick={()=>props.go('home')}><House size={20}/><span>Back to Home</span><ChevronRight size={18}/></button>
     </section>
@@ -175,9 +178,7 @@ export function Settings(props:Props) {
       {item('delete')}
     </section>
     <Data {...props}/>
-    <section className="card"><h2>About Liftfolio</h2>{item('help')}
-      <details><summary>Version 2.0 · What’s new</summary><p>Private workout sync, editable history, workout and rest timers, routine folders, and progress reports.</p></details>
-    </section>
+    <section className="card"><h2>About Liftfolio</h2>{item('help')}</section>
     <LegalLinks/>
     {modal && <Modal close={()=>{if(!working)setModal('')}} title={titles[modal]}>
       {modal==='help' ? <Help/> : modal==='reminder' ? <Reminder/> : modal==='preferences' ?

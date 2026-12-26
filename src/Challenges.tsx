@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { today } from '../domain.js'
 import { Confirm } from './TrainingControls'
+import { FeatureTip } from './FeatureTip'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
 import { defaultRates, heartPoints, validRates, zoneLabels } from './heartRate.js'
@@ -308,6 +309,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
           }}>{(Object.keys(metricLabels) as Metric[]).map(key =>
             <option key={key} value={key}>{metricLabels[key]}</option>)}</select></label>
           <small>{metricHelp[metric]}</small>
+          {!previous && metric === 'heartRate' && <FeatureTip topic="scoring"/>}
           {metric === 'heartRate' && <HeartScoring rates={rates} change={next => {setRates(next); setError('')}}/>}
           {(metric === 'volume' || metric === 'reps') && <ExerciseScope state={state} metric={metric}
             selected={draft.exercises} change={exercises => update({exercises})}/>}

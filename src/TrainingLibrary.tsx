@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil,
 import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
+import { FeatureTip } from './FeatureTip'
 import { useEditGuard } from './EditGuard'
 import { ActionButton } from './ActionButton'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
@@ -210,6 +211,7 @@ function ExerciseEditor({ existing: opened, copyOf, duplicate, defaultGroup, sta
             <Pencil aria-hidden="true" />Create/Edit Groups
           </button>
         </div>
+        {groupsOpen && !existing && !copyOf && <FeatureTip topic="groups"/>}
         <div id={groupListId} className="train-checks" hidden={!groupsOpen}>
           {state.groups.map(group => <label key={group.id}>
             <input type="checkbox" disabled={busy} value={group.id} name="group"

@@ -9,6 +9,7 @@ import {useSocial} from './useSocial'
 import {Shortcuts, shortcuts} from './Shortcuts'
 import {PageTitle, TipContext} from './PageTitle'
 import {useTutorial} from './Tutorial'
+import {GuidanceContext} from './FeatureTip'
 import {CalendarProvider} from './CalendarProvider'
 import {Home} from './Home'
 import {Avatar, SecurityForm, Settings} from './Settings'
@@ -211,6 +212,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
           explicit conflict discard resets ordinary forms. */}
       <CalendarProvider>
+      <GuidanceContext.Provider value={tutorial.guidance}>
       <TipContext.Provider value={{label,show:tutorial.showTip,...tutorial.entry}}>
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
@@ -240,6 +242,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
         {tutorial.sample}
       </main>
       </TipContext.Provider>
+      </GuidanceContext.Provider>
       </CalendarProvider>
     </div>
     <nav className="tabbar" aria-label="Main">{primary.map(nav)}</nav>

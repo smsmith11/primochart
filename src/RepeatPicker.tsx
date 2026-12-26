@@ -4,6 +4,7 @@ import {formatDuration, today} from '../domain.js'
 import {shortDate} from './reportData'
 import {matchingMeasures} from './repeatWorkout'
 import {Sheet} from './TrainingControls'
+import {FeatureTip} from './FeatureTip'
 import type {Log} from './types'
 
 type Props = {
@@ -80,6 +81,7 @@ export default function RepeatPicker({state, sessions, busy, close, repeat, star
             setLimit(pageSize)
           }}/>
       </label>
+      <FeatureTip topic="repeat"/>
       {!routines && sessions.some(item => item.entries?.length) &&
         <label className="check repeat-option">
           <input type="checkbox" aria-label="Copy previous sets" checked={copy} disabled={busy}

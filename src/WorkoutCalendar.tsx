@@ -3,6 +3,7 @@ import { Activity, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Dumbbell,
 import { formatDuration } from '../domain.js'
 import { activityDays, calendarViews, calendarYears, monthlyCounts, monthDates, moveMonths, type CalendarDay, type CalendarView } from './calendarData'
 import { useCalendar } from './CalendarProvider'
+import { FeatureTip } from './FeatureTip'
 import { cardioStats, entryTotals, latestFirst, offsetDay, periodSummary, shortDate, weekdayIndex, weekStart } from './reportData'
 import type { Log, ScreenProps } from './types'
 import './calendar.css'
@@ -142,6 +143,7 @@ export function WorkoutCalendar(props:Props) {
       </span> : title}</h2>
       <button aria-label={'Next '+view.toLowerCase()} disabled={!inRange(step(1))} onClick={()=>navigate(step(1))}><ChevronRight size={17}/></button>
     </div>
+    {screen==='home' && view==='Year' && <FeatureTip topic="calendar"/>}
     {view==='Year' ? <div className="cal-months" role="group" aria-label="Workouts per month">
       {counts.map((count,index)=>{
         const day=moveMonths(date,index+1-Number(month.slice(-2)))

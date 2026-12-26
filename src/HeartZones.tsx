@@ -4,6 +4,7 @@ import {formatDuration} from '../domain.js'
 import {checkedZones,validBpm,zoneLabels} from './heartRate.js'
 import {HeartFileImport} from './HealthDayImport'
 import {HeartMonitor} from './HeartMonitor'
+import {FeatureTip} from './FeatureTip'
 import './heartZones.css'
 
 export type Zones={maxBpm:number,seconds:number[],source:'manual'|'apple'|'bluetooth'|'file'}
@@ -76,6 +77,7 @@ export function HeartZones({date,duration,suggestedMax,initial,busy,onBusyChange
         onClick={()=>{setTab(name);setProblem('')}}><Icon size={15} aria-hidden="true"/>{name}</button>)}
     </div>
     {tab==='Manual' && <>
+      {source==='manual' && <FeatureTip topic="zones"/>}
       <p className="muted">Enter minutes or m:ss from your device. Leave untracked zones blank. Time below 50% earns no points.</p>
       {source!=='manual' && <p className="notice-inline">{origins[source]}{average?' · '+average+' bpm average':''}
         {average?' · This replaces the average on your activity.':''}</p>}

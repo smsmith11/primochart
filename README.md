@@ -8,6 +8,10 @@ First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Ope
 
 Choose **Quick tips** (**Tips** on a phone) inside Help & Tutorials to browse individual tips or start, resume or replay the welcome tour. Choose **Welcome screen** in Settings to see the introduction again. Progress stays in this browser for the signed-in account. The examples do not create workouts, change your log, invite friends or start tracking.
 
+Returning members can open **What’s new** from Home or revisit it in Settings. Short tips appear when you first use Year on the Home calendar, Repeat Workout, groups in New exercise, manual heart rate zones, a populated comparison chart or heart rate challenge scoring. A draft workout suppresses these tips and Home updates. Choose **Don’t show again** to dismiss a particular tip until you reset your tutorial progress.
+
+**Settings → Tutorial preferences** controls suggestions, contextual tips and feature updates independently. Manual guides remain available. Resetting tutorial progress clears the tour, mini tutorial bookmarks and dismissed tips for this account in this browser. It preserves preferences, read updates, workout data and recovery copies.
+
 Tap the four squares beside your profile on a phone to open Routines, Cardio, Challenges or Friends. The five bottom tabs stay in place. On desktop, use the sidebar. Select the Liftfolio logo to go Home or scroll Home to the top. Your draft and running clocks stay intact.
 
 ## Friends and Challenges
