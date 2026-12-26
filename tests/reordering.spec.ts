@@ -53,9 +53,15 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
 
   async function dragToSecond() {
     const grip = first.locator('.train-grip')
-    await grip.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 110))
+    // Position the handle below the sticky clocks and their quick actions.
+    await grip.evaluate(el => {
+      const top = document.querySelector('.toolbar')!.getBoundingClientRect().bottom
+      window.scrollBy(0, el.getBoundingClientRect().top - top - 48)
+    })
     const from = await center(grip)
     const to = await center(second.locator('.train-grip'))
+    await expect(grip).toBeInViewport({ratio:1})
+    expect(await grip.evaluate((el, point) => el.contains(document.elementFromPoint(point.x,point.y)), from)).toBe(true)
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await page.mouse.move(from.x, from.y + 14, {steps:2})
