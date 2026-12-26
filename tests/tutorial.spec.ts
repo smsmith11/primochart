@@ -30,7 +30,7 @@ async function coach(page:Page, title:string) {
 test('first setup offers the tour, with keyboard navigation, saved progress, replay and original help',async ({page,request}) => {
   await page.setViewportSize({width:1280,height:800})
   await signIn(page,request,'Nico',{showWelcome:true})
-  const welcome = page.getByRole('dialog',{name:'Welcome to Liftfolio'})
+  const welcome = page.getByRole('dialog',{name:'Welcome to LiftFolio'})
   await expect(button(welcome,'Show me around')).toBeFocused()
   await button(welcome,'Show me around').click()
   await coach(page,stops[0])
@@ -129,7 +129,7 @@ test('a workout stays intact while using tips and the logo during a tour',async 
   await coach(page,stops[1])
   await button(page,'Next').click()
   const dialog = await coach(page,stops[2])
-  await button(dialog,'Liftfolio, go to Home').click()
+  await button(dialog,'LiftFolio, go to Home').click()
   await button(page,'Resume workout').click()
   await expect(page.getByLabel('Workout name')).toHaveValue('A real draft')
 })

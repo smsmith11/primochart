@@ -23,10 +23,10 @@ export function LegalLinks() {
     <button onClick={()=>setPage('Help')}>Help</button>
     {page && <Modal title={page} close={()=>setPage('')}>
       {page==='Privacy' && <>
-        <p>Liftfolio uses Google Firebase Authentication for your sign-in and email verification. It stores your profile, workout log, routines and settings in Cloud Firestore under your account. Your log syncs to devices signed in to that account.</p>
-        <p>Liftfolio accesses location or motion only when you choose live cardio tracking and grant permission. It processes coordinates and motion readings on your device. Of that sensor data, only the totals you review are saved with your workout.</p>
-        <p>When you import Apple Health steps, Shortcuts reads samples on your iPhone with your permission. Liftfolio uses the count you paste for the selected workout times. Saving the cardio entry stores the reviewed count with the rest of the entry.</p>
-        <p>Liftfolio reads selected health files and Bluetooth heart rate samples on your device. Your account stores the daily totals you save and each saved activity’s zone times, source type, maximum and optional average heart rate. Raw samples, device names and original files stay out of your account. Your JSON backup includes these private totals.</p>
+        <p>LiftFolio uses Google Firebase Authentication for your sign-in and email verification. It stores your profile, workout log, routines and settings in Cloud Firestore under your account. Your log syncs to devices signed in to that account.</p>
+        <p>LiftFolio accesses location or motion only when you choose live cardio tracking and grant permission. It processes coordinates and motion readings on your device. Of that sensor data, only the totals you review are saved with your workout.</p>
+        <p>When you import Apple Health steps, Shortcuts reads samples on your iPhone with your permission. LiftFolio uses the count you paste for the selected workout times. Saving the cardio entry stores the reviewed count with the rest of the entry.</p>
+        <p>LiftFolio reads selected health files and Bluetooth heart rate samples on your device. Your account stores the daily totals you save and each saved activity’s zone times, source type, maximum and optional average heart rate. Raw samples, device names and original files stay out of your account. Your JSON backup includes these private totals.</p>
         <p>This browser remembers your session, tutorial preferences, progress and which tips and updates you’ve seen. It keeps recent recovery copies and temporarily stores unsent workout drafts for your account until they sync or you discard them. Sign out on shared devices. Downloads, tutorial settings, progress and device recovery copies may remain after you sign out.</p>
         <p>Friends and Challenges are optional. Your social name and username are visible to friends and pending contacts. Allow friend requests to let verified users find you by exact username. Invitations share the challenge rules and selected exercise names. Joining shares your display name, daily scores and totals with participants, including people the organizer adds later. Your email and workout log stay private.</p>
         <p>Use Settings to export your log or delete your account. Deletion removes your social profile, connections, scores, challenges you host, online log, sign-in and recovery copies on this device. A closed-account marker prevents old sessions from restoring your log. Backups you exported and copies on other devices are separate.</p>
@@ -34,8 +34,8 @@ export function LegalLinks() {
         <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noreferrer">Firebase privacy information</a>
       </>}
       {page==='Terms of use' && <>
-        <p>Use Liftfolio to record your own training. Keep your login private, use only accounts and data you control, and respect the availability of the service for others.</p>
-        <p>You retain your workout records. Liftfolio processes them to save your log, show your progress, and synchronize your devices. Charts describe the information you enter.</p>
+        <p>Use LiftFolio to record your own training. Keep your login private, use only accounts and data you control, and respect the availability of the service for others.</p>
+        <p>You retain your workout records. LiftFolio processes them to save your log, show your progress, and synchronize your devices. Charts describe the information you enter.</p>
         <p>Availability depends on your internet connection and service limits. You can keep independent copies with Export backup and stop using the service by deleting your account.</p>
       </>}
       {page==='Help' && <Help/>}
@@ -53,7 +53,7 @@ export function InstallHelp({compact=false}:{compact?:boolean}) {
   const [copy,setCopy]=useState('')
   if(standalone || closed || (compact && (!iphone || (!chrome && !requested)))) return null
   return <section className="card stack install">
-    <div className="row"><h2><Share size={17}/> {iphone?'Add to Home Screen':'Install Liftfolio'}</h2>
+    <div className="row"><h2><Share size={17}/> {iphone?'Add to Home Screen':'Install LiftFolio'}</h2>
       {compact && <button className="icon-button" aria-label="Dismiss install help" onClick={()=>setClosed(true)}><X/></button>}</div>
     <p>{iphone ? 'Open Share, choose Add to Home Screen, then tap Add.' : 'In Safari on Mac, choose File → Add to Dock. On iPhone, use Share → Add to Home Screen.'}</p>
     {chrome && location.protocol==='https:' && <div className="actions">
@@ -71,7 +71,7 @@ export function Diagnostics() {
   const [status,setStatus]=useState('')
   const items=diagnostics()
   if(!items.length)return null
-  const report=['Liftfolio 2.0',...items].join('\n')
+  const report=['LiftFolio 2.0',...items].join('\n')
   return <details><summary>Recent errors on this tab</summary>
     <p>This report stays on this device. It contains the app version, times in UTC and types of errors.</p>
     <pre className="diagnostics">{report}</pre>
@@ -85,10 +85,10 @@ export function Diagnostics() {
 
 export function Help() {
   return <>
-    <details><summary>Sign-in and verification</summary><p>Open the link in your email and tap <strong>Continue</strong> after verification. If it opens in another browser, return to your signup tab or sign in with the same account. For older links without a button, return to Liftfolio and tap <strong>I verified my email</strong> if needed. Check spam or resend the email if it hasn’t arrived. Choose Forgot password to reset access.</p></details>
+    <details><summary>Sign-in and verification</summary><p>Open the link in your email and tap <strong>Continue</strong> after verification. If it opens in another browser, return to your signup tab or sign in with the same account. For older links without a button, return to LiftFolio and tap <strong>I verified my email</strong> if needed. Check spam or resend the email if it hasn’t arrived. Choose Forgot password to reset access.</p></details>
     <details><summary>Log your first workout</summary><p>Choose Workout and add exercises. Drag the handle beside an exercise or use the arrows to change its position. Choose Save routine to use the same order next time.</p>
       <p>Enter your weight and reps and check off the set. <strong>Add set</strong> repeats those values so you can edit them. Tap <strong>Previous</strong> to copy that set from your last session. If you remove a set by mistake, tap Undo.</p>
-      <p>When you finish, Liftfolio keeps notes from skipped exercises in your workout notes. Choose <strong>Continue logging</strong> to add a set before saving.</p>
+      <p>When you finish, LiftFolio keeps notes from skipped exercises in your workout notes. Choose <strong>Continue logging</strong> to add a set before saving.</p>
       <p>Tap the workout timer to start it when you’re ready. Only time the workout clock spends running counts toward your workout duration.</p>
       <p>Choose <strong>Discard Workout</strong> to remove the unfinished workout, or <strong>Keep workout</strong> to return to it. Completed workouts stay in History.</p></details>
     <details><summary>Adjust your rest timer</summary>
@@ -115,16 +115,16 @@ export function Help() {
       <p>Search for exercises and tap Select results to add all matches. Choose Selected to review your choices. An exercise can belong to several groups.</p>
     </details>
     <details><summary>Recover unsaved sets</summary><p>If the app closes before your workout saves, reopen it on the same device and sign in to the same account. Review the device draft and choose which copy to keep. If a new routine didn’t finish saving, choose <strong>Recover without routine</strong> to restore the workout. You can save the routine again later. Your completed history stays intact.</p></details>
-    <details><summary>Track cardio on your phone</summary><p>Open Log cardio and choose an activity. Select <strong>Track outdoors</strong> for GPS distance and time or <strong>Count steps</strong> for an estimate from your phone’s motion sensors. Keep Liftfolio visible during tracking. Locking your screen or switching apps pauses sensor updates. Choose <strong>Use tracked totals</strong>, review the entry, then save.</p></details>
+    <details><summary>Track cardio on your phone</summary><p>Open Log cardio and choose an activity. Select <strong>Track outdoors</strong> for GPS distance and time or <strong>Count steps</strong> for an estimate from your phone’s motion sensors. Keep LiftFolio visible during tracking. Locking your screen or switching apps pauses sensor updates. Choose <strong>Use tracked totals</strong>, review the entry, then save.</p></details>
     <details><summary>Import steps from Apple Health</summary><p>After unlocking your iPhone, choose <strong>Import Steps</strong> in the cardio form. Enter the workout start and end times, run the shortcut, and paste its result back into the form. Review the step count before saving. If the steps start on a different day, check the times before confirming. For a standalone activity, you can change its date to match the steps. <a href="./shortcuts/setup.html" target="_blank" rel="noreferrer">Shortcut setup</a></p></details>
     <details><summary>Track heart rate and earn points</summary>
-      <p>Choose a cardio activity, then <strong>Heart rate zones</strong>. Enter your personal maximum or set a default in Profile and preferences. Type times from your watch, import a file or choose Monitor to connect a compatible Bluetooth heart rate sensor. Keep Liftfolio visible during live recording. If your browser can’t connect, you can still import or type times.</p>
+      <p>Choose a cardio activity, then <strong>Heart rate zones</strong>. Enter your personal maximum or set a default in Profile and preferences. Type times from your watch, import a file or choose Monitor to connect a compatible Bluetooth heart rate sensor. Keep LiftFolio visible during live recording. If your browser can’t connect, you can still import or type times.</p>
       <p>Choose <strong>Use zone times</strong> and save the activity. In a workout, finish and save the workout too. Open Progress to see the day’s zones. An average heart rate alone can’t tell us how much time you spent in a zone.</p>
       <p>In Challenges, set What counts to Heart rate. Review the four rates before creating or joining. Time at 80% and above uses one rate. Each second counts toward your points. The schedule stays fixed for everyone. Start a rematch to change the rates.</p>
     </details>
     <details><summary>Import Apple Health and review daily activity</summary>
-      <p>In Health on iPhone, tap your profile picture and Export All Health Data. Save the export to Files. In Liftfolio, open Progress → Daily activity, select a day and add or edit totals. Choose export.zip or export.xml, choose a single source, review the totals and save. A daily total replaces the matching number from cardio for that date. It does not create a workout or affect challenges.</p>
-      <p>To import heart rate for one activity, set the cardio date, choose Heart rate zones → Import and pick the export. Select your workout’s start and end on that day. Liftfolio counts only gaps of 30 seconds or less between readings. Use your watch’s zone totals if the readings are too far apart.</p>
+      <p>In Health on iPhone, tap your profile picture and Export All Health Data. Save the export to Files. In LiftFolio, open Progress → Daily activity, select a day and add or edit totals. Choose export.zip or export.xml, choose a single source, review the totals and save. A daily total replaces the matching number from cardio for that date. It does not create a workout or affect challenges.</p>
+      <p>To import heart rate for one activity, set the cardio date, choose Heart rate zones → Import and pick the export. Select your workout’s start and end on that day. LiftFolio counts only gaps of 30 seconds or less between readings. Use your watch’s zone totals if the readings are too far apart.</p>
     </details>
     <details><summary>Set weekly goals</summary>
       <p>On Progress, select <strong>Edit goals</strong> to set weekly targets for workouts, sets and cardio minutes. Save goals applies your targets to every week. Use the arrows to check previous weeks.</p>

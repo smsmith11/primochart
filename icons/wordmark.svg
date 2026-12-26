@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 152">
+  <title>LiftFolio</title>
+  <path d="M0 14H40.5V112H93V149H0Z"/>
+  <circle cx="125.5" cy="20.5" r="20.5"/>
+  <path d="M105 49H145V149H105Z
+           M165.5 149V79H154V49H165.5V43C165.5 13 188-3 227 9V39C213 35 205 36 205 44V49H224V79H205V149Z
+           M244 20H283.5V49H307V79H283.5V106C283.5 119 291 120 307 117V148C267 158 244 144 244 116V79H233V49H244Z"/>
+  <path d="M325 14H407V24H335V74H395V84H335V149H325Z M521 10H531V149H521Z M554 49H564V149H554Z"/>
+  <circle cx="559" cy="20.5" r="8.3"/>
+  <g fill="none" stroke="black" stroke-width="10">
+    <ellipse cx="455" cy="98" rx="45.5" ry="47.5"/>
+    <ellipse cx="629" cy="98" rx="45.5" ry="47.5"/>
+  </g>
+</svg>

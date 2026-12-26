@@ -69,7 +69,7 @@ function ProfileForm({social,close}:{social:Social,close?:()=>void}) {
 export function SocialSetup({social}:{social:Social}) {
   return <section className="card stack friend-setup">
     <h2><Users aria-hidden="true"/>Create a social profile</h2>
-    <p className="muted">Choose how friends will recognize you in Liftfolio. You can keep tracking workouts without a social profile.</p>
+    <p className="muted">Choose how friends will recognize you in LiftFolio. You can keep tracking workouts without a social profile.</p>
     <ProfileForm social={social}/>
   </section>
 }

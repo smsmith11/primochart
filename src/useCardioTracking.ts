@@ -107,7 +107,7 @@ export function useCardioTracking() {
     publish()
 
     if (document.hidden) return pauseTracking('Tracking paused while this screen was hidden. Resume to continue.')
-    if (!window.isSecureContext) return stop('error', 'Open Liftfolio over HTTPS to use phone sensors.')
+    if (!window.isSecureContext) return stop('error', 'Open LiftFolio over HTTPS to use phone sensors.')
     const markReading = () => {
       session.ready = true
       session.runningSince ??= performance.now()

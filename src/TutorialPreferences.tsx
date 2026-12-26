@@ -58,7 +58,7 @@ export function TutorialPreferences() {
   </>
 }
 
-const newsTitle = 'What’s new in Liftfolio'
+const newsTitle = 'What’s new in LiftFolio'
 export function WhatsNew({home=false}:{home?:boolean}) {
   const guidance = useContext(GuidanceContext)!
   const [open,setOpen] = useState(false)

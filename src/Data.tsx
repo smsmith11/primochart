@@ -18,7 +18,7 @@ export function download(name:string, data:string, type:string) {
   window.setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 export function exportLog(log:Log) {
-  download('Liftfolio-'+today()+'.json',exportBackup(log),'application/json')
+  download('LiftFolio-'+today()+'.json',exportBackup(log),'application/json')
 }
 function summary(log:Log) {
   const fields = ['Date','Workout','Exercises','Sets','Cardio seconds','Notes']
@@ -33,7 +33,7 @@ function summary(log:Log) {
     const text=String(value??'')
     return '"' + (/^\s*[=+@-]/.test(text)?"'":'') + text.replaceAll('"','""') + '"'
   }
-  download('Liftfolio-'+today()+'.csv',[fields,...rows].map(row=>row.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8')
+  download('LiftFolio-'+today()+'.csv',[fields,...rows].map(row=>row.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8')
 }
 
 type DataProps = {
@@ -86,7 +86,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
       const verified=upgradeStarterGroups(importBackup(exportBackup(data)))
       setConfirmed(undefined)
       setReview({...reviewSnapshot(verified,savedAt),legacy:isLegacy})
-    } catch {setProblem('Unable to open that log. Choose a valid Liftfolio backup or recovery copy.')}
+    } catch {setProblem('Unable to open that log. Choose a valid LiftFolio backup or recovery copy.')}
     finally {setClaim(false);setBusy(false)}
   }
   async function restore() {
@@ -117,7 +117,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
     {!promptOnly && <>
       <section className="card stack">
         <h2>{damaged ? 'Restore a saved backup' : 'Data and backups'}</h2>
-        <p>{damaged ? 'Choose a Liftfolio JSON backup or a recovery copy to review before replacing this log.' :
+        <p>{damaged ? 'Choose a LiftFolio JSON backup or a recovery copy to review before replacing this log.' :
           'Keep a JSON copy for recovery or export a spreadsheet summary of completed workouts.'}</p>
         <div className="actions">
           {state && <><button className="button" onClick={()=>exportLog(state)}><Download/>Export backup</button>
@@ -159,7 +159,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
       {damaged && <>
         <p>Save the unreadable data for possible recovery first. Keep this file private. It cannot be imported directly.</p>
         <button type="button" className="button" disabled={busy} onClick={()=>{
-          download('Liftfolio-damaged-'+today()+'.json',JSON.stringify(damaged.records,null,2),'application/json')
+          download('LiftFolio-damaged-'+today()+'.json',JSON.stringify(damaged.records,null,2),'application/json')
           setDownloaded(damaged)
         }}><Download/>Download damaged copy</button>
         <label className="check"><input type="checkbox" checked={confirmed===damaged} disabled={busy || downloaded!==damaged}

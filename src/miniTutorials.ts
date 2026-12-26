@@ -19,7 +19,7 @@ export const miniTutorials = {
   ]},
   cardio:{label:'Cardio', icon:Activity, tone:'coral', blurb:'GPS, distance and heart rate', steps:[
     ['Pick your activity','Start with an activity such as Running. Choose Outdoors to track a route, or enter a treadmill session manually.'],
-    ['Measure distance','Track outdoors uses GPS with your permission. Keep Liftfolio visible while tracking, then review the time and distance before saving.'],
+    ['Measure distance','Track outdoors uses GPS with your permission. Keep LiftFolio visible while tracking, then review the time and distance before saving.'],
     ['Include heart rate','Connect a compatible monitor where supported, or enter minutes per zone. Averages alone can’t show time in each zone.']
   ]},
   progress:{label:'Progress', icon:ChartNoAxesCombined, tone:'blue', blurb:'Weekly goals, charts and records', steps:[
@@ -38,7 +38,7 @@ export const miniTutorials = {
     ['Control your connections','Accept or decline requests. Use a friend’s menu to remove or block them. Friends can’t see your workout log.']
   ]},
   settings:{label:'Settings', icon:Settings, tone:'slate', blurb:'Preferences, backups and security', steps:[
-    ['Make Liftfolio yours','Open Profile and preferences from your avatar to choose units, appearance and your default rest time.'],
+    ['Make LiftFolio yours','Open Profile and preferences from your avatar to choose units, appearance and your default rest time.'],
     ['Keep a backup','Export a copy of your log before importing another. Check the dates and workout counts before you confirm a replacement.'],
     ['Manage account access','Use Account security to update your email or password. Sign out when you finish on a shared device.']
   ]}

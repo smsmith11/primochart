@@ -1,6 +1,6 @@
-# Liftfolio
+# LiftFolio
 
-Liftfolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
+LiftFolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in, verify your email and choose your preferences. Your account keeps strength and cardio sessions, routines, draft workouts and settings in Cloud Firestore. Use an internet connection and the same account on each device.
 
 ## Finding your way around
 
@@ -12,7 +12,7 @@ Returning members can open **What’s new** from Home or revisit it in Settings.
 
 **Settings → Tutorial preferences** controls suggestions, contextual tips and feature updates independently. Manual guides remain available. Resetting tutorial progress clears the tour, mini tutorial bookmarks and dismissed tips for this account in this browser. It preserves preferences, read updates, workout data and recovery copies.
 
-Tap the four squares beside your profile on a phone to open Routines, Cardio, Challenges or Friends. The five bottom tabs stay in place. On desktop, use the sidebar. Select the Liftfolio logo to go Home or scroll Home to the top. Your draft and running clocks stay intact.
+Tap the four squares beside your profile on a phone to open Routines, Cardio, Challenges or Friends. The five bottom tabs stay in place. On desktop, use the sidebar. Select the LiftFolio logo to go Home or scroll Home to the top. Your draft and running clocks stay intact.
 
 ## Friends and Challenges
 
@@ -34,7 +34,7 @@ Review the zone times and save the cardio entry. Linked cardio counts when its w
 
 **Progress → Daily activity** shows a week of activity and a personal zone chart for the selected day. Select **Add daily totals** to enter steps, exercise minutes, walking and running distance or active energy. Apple Health day imports sum each measure for one selected source by start date. Health may combine devices differently. Review totals before saving. Each entered value replaces that day’s corresponding cardio total on this panel only. Clear an override to show logged activity again. Daily entries never create workouts or change challenge scores.
 
-Health imports process files locally. Liftfolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
+Health imports process files locally. LiftFolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
 
 ## Correcting history and creating exercise variations
 
@@ -96,7 +96,7 @@ The build type-checks the app and produces `dist/`. Run `pnpm preview` to serve 
 
 ## Prepare Firebase on the no-card Spark plan
 
-1. In the [Liftfolio Firebase project](https://console.firebase.google.com/project/primochart-7e085/overview), confirm the **Spark** plan. Keep billing disabled. The web app uses the public configuration in `firebase-config.js`. Keep private keys and service-account credentials outside the app.
+1. In the [LiftFolio Firebase project](https://console.firebase.google.com/project/primochart-7e085/overview), confirm the **Spark** plan. Keep billing disabled. The web app uses the public configuration in `firebase-config.js`. Keep private keys and service-account credentials outside the app.
 2. In **Authentication → Sign-in method**, enable **Email/Password**. Add `smsmith11.github.io` under **Authentication → Settings → Authorized domains**. Optional Google sign-in also requires enabling Google as a provider and choosing a support email.
 3. Open **Firestore Database → Create database**. Select **Standard edition**, keep the database ID `(default)`, choose the region for the data, and start in **Production mode**. Spark includes one free database subject to [Firestore quotas](https://firebase.google.com/docs/firestore/quotas). If prompted for billing details, return to the project and check the plan and database selection.
 4. Review the rules in `firestore.rules` alongside any existing rules. These rules restrict each log to the verified account that owns it. Before releasing the app, publish the reviewed rules under **Firestore Database → Rules** or use the commands below. The CLI replaces the database's active rules with the local file.
@@ -110,7 +110,7 @@ The Pages workflow deploys the web app separately. It uses a demo Firebase proje
 
 ## Email links
 
-Leave the Firebase email templates on the default action URL. For signup and resend, Liftfolio sends `https://smsmith11.github.io/primochart/?verified=1` as the Continue URL. The hosted page verifies the code and offers **Continue**. The return address contains no account data. Liftfolio clears the query and checks the signed-in account and refreshed Firebase token before opening setup. Password resets, email changes and recovery still use Firebase’s original handler.
+Leave the Firebase email templates on the default action URL. For signup and resend, LiftFolio sends `https://smsmith11.github.io/primochart/?verified=1` as the Continue URL. The hosted page verifies the code and offers **Continue**. The return address contains no account data. LiftFolio clears the query and checks the signed-in account and refreshed Firebase token before opening setup. Password resets, email changes and recovery still use Firebase’s original handler.
 
 If a mail app opens a separate browser, return to the original signup tab or sign in with the same account. Older emails keep their original links. Use **Resend verification email** to get a new link with Continue.
 
@@ -119,11 +119,11 @@ If a mail app opens a separate browser, return to the original signup tab or sig
 1. Confirm **GitHub repository → Settings → Pages → Build and deployment → Source → GitHub Actions**. The workflow publishes the compiled `dist/` folder.
 2. For Google sign-in, after configuring the provider, set the Actions repository variable `VITE_GOOGLE_SIGN_IN` to `true`. Leave it unset for email and password only. Vite reads this value at build time.
 3. Open a pull request targeting `main`. The workflow runs unit tests, the Firestore access tests, browser checks, TypeScript and the production build. A pull request runs checks only. After approval, merging to `main` triggers publication. The manual workflow also allows a rebuild from `main`.
-4. Check the Pages deployment and open [Liftfolio](https://smsmith11.github.io/primochart/). In a signed-out browser, verify that sign-in appears first. Sign in on a second device to confirm your own records appear. A browser with the earlier app cache may need one reload while connected.
+4. Check the Pages deployment and open [LiftFolio](https://smsmith11.github.io/primochart/). In a signed-out browser, verify that sign-in appears first. Sign in on a second device to confirm your own records appear. A browser with the earlier app cache may need one reload while connected.
 
 ## Migrate an existing workout log
 
-Open Liftfolio in the **same browser or installed web app on the same device and website** where you recorded your workouts. Sign in to the intended account and complete setup.
+Open LiftFolio in the **same browser or installed web app on the same device and website** where you recorded your workouts. Sign in to the intended account and complete setup.
 
 1. Choose **Review device log**. Read the account email carefully. **Claim and review** links that browser's previous log and recovery copies to this account.
 2. Check the incoming and current counts. Use **Export current backup** first if you already have records in your account.
@@ -133,7 +133,7 @@ In **Settings → Data and backups**, export a full JSON backup to keep an indep
 
 Review the backup timestamp, workout counts and incoming draft before replacing your log. On restore, a running timer pauses at the snapshot time. For an older copy without a reliable capture time, only previously accumulated timer segments are kept.
 
-If Liftfolio cannot read a damaged log at startup, a verified owner can review an exported backup or a local recovery copy. Download the damaged data for reference and keep it private. The downloaded raw parts cannot be imported directly. Confirm replacement only after checking the incoming data. Liftfolio rechecks the reviewed cloud records before replacing them. Connection or permission errors do not offer this option.
+If LiftFolio cannot read a damaged log at startup, a verified owner can review an exported backup or a local recovery copy. Download the damaged data for reference and keep it private. The downloaded raw parts cannot be imported directly. Confirm replacement only after checking the incoming data. LiftFolio rechecks the reviewed cloud records before replacing them. Connection or permission errors do not offer this option.
 
 ## Browse workouts and adjust rest
 
@@ -155,15 +155,15 @@ Open **Training summary** below the dashboard to compare periods. The searchable
 
 ## Recover interrupted workouts
 
-While an open workout is saving, Liftfolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.
+While an open workout is saving, LiftFolio keeps a temporary draft in this browser for the signed-in account. If the app closes early, reopen it in the same browser or Home Screen app with internet access. If the draft differs from the cloud copy, review the edits and choose which draft to keep. You can download the device copy first. Recovery depends on available browser storage. It does not include live sensor readings or cardio forms you have not submitted.
 
 During a workout, select **Undo** beside a removed set to put it back in its original position. This works for the latest removal per exercise while that workout screen stays open.
 
 ## Track cardio on your phone
 
-In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligible activities. Choose **Count steps** for an estimate from your phone’s motion sensors on a walk, jog, run or hike. Grant location or motion permission when prompted. Keep Liftfolio visible while tracking. A locked screen or a switch to another app interrupts sensor readings. When you finish, select **Use tracked totals** and review or adjust the entry before saving. You can also enter cardio results manually.
+In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligible activities. Choose **Count steps** for an estimate from your phone’s motion sensors on a walk, jog, run or hike. Grant location or motion permission when prompted. Keep LiftFolio visible while tracking. A locked screen or a switch to another app interrupts sensor readings. When you finish, select **Use tracked totals** and review or adjust the entry before saving. You can also enter cardio results manually.
 
-Liftfolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry. If another device closes the workout while you are tracking, choose **Save separately** to keep the cardio entry.
+LiftFolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry. If another device closes the workout while you are tracking, choose **Save separately** to keep the cardio entry.
 
 After a workout with your iPhone locked, choose **Import Steps** in the cardio form. Choose the time window, launch the **Liftfolio Import Steps** shortcut, then paste and review the total before saving. The shortcut reads Apple Health on the iPhone. [iPhone setup](public/shortcuts/setup.html)
 

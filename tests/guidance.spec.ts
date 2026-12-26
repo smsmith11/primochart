@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { button, heading, nav, signIn } from './social-fixtures'
 
-const news = 'What’s new in Liftfolio'
+const news = 'What’s new in LiftFolio'
 const preferences = 'Tutorial preferences'
 const options = ['Show tutorial suggestions', 'Show contextual tips', 'Show feature updates']
 const calendar = (page:Page) => page.getByRole('region',{name:'Workout calendar'})

@@ -23,7 +23,7 @@ function App({initialNotice=''}:{initialNotice?:string}) {
     const timer=window.setTimeout(()=>setSlow(true),12000)
     return ()=>{stop();window.clearTimeout(timer)}
   },[])
-  useEffect(()=>{if(!account)document.title='Sign in · Liftfolio'},[account])
+  useEffect(()=>{if(!account)document.title='Sign in · LiftFolio'},[account])
   useEffect(()=>{if(account!==undefined)setNotice('')},[account])
   if(account===undefined)return slow?<Launch><button className="button" onClick={()=>location.reload()}>Retry connection</button></Launch>:<Launch/>
   if(!account)return <SignIn initialNotice={notice} deliveryFailed={setFailedAddress}/>
@@ -38,7 +38,7 @@ class AppBoundary extends Component<{children:ReactNode}> {
   componentDidCatch() { recordFailure('screen'); this.forceUpdate() }
   render() {
     if(!this.state.failed)return this.props.children
-    return <Launch><span role="alert">Liftfolio couldn’t display this screen.</span>
+    return <Launch><span role="alert">LiftFolio couldn’t display this screen.</span>
       <button className="button" onClick={()=>location.reload()}>Reload</button>
       <Diagnostics/>
       <a href="https://github.com/smsmith11/primochart/issues/new" target="_blank" rel="noreferrer">Report a problem</a></Launch>
@@ -82,7 +82,7 @@ async function openVerification(code:string) {
     if (await verifyEmailLink(code) === 'different') {
       show(<AccessFrame>
         <header><h1>Different account</h1><p>This link belongs to another account. Open it in the browser where you signed up, or sign out here and reopen the email link.</p></header>
-        <button className="button primary" onClick={()=>show(<App/>)}>Return to Liftfolio</button>
+        <button className="button primary" onClick={()=>show(<App/>)}>Return to LiftFolio</button>
       </AccessFrame>)
       return
     }
@@ -95,7 +95,7 @@ async function openVerification(code:string) {
         <header><h1>Couldn’t verify your email</h1><p role="alert">{errorMessage(error)}</p></header>
         <div className="access-form">
           <button className="button primary" onClick={()=>void openVerification(code)}>Try again</button>
-          <button className="button" onClick={()=>show(<App/>)}>Return to Liftfolio</button>
+          <button className="button" onClick={()=>show(<App/>)}>Return to LiftFolio</button>
         </div>
       </AccessFrame>)
       return
