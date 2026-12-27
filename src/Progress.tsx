@@ -93,7 +93,7 @@ export function ProgressDashboard(props:ScreenProps) {
     <PageTitle>Progress</PageTitle>
     <div className="progress-dashboard">
       <div className="calendar-pair">
-        <WorkoutCalendar screen="progress" state={state} go={go}/>
+        <WorkoutCalendar screen="progress" state={state} go={go} save={props.save} notify={props.notify}/>
         <WeeklyGoals {...props} lifts={lifts}/>
       </div>
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>

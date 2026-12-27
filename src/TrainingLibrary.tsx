@@ -1,7 +1,10 @@
 import {PageTitle} from './PageTitle'
 import { useId, useMemo, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Copy, Folder, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
-import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise } from '../domain.js'
+import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, ChevronRight, Copy, Folder, Link2, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
+import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise, validateRoutinePlan } from '../domain.js'
+import {blockName,cleanRoutinePlan,orderedBlocks,targetSummary,withEntries,type RoutineBlock} from './routinePlan'
+import {TargetInputs,GroupEditor,draftTargets,targetFromFields,type TargetEdits} from './RoutineTargets'
+import ScheduleEditor, {scheduleSummary} from './ScheduleEditor'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
 import { FeatureTip } from './FeatureTip'
@@ -25,7 +28,7 @@ function exerciseRemoval(state: Log, id: string) {
   const keep = (entry: Log) => entry.exerciseId !== id
   const exercises = state.exercises.filter(item => item.id !== id)
   const draft = state.draft?.entries.some(entry => entry.exerciseId === id)
-    ? datedDraft({ ...state.draft, entries: state.draft.entries.filter(keep) }, exercises, { removed: true })
+    ? datedDraft(withEntries(state.draft,state.draft.entries.filter(keep)), exercises, { removed: true })
     : state.draft
   const linked = new Set(state.cardio.map(item => item.workoutId))
   const removed: Log[] = []
@@ -42,7 +45,7 @@ function exerciseRemoval(state: Log, id: string) {
     count, removed,
     next: {
       ...state, draft, workouts, exercises, breaks: state.breaks.filter(keep),
-      routines: state.routines.map(item => ({ ...item, exerciseIds: item.exerciseIds.filter(key => key !== id) }))
+      routines: state.routines.map(item => cleanRoutinePlan({ ...item, exerciseIds: item.exerciseIds.filter(key => key !== id) },exercises))
     }
   }
 }
@@ -142,7 +145,8 @@ function ExerciseEditor({ existing: opened, copyOf, duplicate, defaultGroup, sta
           efforts: entry.efforts.map(effort => ({ ...effort, done: false }))
         }) }
       }
-      const next = { ...state, exercises, draft }
+      const next = { ...state, exercises, draft, routines:changedMeasures ?
+        state.routines.map(r=>cleanRoutinePlan(r,exercises)) : state.routines }
       // The replacement and its new library entry must reach the account together.
       if (replaceWithNew) await replaceWithNew(next, item.id)
       else await save(next, existing ? 'Before changing exercise settings' : undefined)
@@ -453,6 +457,16 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
   const [name, setName] = useState<string>(duplicate ? source?.name + ' copy' : source?.name ?? (fromDraft ? state.draft.name : ''))
   const [folder, setFolder] = useState<string>(source?.folder ?? '')
   const [order, setOrder] = useState<string[]>(ids ?? source?.exerciseIds ?? [])
+  const [edits,setEdits] = useState<TargetEdits>({})
+  const [blocks,setBlocks] = useState<RoutineBlock[]>(()=>orderedBlocks(
+    (fromDraft ? state.draft.blocks : undefined) ?? source?.blocks ?? [],order))
+  const [group,setGroup] = useState<RoutineBlock|'new'>()
+  function reorder(next:string[]) {
+    const adjusted=orderedBlocks(blocks,next)
+    if (adjusted.length<blocks.length) notify('Exercises ungrouped. Your targets are unchanged.')
+    setBlocks(adjusted)
+    setOrder(next)
+  }
   const [picker, setPicker] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -465,7 +479,12 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
     if (busy || stale) return
     setBusy(true)
     try {
-      const item = { ...makeRoutine(name, order, state, createNew ? null : source?.id), folder: folder.trim() }
+      const base=makeRoutine(name,order,state,createNew ? null : source?.id)
+      const targets=order.map(id=>targetFromFields(state.exercises.find(ex=>ex.id===id),
+        source?.targets?.find(t=>t.exerciseId===id),edits[id])).filter(t=>Object.keys(t).length>1)
+      const item = { ...base, folder:folder.trim(), targets, blocks,
+        ...(!createNew && source?.schedules ? {schedules:source.schedules} : {}) }
+      validateRoutinePlan(item,state.exercises)
       const routines = createNew ? [...state.routines, item] : state.routines.map(current => current.id === source?.id ? item : current)
       const draft = fromDraft ? { ...state.draft, routineId: item.id } : state.draft
       await save({ ...state, routines, draft }, createNew ? undefined : 'Before updating a routine')
@@ -485,18 +504,31 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
       <label>Routine name<input disabled={busy} value={name} onChange={event => setName(event.target.value)} required maxLength={100} /></label>
       <label>Folder (optional)<input disabled={busy} value={folder} onChange={event => setFolder(event.target.value)} list="train-folders" maxLength={60} placeholder="Choose or name a folder" /></label>
       <datalist id="train-folders">{options(folders)}</datalist>
+      {!!order.length && <div className="target-intro">
+        <strong>Exercise targets</strong>
+        <small>Leave fields blank to decide during your workout.</small>
+        {fromDraft && <button type="button" className="text-link" disabled={busy}
+          onClick={()=>setEdits(draftTargets(state.draft,state.exercises))}>Use set counts and first-set values</button>}
+      </div>}
       <div className="train-list" inert={busy}>
         {order.map((id, index) => {
           const item = state.exercises.find(current => current.id === id)
-          return <div key={id} className="train-line" data-order={index}>
-            {!fromDraft && <Reorder name={item?.name} index={index} count={order.length} move={next => setOrder(moved(order, index, next))} />}
+          const block=blocks.find(b=>b.exerciseIds.includes(id))
+          return <div key={id} className="train-line target-row" data-order={index} data-grouped={!!block}>
+            {block?.exerciseIds[0]===id && <button type="button" className="text-link" onClick={()=>setGroup(block)}>
+              <Link2 size={15}/>{blockName(block)} · Edit group</button>}
+            {!fromDraft && <Reorder name={item?.name} index={index} count={order.length} move={next => reorder(moved(order, index, next))} />}
             <strong>{item?.name ?? 'Exercise removed'}{item?.archived && ' (archived)'}</strong>
-            {!fromDraft && <button className="icon-button" type="button" aria-label={'Remove ' + item?.name} onClick={() => setOrder(order.filter(value => value !== id))}><Trash2 size={16} /></button>}
+            {!fromDraft && <button className="icon-button" type="button" aria-label={'Remove ' + item?.name} onClick={() => reorder(order.filter(value => value !== id))}><Trash2 size={16} /></button>}
+            {item && <TargetInputs exercise={item} target={source?.targets?.find(t=>t.exerciseId===id)} edits={edits[id]}
+              change={fields=>setEdits({...edits,[id]:fields})}/>}
           </div>
         })}
       </div>
+      {order.filter(id=>!blocks.some(b=>b.exerciseIds.includes(id))).length>=2 &&
+        <button type="button" className="button" disabled={busy} onClick={()=>setGroup('new')}><Link2/>Superset or circuit</button>}
       {!fromDraft && <button type="button" className="button" disabled={busy} onClick={() => setPicker(true)}><Plus size={16} />Add exercises</button>}
-      {fromDraft && <small>Only the exercise list and its order are saved to this routine.</small>}
+      {fromDraft && <small>Saving these targets leaves your workout entries unchanged.</small>}
       {stale && <>
         <p className="train-error" role="alert">{current
           ? 'The routine changed on another device. The saved version is ' + current.name + ' with ' + current.exerciseIds.length + ' exercises.'
@@ -508,6 +540,9 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
         <button type="button" className="button" disabled={busy} onClick={() => close()}>Cancel</button></div>
     </form>
     {picker && <Picker {...props} used={order} close={() => setPicker(false)} add={ids => { setOrder([...order, ...ids]); setPicker(false) }} />}
+    {group && <GroupEditor ids={order} exercises={state.exercises} blocks={blocks}
+      editing={group==='new'?undefined:group} lockedOrder={fromDraft} close={()=>setGroup(undefined)}
+      apply={(ids,next)=>{setOrder(ids); setBlocks(next); setGroup(undefined)}}/>}
   </Sheet>
 }
 
@@ -521,6 +556,7 @@ export function DeleteRoutine({state, saveDeletion, back, tab, id, routine, clos
       if (tab === 'routines' && id === routine.id) back()
     }}>
     <p>Your exercise library, recorded workouts and current workout will stay available.</p>
+    {!!routine.schedules?.length && <p>Upcoming plans for this routine will be removed from your calendar.</p>}
   </Confirm>
 }
 
@@ -543,11 +579,21 @@ export function Routines(props: ScreenProps) {
         {members.map((item, index) => <div className="train-line" key={item.id}>
           <small>{index + 1}</small>
           <button className="train-text" onClick={() => go('progress', item.id)}>
-            <strong>{item.name}</strong><small>{item.archived ? 'Archived · skipped in new workouts' : exerciseMeasures(item)}</small>
+            <strong>{item.name}</strong><small>{item.archived ? 'Archived · skipped in new workouts' :
+              targetSummary(current.targets?.find(t=>t.exerciseId===item.id),item) || exerciseMeasures(item)}</small>
+            {current.blocks?.filter(b=>b.exerciseIds.includes(item.id)).map(b=>
+              <small className="routine-block-label" key={b.kind}>{blockName(b)} · {b.exerciseIds.indexOf(item.id)+1} of {b.exerciseIds.length}</small>)}
           </button><ChevronRight size={17} />
         </div>)}
         {!members.length && <p>Edit the routine to add exercises.</p>}
       </div>
+      <div className="card stack">
+        <div className="train-title"><h2>Schedule</h2>
+          <button className="text-link" disabled={!canStart} onClick={()=>setMode('schedule')}><CalendarPlus size={17}/>Schedule routine</button></div>
+        {current.schedules?.map(rule=><small key={rule.id}>{scheduleSummary(rule)}</small>)}
+        {!!current.schedules?.length && <small>Choose a date on the Home calendar to move or remove a workout.</small>}
+      </div>
+      {mode==='schedule' && <ScheduleEditor {...props} routineId={current.id} close={()=>setMode('')}/>}
       <div className="actions">
         <button className="button" onClick={() => setMode('edit')}><Pencil size={17} />Edit routine</button>
         <button className="button" onClick={() => setMode('duplicate')}><Copy size={17} />Duplicate</button>

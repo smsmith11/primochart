@@ -1,0 +1,20 @@
+.plan-kicker{font-size:.86rem;font-weight:650;color:#dfebff}
+.calendar-plans{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}
+.calendar-plans summary{font-size:.82rem;color:var(--muted);padding:8px 3px}
+.calendar-plans details{border-top:1px solid var(--border)}
+.planned-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;padding:6px 3px}
+.planned-row+.planned-row{border-top:1px solid var(--border)}
+.planned-row>div:first-child{flex:1 1 114px;min-width:0;overflow-wrap:anywhere}
+.planned-row strong,.plan-info small{display:block}
+.planned-row strong{font-size:.88rem}
+.planned-row small,.calendar-plans details small{font-size:.75rem}
+.planned-row .actions{gap:7px}
+.home-calendar .plan-dot{display:inline-block;background:none;width:6px;height:6px;border:1.5px solid light-dark(#7746bc,#c1a3ff);border-radius:50%}
+.schedule-form{min-width:0;grid-template-columns:minmax(0,1fr)}
+.plan-info{display:flex;gap:10px;align-items:center;background:var(--tint);color:var(--brand);padding:12px;border-radius:12px;overflow-wrap:anywhere}
+.plan-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.plan-days button{border-radius:9px;padding:0;min-height:44px;font-size:.84rem;font-weight:600;background:var(--bg);border:1px solid var(--border)}
+.plan-days button[aria-pressed=true]{background:var(--action);color:white;border-color:transparent}
+.plan-delete{border-top:1px solid var(--border);padding-top:9px;justify-content:space-between}
+@media(pointer:coarse){.calendar-plans .text-link,.calendar-plans summary{min-height:42px}}
+@media(max-width:360px){.train-sheet .schedule-form .actions .button{padding-inline:9px}}

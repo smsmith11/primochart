@@ -30,17 +30,18 @@ export function reviewSnapshot(data:Log, timestamp?:string, now=Date.now()): {da
 
 export function draftSummary(draft:Log, exercises:Log[]) {
   const catalog = new Map(exercises.map(exercise=>[exercise.id,exercise]))
-  let sets = 0, incomplete = 0, blank = 0
+  let sets = 0, incomplete = 0, blank = 0, planned = 0
   for (const entry of draft.entries) {
     const exercise = catalog.get(entry.exerciseId)
     for (const effort of entry.efforts) {
-      if (!effortStarted(effort)) blank++
+      if (effort.planned && !effort.done) planned++
+      else if (!effortStarted(effort)) blank++
       else if (exercise && hasValidDraftEffort({entries:[{...entry,efforts:[effort]}]}, [exercise])) {
         sets += Number(effort.count ?? 1)
       } else incomplete++
     }
   }
   return [draft.name || 'Workout', draft.date, sets + (sets === 1 ? ' set' : ' sets'),
-    incomplete && incomplete + ' incomplete', blank && blank + (blank === 1 ? ' blank row' : ' blank rows'),
+    planned && planned+' planned',incomplete && incomplete + ' incomplete', blank && blank + (blank === 1 ? ' blank row' : ' blank rows'),
     draft.cardioEntries?.length && draft.cardioEntries.length + ' cardio'].filter(Boolean).join(' · ')
 }

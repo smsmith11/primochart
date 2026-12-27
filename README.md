@@ -47,7 +47,10 @@ With unsaved edits, closing the sheet, pressing Escape or using the browser’s 
 ## Workout shortcuts
 
 - Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.
-- Use **Repeat** next to a recent workout to start with blank results. You can copy compatible sets into untouched exercises later. Starting a routine always gives you blank sets.
+- Use **Repeat** next to a recent workout to start with blank results. You can copy compatible sets into untouched exercises later.
+- On **Home → New routine**, add exercises and optional sets, reps, weight and rest targets. Use **Superset or circuit** to group exercises into rounds. Automatic rest waits for a round to finish. Routines without targets still open with blank sets.
+- Choose **Schedule routine** on a saved routine or in the Home or Progress calendar. Pick a single date or choose **Repeat weekly**, training days and an optional end date. **Reschedule** moves just one workout. Home lists missed workouts for the past 30 days. For older ones, select the date on the calendar.
+- Start today’s plan on Home. Check off completed sets and edit the values as needed. Untouched targets are excluded from History, records and challenges. Edits during a workout leave your saved targets intact unless you explicitly update the routine.
 - Use **Start** next to a favorite exercise, **Add** to include it in the current workout or **Resume** if it is already there.
 - Enter **4** in **Sets** and **25** in **Reps** to log four matching sets. Use **Edit by set** to change individual sets.
 - In a workout, open **Add exercises → Saved routines** to choose individual exercises or select all available ones. Review **Selected** before adding. The original routines stay unchanged.

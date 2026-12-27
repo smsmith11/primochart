@@ -91,6 +91,12 @@ export function Help() {
       <p>When you finish, LiftFolio keeps notes from skipped exercises in your workout notes. Choose <strong>Continue logging</strong> to add a set before saving.</p>
       <p>Tap the workout timer to start it when you’re ready. Only time the workout clock spends running counts toward your workout duration.</p>
       <p>Choose <strong>Discard Workout</strong> to remove the unfinished workout, or <strong>Keep workout</strong> to return to it. Completed workouts stay in History.</p></details>
+    <details><summary>Plan a workout</summary>
+      <p>Choose <strong>New routine</strong> on Home, name it and add exercises. You can set targets for sets, reps, weight and rest. Leave any field blank to decide during your workout.</p>
+      <p>Choose <strong>Superset or circuit</strong> to group exercises. If automatic rest is on, the countdown starts after the last set in each round.</p>
+      <p>Save the routine and choose <strong>Schedule routine</strong>. Pick a date or turn on <strong>Repeat weekly</strong> and select training days. You can also schedule from the Home or Progress calendar.</p>
+      <p>Choose <strong>Start Workout</strong> on Home when you’re ready. Adjust each set as needed and check it off. Untouched targets stay out of History. To move a missed session, open <strong>Missed workouts</strong> on Home and choose <strong>Reschedule</strong>.</p>
+    </details>
     <details><summary>Adjust your rest timer</summary>
       <p>Tap the time under <strong>Rest</strong> in the top bar. Pick a preset, enter minutes and seconds or adjust by 15 seconds. Choose <strong>Set time</strong> for your next rest or <strong>Start rest</strong> to begin now. Select <strong>Use as my default rest time</strong> to use that duration for future rests.</p>
       <p>Use play or pause beside the time to control the countdown. On Workout, tap −15s or +15s to adjust the time. Choose <strong>Reset rest</strong> to return to your default duration or open the editor and choose <strong>End rest</strong>.</p>

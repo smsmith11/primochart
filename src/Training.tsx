@@ -16,6 +16,9 @@ import { records, Summary } from './WorkoutSummary'
 import { freshRest, workoutSeconds } from './workoutTimers'
 import { copyableEntries, copyWorkoutSets } from './repeatWorkout'
 import { cardioPresets, type CardioPresets } from './cardioPresets'
+import {addRound, endsRound, roundStatus, routineDraft, withEntries, type RoutineBlock} from './routinePlan'
+import {occurrences, planPrefix, planRef, resolvePlannedStart} from './routineSchedule'
+import {RoundControl, SessionTarget} from './SessionPlan'
 
 export { CardioForm, startDraft }
 
@@ -54,18 +57,28 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
 }
 
 type ReviewProblem = Error & { entryId?: string, effortId?: string, field?: string }
-type EntryChange = { restSeconds?: number, removed?: boolean, restoredDate?: string }
+type EntryChange = { restSeconds?: number, removed?: boolean, restoredDate?: string, nextInBlock?:RoutineBlock }
 type RemovedEffort = { draftId: string, date: string, exercise: Log, effort: Log, index: number, selected: boolean }
 type EffortFocus = { action: 'remove' } | { action: 'add' | 'restore', id: string }
 
-function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress, problem }: {
+function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress, problem,
+  block,focusRequest,focusRound,extend }: {
   state: Log, entry: Log, previous?: PreviousEntry, index: number, problem?: ReviewProblem,
+  block?:RoutineBlock,focusRequest?:{id:string},focusRound:(id:string)=>void,extend:()=>void,
   patch: (entry: Log, change?: EntryChange) => void,
   rest: number, replace: () => void, remove: () => void, move: (index: number) => void, progress: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState<RemovedEffort>()
+  const lastFocus=useRef<{id:string}|undefined>(undefined)
+  useLayoutEffect(()=>{
+    if (!focusRequest || lastFocus.current===focusRequest || !entry.efforts.some(e=>e.id===focusRequest.id)) return
+    if (collapsed) {setCollapsed(false);return}
+    lastFocus.current=focusRequest
+    const row=document.getElementById('effort-'+focusRequest.id)
+    if (row) focusAddedRow(row,row.querySelector<HTMLButtonElement>('.train-checkmark'))
+  },[focusRequest,collapsed])
   const focusedProblem = useRef<ReviewProblem | null>(null)
   useLayoutEffect(() => {
     if (!problem?.field || focusedProblem.current === problem) return
@@ -94,12 +107,16 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   }
   function change(effort: Log, fields: Log, startRest = false) {
     setError('')
-    const efforts = entry.efforts.map(current => current.id === effort.id ? { ...current, done: false, ...fields } : current)
-    patch({ ...entry, efforts, review: false }, startRest && state.settings.autoRest !== false ? { restSeconds: rest } : undefined)
+    const efforts = entry.efforts.map(current => current.id === effort.id ?
+      { ...current, done:false, ...(effort.planned && !('done' in fields) ? {planned:false}:{}), ...fields } : current)
+    const roundFinished=!block || endsRound(block,state.draft.entries,entry.exerciseId,entry.efforts.indexOf(effort))
+    const restSeconds=startRest && roundFinished && state.settings.autoRest!==false ?
+      state.draft.restReadySeconds ?? rest : undefined
+    patch({ ...entry, efforts, review: false }, {restSeconds,nextInBlock:startRest && !roundFinished ? block : undefined})
   }
   function toggle(effort: Log) {
     try {
-      if (!effort.done) recorded({ ...entry, efforts: [effort], selectedEffortId: null }, exercise)
+      if (!effort.done) recorded({ ...entry, efforts: [{...effort,done:true}], selectedEffortId: null }, exercise)
       change(effort, { done: !effort.done }, !effort.done)
     } catch (problem) { setError((problem as Error).message) }
   }
@@ -125,7 +142,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     focusAddedRow(row, blank || checkmark)
   }, [entry.efforts, removed])
   function addSet() {
-    const effort = newEffort(entry.efforts.at(-1), exercise.measures)
+    const effort = {...newEffort(entry.efforts.at(-1), exercise.measures),...(entry.target || block ? {planned:true}:{})}
     pendingFocus.current = { action: 'add', id: effort.id }
     patch({ ...entry, efforts: [...entry.efforts, effort] })
   }
@@ -171,7 +188,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
         <button className="icon-button" aria-label={'Dismiss undo for ' + exercise.name} onClick={() => setRemoved(undefined)}><X /></button>
       </div>
     </div>
-  return <section data-order={index} className="card train-exercise">
+  return <section data-order={index} className="card train-exercise" data-grouped={!!block}>
+    {block?.exerciseIds[0]===entry.exerciseId && block &&
+      <RoundControl block={block} entries={state.draft.entries} exercises={state.exercises} focus={focusRound} add={extend}/>}
     <div className="train-title">
       <button className="train-text" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
         aria-label={(collapsed ? 'Expand ' : 'Collapse ') + exercise.name}
@@ -182,6 +201,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       </button>
       <Reorder name={exercise.name} index={index} count={state.draft.entries.length} move={move} />
     </div>
+    {(entry.target || block) && <SessionTarget {...{entry,exercise,block,rest,patch}}/>}
     {!collapsed && <div className="train-entry stack">
       {canCopy && <div className="train-title train-previous">
         <small>Last session · <time dateTime={previous.workout.date}>{shortDate(previous.workout.date)}</time></small>
@@ -198,6 +218,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
           <div className="train-set-heading">
             <div className="train-set-number">
               <strong>{label}</strong>
+              {effort.planned && !effort.done && <small className="target-badge">Planned</small>}
               {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={13} />{hasReps ? 'Top set' : 'For progress'}</small>}
             </div>
             {prior && <button className="train-prior" aria-label={'Copy last session into ' + noun + ' ' + start}
@@ -381,7 +402,12 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
 function Workout(props: TrainingProps) {
   const { state, save, go, id, back, notify } = props
   const draft = state.draft
-  const target = state.routines.find(item => item.id === id)
+  const requested=!!id?.startsWith(planPrefix)
+  const occurrence=useMemo(()=>requested ? resolvePlannedStart(state,id) :
+    id ? occurrences(state,today(),today()).find(item=>item.routine.id===id) : undefined,
+    [requested,id,state.routines,state.workouts,draft?.plan])
+  const target = occurrence?.routine ?? state.routines.find(item => item.id === id)
+  const [focusRequest,focusRound]=useState<{id:string}>()
   const initial = useRef(false)
   const [error, setError] = useState('')
   const [problem, setProblem] = useState<ReviewProblem>()
@@ -399,18 +425,20 @@ function Workout(props: TrainingProps) {
       distanceUnit:state.settings.distanceUnit, original})
   }
   const activeRoutine = state.routines.find(item => item.id === draft?.routineId)
-  const rest = Number(draft?.restReadySeconds ?? state.settings.restSeconds) || 90
+  const rest = Number(state.settings.restSeconds) || 90
   const workoutDate = draft?.date || today()
   const previousByExercise = useMemo(() => previousEntries(state.workouts, workoutDate), [state.workouts, workoutDate])
 
   async function begin() {
-    const ids = target?.exerciseIds.filter(id => state.exercises.some(item => item.id === id && !item.archived)) || []
-    if (target && !ids.length) throw new Error('Restore or add an active exercise to start this routine.')
-    await save({ ...state, draft: startDraft(ids, target?.id ?? null, target?.name ?? '') }, draft ? 'Before replacing a workout' : undefined)
+    if (requested && (!occurrence || occurrence.date!==today())) throw new Error('This plan changed. Choose today’s workout on Home.')
+    if (occurrence?.inProgress) return
+    const next=target ? routineDraft(target,state.exercises,occurrence && planRef(occurrence)) : startDraft()
+    await save({ ...state, draft:next }, draft ? 'Before replacing a workout' : undefined)
   }
   useEffect(() => {
     if (initial.current) return
     initial.current = true
+    if (occurrence?.inProgress) return
     const inProgress = draft && (draft.entries.length || draft.cardioEntries?.length || draft.name || draft.notes ||
       draft.startedAt || draft.workoutElapsedMs != null || draft.restReadySeconds || draft.restRemainingMs || draft.restUntil > Date.now())
     if (target && inProgress) {
@@ -424,13 +452,13 @@ function Workout(props: TrainingProps) {
     setProblem(undefined)
     void save({ ...state, draft: datedDraft(next, state.exercises, change) }).catch(error => notify(error.message))
   }
-  function setEntries(entries: Log[], removed = false) { update({ ...draft, entries }, { removed }) }
+  function setEntries(entries: Log[], removed = false) { update(withEntries(draft,entries), { removed }) }
   async function replaceWithNew(next: Log, exerciseId: string) {
     if (next.draft?.id !== draft.id || !next.draft.entries.some(entry => entry.id === selected)) {
       throw new Error('This workout changed. Reopen the exercise picker and try again.')
     }
     const entries = next.draft.entries.map(entry => entry.id === selected ? newDraftEntry(exerciseId) : entry)
-    const replacement = datedDraft({ ...next.draft, entries }, next.exercises, { removed: true })
+    const replacement = datedDraft(withEntries(next.draft,entries), next.exercises, { removed: true })
     await save({ ...next, draft: replacement }, 'Before replacing an exercise')
     setProblem(undefined)
   }
@@ -467,15 +495,17 @@ function Workout(props: TrainingProps) {
   const exerciseIds = draft.entries.map(entry => entry.exerciseId)
   const repeated = draft.repeatSourceId && state.workouts.find(item => item.id === draft.repeatSourceId)
   const canPrefill = repeated && copyableEntries(draft, repeated, state.exercises).size > 0
-  const changed = exerciseIds.length && activeRoutine?.exerciseIds.join() !== exerciseIds.join()
   const hasInput = draft.entries.length || draft.cardioEntries?.length
   const current = draft.entries.find(entry => entry.id === selected)
   const picked = state.exercises.find(item => item.id === current?.exerciseId)
   const unmarked = draft.entries.flatMap(entry => entry.efforts).filter(effort => effortStarted(effort) && !effort.done).length
+  const planned = draft.entries.flatMap(entry=>entry.efforts).filter(effort=>effort.planned && !effort.done).length
   const skipped = draft.entries.filter(entry => !entry.efforts.some(effortStarted))
   const withNotes = skipped.filter(entry => entry.notes.trim())
   function review() {
     try {
+      if (planned && !draft.cardioEntries?.length && skipped.length===draft.entries.length)
+        throw new Error('Check a planned set or enter what you completed before finishing.')
       const result = finishedWorkout(state)
       if (result.workouts.length) select('review')
     } catch (error) {
@@ -492,6 +522,7 @@ function Workout(props: TrainingProps) {
         <label>Workout date<input type="date" value={draft.date || today()} onChange={event => update({ ...draft, date: event.target.value, dateExplicit: !!event.target.value })} /></label>
       </div>
       <details><summary>Workout notes</summary><textarea aria-label="Workout notes" rows={2} maxLength={3000} value={draft.notes} onChange={event => update({ ...draft, notes: event.target.value })} /></details>
+      {!!planned && <p className="plan-guidance"><Check size={17}/>Check each set as you finish it. Untouched targets won’t count toward your workout.</p>}
       {canPrefill && <div className="repeat-copy">
         <small>Fill blank exercises from {shortDate(repeated.date)}. Copied sets start unchecked.</small>
         <button className="button" onClick={() => update(copyWorkoutSets(draft, repeated, state.exercises))}>
@@ -499,17 +530,26 @@ function Workout(props: TrainingProps) {
         </button>
       </div>}
     </div>
-    <div className="stack">{draft.entries.map((entry, index) =>
-      <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
+    <div className="stack">{draft.entries.map((entry, index) => {
+      const block=draft.blocks?.find((b:RoutineBlock)=>b.exerciseIds.includes(entry.exerciseId))
+      return <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={entry.target?.restSeconds ?? rest}
+        block={block} focusRequest={focusRequest} focusRound={id=>focusRound({id})}
+        extend={()=>setEntries(addRound(block,draft.entries,state.exercises))}
         previous={previousByExercise.get(entry.exerciseId)}
         problem={problem?.entryId === entry.id ? problem : undefined}
-        patch={(next, change) => update({ ...draft, entries: draft.entries.map(item => item.id === entry.id ? next : item),
-          ...(change?.restSeconds ? freshRest(change.restSeconds, Date.now()) : {}) }, change)}
+        patch={(next, change) => {
+          const entries=draft.entries.map(item=>item.id===entry.id?next:item)
+          update({...draft,entries,...(change?.restSeconds ? freshRest(change.restSeconds,Date.now()) : {})},change)
+          if (change?.nextInBlock) {
+            const next=roundStatus(change.nextInBlock,entries).next
+            if (next) focusRound({id:next.effort.id})
+          }
+        }}
         replace={() => select(entry.efforts.some(effortStarted) || entry.notes ? 'replace' : 'pick', entry.id)}
         remove={() => select('remove', entry.id)}
         move={next => setEntries(moved(draft.entries, index, next))}
         progress={() => go('progress', entry.exerciseId)} />
-    )}</div>
+    })}</div>
     {!!draft.cardioEntries?.length && <div className="card train-list"><h2>Cardio</h2>
       {draft.cardioEntries.map(item => <div className="train-line" key={item.id}>
         <button className="train-text" onClick={() => cardio(item)}><strong>{item.name}</strong><small>{item.environment} · {formatDuration(item.duration)}</small></button>
@@ -521,7 +561,7 @@ function Workout(props: TrainingProps) {
       <button className="button" onClick={() => cardio()}><Activity size={17} />Add cardio</button>
       {draft.plannedCardioIds?.map((key, i) => <button className="button" key={i} onClick={() => cardio(undefined, key)}>
         <Plus size={16} />{activities.find(activity => activity.id === key)?.name}</button>)}
-      {!!changed && <button className="button" onClick={() => select('saveRoutine')}><Copy size={17} />Save routine</button>}
+      {!!exerciseIds.length && <button className="button" onClick={() => select('saveRoutine')}><Copy size={17} />Save routine</button>}
     </div>
     {problem && <p ref={reviewAlert} className="train-error" id="train-problem" role="alert" tabIndex={-1}>{problem.message}</p>}
     <div className="train-title train-finish">
@@ -538,7 +578,7 @@ function Workout(props: TrainingProps) {
       go('home')
     }}><p>You’ll lose the sets in this workout. Your completed workouts will stay in History.</p></Confirm>}
     {mode === 'replaceDraft' && target && <Confirm title="Replace your workout?" action="Start routine" close={close} accept={begin}>
-      <p>Start {target.name} with blank sets? A recovery copy of the current workout will be saved.</p>
+      <p>Start {target.name}{target.targets?.length?' with its saved targets':' with blank sets'}? A recovery copy of the current workout will be saved.</p>
     </Confirm>}
     {mode === 'remove' && <Confirm title={'Remove ' + picked?.name + '?'} action="Remove exercise" close={close}
       accept={() => setEntries(draft.entries.filter(entry => entry.id !== selected), true)}><p>This removes its sets and notes from the current workout.</p></Confirm>}
@@ -562,6 +602,7 @@ function Workout(props: TrainingProps) {
         {draft.cardioEntries?.map(item => <p key={item.id}>{item.name} · {formatDuration(item.duration)}</p>)}
       </div>
       {!!unmarked && <p>{unmarked} {unmarked === 1 ? 'entry is' : 'entries are'} unchecked. Confirm that you completed every listed effort to save them all.</p>}
+      {!!planned && <small>{planned} untouched {planned===1?'target':'targets'} will be skipped.</small>}
       {!!skipped.length && <small>{skipped.length} unlogged {skipped.length === 1 ? 'exercise' : 'exercises'} will be skipped.</small>}
       {!!withNotes.length && <div className="train-list">
         <p>We’ll keep these notes in your workout notes without counting any sets.</p>
