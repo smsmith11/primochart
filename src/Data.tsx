@@ -6,6 +6,7 @@ import { upgradeStarterGroups } from './groupMembership'
 import {errorMessage, type Account} from './auth'
 import {draftSummary, readBackupFile, reviewSnapshot} from './backupReview'
 import {entryTotals} from './reportData'
+import {photoCount} from './bodyLog'
 import {Modal} from './Help'
 import type {Log, ScreenProps} from './types'
 
@@ -95,6 +96,8 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
     const log=review.data
     const settings=state ? {...state.settings,...log.settings,name:state.settings.name,avatar:state.settings.avatar,onboarded:true}
       : {...log.settings,name:log.settings.name || account.name || 'Athlete',onboarded:true}
+    // An omitted layout or streak target represents the original defaults.
+    for (const key of ['homeLayout','streakDays']) if (!Object.hasOwn(log.settings,key)) delete settings[key]
     try {
       await save({...log,settings},'Before restoring a backup')
       onLogRestored?.()
@@ -119,6 +122,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
         <h2>{damaged ? 'Restore a saved backup' : 'Data and backups'}</h2>
         <p>{damaged ? 'Choose a LiftFolio JSON backup or a recovery copy to review before replacing this log.' :
           'Keep a JSON copy for recovery or export a spreadsheet summary of completed workouts.'}</p>
+        {state && !!Object.keys(state.bodyLog??{}).length && <small>JSON backups and recovery copies include body measurements and any private photos. Keep these files private.</small>}
         <div className="actions">
           {state && <><button className="button" onClick={()=>exportLog(state)}><Download/>Export backup</button>
           <button className="button" onClick={()=>summary(state)}>Export CSV</button></>}
@@ -150,6 +154,17 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
           {(state?.activityDays || review.data.activityDays) && <tr><td>Daily activity</td>
             <td>{state ? Object.keys(state.activityDays??{}).length : 'Unknown'}</td>
             <td>{Object.keys(review.data.activityDays??{}).length}</td></tr>}
+          {(state?.fitnessGoals || review.data.fitnessGoals) && <tr><td>Personal goals</td>
+            <td>{state ? state.fitnessGoals?.length??0 : 'Unknown'}</td>
+            <td>{review.data.fitnessGoals?.length??0}</td></tr>}
+          {(state?.bodyLog || review.data.bodyLog) && <>
+            <tr><td>Measurement entries</td>
+              <td>{state ? Object.keys(state.bodyLog??{}).length : 'Unknown'}</td>
+              <td>{Object.keys(review.data.bodyLog??{}).length}</td></tr>
+            <tr><td>Private photos</td>
+              <td>{state ? photoCount(state.bodyLog) : 'Unknown'}</td>
+              <td>{photoCount(review.data.bodyLog)}</td></tr>
+          </>}
         </tbody></table>
       <SnapshotDetails review={review}/>
       {state && <>

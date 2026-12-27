@@ -1,0 +1,54 @@
+.milestone-summary,.milestones summary,.milestone-badges li {
+  display:flex;align-items:center;gap:10px;
+}
+.milestone-summary{flex-wrap:wrap}
+.milestone-summary>svg,.milestones h2>svg{color:var(--progress-gold)}
+.milestone-summary>div{display:grid}
+.milestone-summary>small,.milestones summary small{margin-left:auto}
+.milestones>.row{flex-wrap:wrap;gap:4px 10px}
+.milestones h2{display:flex;align-items:center;gap:3px}
+.milestone-edit,.milestone-stats {
+  display:grid;align-items:center;gap:14px 18px;
+  background:var(--progress-soft);border-radius:12px;padding:14px;
+  margin-top:10px;
+}
+.milestone-edit{grid-template-columns:minmax(165px,auto) 1fr auto}
+.milestone-edit .problem{grid-column:1 / -1}
+.milestone-stats{grid-template-columns:1fr 1fr 2fr}
+.milestone-stats>div {display:grid;gap:3px;overflow-wrap:anywhere}
+.milestone-current,.milestone-best{font-size:1.25rem;letter-spacing:-.03em}
+.milestone-track{display:flex;gap:4px;margin:3px 0}
+.milestone-track span{flex:1;height:6px;border-radius:6px;background:var(--border)}
+.milestone-track [data-filled=true]{background:var(--progress-mint)}
+.milestones summary {
+  min-height:44px;margin:6px 0 -10px;color:var(--brand);
+  list-style:none;font-size:.85rem;
+}
+.milestones summary::-webkit-details-marker{display:none}
+.milestones details[open] summary{margin-bottom:4px}
+.milestones details[open] summary svg{transform:rotate(180deg)}
+.milestone-badges {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  list-style:none;margin:0;padding:0;
+}
+.milestone-badges li {
+  padding:12px;border:1px solid var(--border);border-radius:12px;
+  color:var(--muted);overflow-wrap:anywhere;
+}
+.milestone-badges li[data-earned=true]{color:var(--ink);background:var(--progress-soft)}
+.milestone-badges [data-earned=true]>svg{color:var(--progress-gold)}
+.milestone-badges [data-earned=true] small{color:var(--success)}
+.milestone-badges small{display:flex;gap:4px;align-items:center;margin-top:2px}
+.milestone-badges small svg{width:13px;height:13px}
+@container progress-panel (max-width:680px){
+  .milestone-edit{grid-template-columns:1fr}
+  .milestone-badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container progress-panel (max-width:510px){
+  .milestone-stats{grid-template-columns:1fr 1fr}
+  .milestone-week{grid-column:1 / -1}
+  .milestone-current,.milestone-best{font-size:1.1rem}
+}
+@container progress-panel (max-width:400px){
+  .milestone-badges{grid-template-columns:1fr}
+}

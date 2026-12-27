@@ -708,6 +708,46 @@ const optionalTimestamp = value => value == null || (text(value) && Number.isFin
 const inputValue = value => text(value) || Number.isFinite(value);
 
 export const WEEKLY_GOAL_LIMITS = { workouts: 50, sets: 999, cardioMinutes: 9999 };
+export const HOME_CARDS = ['calendar', 'shortcuts', 'recent', 'routines', 'records', 'favorites', 'challenges', 'milestones'];
+export const FITNESS_GOAL_LIMIT = 20;
+export const PROGRESS_PHOTO_LIMIT = 12;
+export const PHOTO_LENGTH_LIMIT = 90000;
+export const BODY_LABELS = {
+  weight: 'Body weight', waist: 'Waist', hips: 'Hips', chest: 'Chest', arm: 'Upper arm', thigh: 'Thigh'
+};
+
+export function validFitnessGoal(goal) {
+  return record(goal) && text(goal.title) && hasText(goal.title) && goal.title === goal.title.trim()
+    && goal.title.length <= 64 && ['sessions', 'sets', 'minutes', 'mi', 'km'].includes(goal.metric)
+    && Number.isFinite(goal.target) && goal.target > 0 && goal.target <= 1000000
+    && (['mi', 'km'].includes(goal.metric) ? Number(goal.target.toFixed(2)) === goal.target : Number.isInteger(goal.target))
+    && validDate(goal.start) && goal.start >= '0001-01-01'
+    && (goal.end === undefined || (validDate(goal.end) && goal.end >= goal.start));
+}
+
+export function validBodyValue(value) {
+  return Number.isFinite(value) && value > 0 && value <= 9999 && Number(value.toFixed(2)) === value;
+}
+
+function validateBodyLog(entries) {
+  requireBackup(record(entries));
+  let photos = 0;
+  for (const [date, entry] of Object.entries(entries)) {
+    requireBackup(validDate(date) && date >= '0001-01-01' && record(entry)
+      && MASS_UNITS.includes(entry.weightUnit) && ['in','cm'].includes(entry.lengthUnit)
+      && record(entry.values) && (Object.keys(entry.values).length > 0 || entry.photo !== undefined)
+      && Object.entries(entry.values).every(([key, value]) => Object.hasOwn(BODY_LABELS, key) && validBodyValue(value)),
+    'The backup contains invalid body measurements.');
+    if (entry.photo !== undefined) {
+      photos++;
+      requireBackup(photos <= PROGRESS_PHOTO_LIMIT && text(entry.photo) && entry.photo.length <= PHOTO_LENGTH_LIMIT
+        && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(entry.photo)
+        && (entry.photo.length - 'data:image/jpeg;base64,'.length) % 4 === 0,
+      'Check the format, size and number of progress photos.');
+    }
+  }
+}
+
 export function validWeeklyGoal(key, value) {
   return Number.isSafeInteger(value) && value >= 1 && value <= WEEKLY_GOAL_LIMITS[key];
 }
@@ -728,6 +768,9 @@ function validateSettings(settings) {
   // Older backups may use a different name for alphabetical sorting.
   requireBackup(settings.exerciseSort == null || text(settings.exerciseSort));
   requireBackup(settings.maxBpm == null || validBpm(settings.maxBpm));
+  const { homeLayout, streakDays } = settings;
+  requireBackup(homeLayout === undefined || (listed(homeLayout, HOME_CARDS) && distinct(homeLayout)));
+  requireBackup(streakDays === undefined || (Number.isInteger(streakDays) && streakDays >= 1 && streakDays <= 7));
   const order = settings.exerciseOrder;
   if (order != null) requireBackup(Array.isArray(order) && order.every(isId) && distinct(order));
   const presets = settings.cardioPresets;
@@ -879,6 +922,12 @@ function validateCardio(entries, workoutIds) {
 function validateState(state) {
   requireBackup(record(state) && state.version === VERSION && isId(state.datasetId));
   validateSettings(state.settings);
+  if (state.bodyLog !== undefined) validateBodyLog(state.bodyLog);
+  if (state.fitnessGoals !== undefined) {
+    checkedIds(state.fitnessGoals);
+    requireBackup(state.fitnessGoals.length <= FITNESS_GOAL_LIMIT && state.fitnessGoals.every(validFitnessGoal),
+      'Check the personal goals in this backup.');
+  }
   if (state.activityDays !== undefined) {
     requireBackup(record(state.activityDays));
     const limits = { steps: 1000000, activeMinutes: 1440, energyKcal: 100000, distanceMeters: 1000000 };
