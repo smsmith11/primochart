@@ -56,6 +56,10 @@
 .insight-footer details[open]{flex:1 1 100%;max-width:74ch}
 @media(hover:hover){.insight-trend button:hover strong{color:var(--brand)}}
 @media(pointer:coarse){.insight-heading .report-segments button{min-height:44px}}
+@media(min-width:881px){
+  .insight-heading .report-segments{display:inline-grid;grid-template-columns:repeat(2,1fr);flex:none}
+  .insight-heading .report-segments button{white-space:nowrap}
+}
 @container progress-panel (max-width:735px){
   .insight-heading .goal-week{order:1;flex-basis:100%;margin-left:-8px}
   .insight-totals{margin-top:5px}
