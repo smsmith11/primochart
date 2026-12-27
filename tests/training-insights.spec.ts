@@ -6,7 +6,18 @@ import {moveMonths} from '../src/calendarData'
 
 const report=(page:Page)=>page.getByRole('region',{name:'Training insights'})
 const progress=(page:Page)=>button(nav(page),'Progress').click()
-const fits=async(page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+async function fits(page:Page) {
+  const layout=await page.evaluate(()=>{
+    const slider=document.querySelector('.comparison-plot input')?.getBoundingClientRect()
+    const plot=document.querySelector('.comparison-plot')?.getBoundingClientRect()
+    return {
+      overflow:document.documentElement.scrollWidth-innerWidth,
+      sliderOverflow:slider && plot ? Math.max(0,slider.right-plot.right) : 0
+    }
+  })
+  expect(layout.sliderOverflow).toBe(0)
+  expect(layout.overflow).toBeLessThanOrEqual(0)
+}
 
 function record(state:ReturnType<typeof createState>,day:string,name:string,rows:Record<string,string>) {
   const draft=newDraft(Object.keys(rows))
@@ -107,6 +118,10 @@ test('monthly totals follow the calendar, respect the cutoff and keep existing r
   await expect(insights.getByText(/Weekly reports start on Monday/)).toBeVisible()
   await fits(page)
   await page.setViewportSize({width:390,height:844})
+  await fits(page)
+  const slider=page.getByRole('slider',{name:'Inspect week'})
+  await slider.press('Home')
+  await expect(slider).toHaveValue('0')
   await fits(page)
   await page.getByText('Training summary',{exact:true}).click()
   await button(page.getByRole('group',{name:'Summary period'}),'Custom').click()

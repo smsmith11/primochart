@@ -104,7 +104,9 @@ function ComparisonPlot({columns,dates,metric,selected,select,summary}:{
   })
   return <div className="comparison-plot" ref={container}>
     {!all.length ? <p className="muted">No entries in these weeks.</p> : <>
-      <svg aria-hidden="true" width="100%" height="100%">
+      {/* Scale both the drawing and its hit area immediately, even before
+          ResizeObserver has recalculated the ticks for the new width. */}
+      <svg aria-hidden="true" width="100%" height="100%" viewBox={'0 0 '+width+' '+height} preserveAspectRatio="none">
         <defs>{colors.map((ink,i)=><linearGradient key={i} id={gradient+i} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={ink} stopOpacity=".13"/>
           <stop offset="100%" stopColor={ink} stopOpacity=".005"/>
@@ -141,7 +143,8 @@ function ComparisonPlot({columns,dates,metric,selected,select,summary}:{
         </g>)}
       </svg>
       <input type="range" aria-label="Inspect week" aria-valuetext={summary} min={0} max={dates.length-1}
-        value={selected} onChange={event=>select(event.target.valueAsNumber)} style={{left:left-8,width:right-left+16}}/>
+        value={selected} onChange={event=>select(event.target.valueAsNumber)}
+        style={{left:100*(left-8)/width+'%',width:100*(right-left+16)/width+'%'}}/>
     </>}
   </div>
 }
