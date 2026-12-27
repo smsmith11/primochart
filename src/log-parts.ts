@@ -27,19 +27,30 @@ export function readManifest(data: unknown): LogManifest {
   return value
 }
 
+// Keep photos on their own chunk boundaries, even when a workout changes
+// length. Joining the parts still produces an ordinary current JSON object.
+function serialize(key: string, items: any) {
+  if (key === 'current' && items.bodyLog && Object.keys(items.bodyLog).length) {
+    const { bodyLog, ...rest } = items
+    return [JSON.stringify(rest).slice(0, -1), ',"bodyLog":' + JSON.stringify(bodyLog) + '}']
+  }
+  return [JSON.stringify(items)]
+}
+
 async function packFields(fields: Record<string, unknown>) {
   const parts = new Map<string, string>()
   for (const [key, items] of Object.entries(fields)) {
-    const json = JSON.stringify(items)
-    if (!json) corrupt()
-    let start = 0
     let part = 0
-    while (start < json.length) {
-      let end = Math.min(start + partSize, json.length)
-      // Avoid splitting an emoji into two invalid UTF-8 strings.
-      if (/[\ud800-\udbff]/.test(json[end - 1])) end--
-      parts.set(`${key}-${part++}`, json.slice(start, end))
-      start = end
+    for (const json of serialize(key, items)) {
+      if (!json) corrupt()
+      let start = 0
+      while (start < json.length) {
+        let end = Math.min(start + partSize, json.length)
+        // Avoid splitting an emoji into two invalid UTF-8 strings.
+        if (/[\ud800-\udbff]/.test(json[end - 1])) end--
+        parts.set(`${key}-${part++}`, json.slice(start, end))
+        start = end
+      }
     }
   }
   const hashes = Object.fromEntries(await Promise.all([...parts].map(async ([id, data]) =>

@@ -153,6 +153,10 @@ Opening Workout leaves the clock stopped. Tap the workout timer to start, pause 
 
 **Discard Workout** asks for confirmation before removing an unfinished workout. **Keep workout** returns to your entries.
 
+## Personalize Home
+
+On **Home**, choose **Customize Home** (the sliders icon on small screens). Select cards and use the arrows or drag handles to put them in order. **Save layout** applies your choices across devices. **Restore defaults** followed by **Save layout** brings back the original arrangement. Start, resume, repeat and cardio controls always stay at the top. Hiding the Home calendar leaves the Progress and History calendars available.
+
 ## Track progress
 
 **Progress** shows your calendar, weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.
@@ -160,6 +164,18 @@ Opening Workout leaves the clock stopped. Tap the workout timer to start, pause 
 Select two tracked exercises and choose weight, reps, volume or assistance. The 4, 8 and 12 week views use the preferred weight unit. Tap or drag across the chart to inspect a week. Missing weeks appear as gaps. A lower assistance value is an improvement.
 
 Select a record to see its date, the workout and previous bests. Ties retain the original date. A volume record uses one session, while weekly volume includes every completed set across that week. Four sets of 25 reps at 60 lb contribute 6,000 lb. Assisted lifts use assistance and reps instead of volume.
+
+### Personal goals and milestones
+
+In **Progress → Personal goals**, choose **New goal**. Give the goal a name, select workouts, sets, cardio minutes or distance, and choose a start date and optional deadline. LiftFolio counts completed activity through today, including both boundary dates. A distance goal keeps the unit you chose. You can edit or remove a goal with the pencil. You can keep up to 20 personal goals alongside the existing weekly goals.
+
+In **Milestones**, choose **Edit streak** to set a target of 1–7 training days per Monday–Sunday week. The default is one day. Several visits on one day count once toward the streak. Rest days are fine, and the current week stays open through Sunday. **View badges** shows six milestones earned from completed workouts, distinct days and consecutive weeks. Changing the target or editing history recalculates these results. You can also turn on the Milestones card in Customize Home.
+
+### Private measurements and photos
+
+In **Progress → Body measurements**, choose **Log measurements**. Pick a date first, then enter any combination of body weight, waist, hips, chest, upper arm and thigh measurements or choose **Add photo**. Each date has one editable entry. Use **Measurement history** to switch between trends and open saved dates. Charts use your default weight system and each entry keeps the original units.
+
+You can keep up to 12 optional progress photos, one per date. LiftFolio resizes each picture in the browser and saves a compressed JPEG with the private account log. Keep the original separately. Values are collapsed on Progress and saved photos appear only when you choose **View photo**. Friends and challenges do not receive these records. JSON backups and device recovery copies include them and may retain deleted photos. Keep backups private. The workout CSV excludes these records.
 
 ### Training insights
 

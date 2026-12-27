@@ -12,6 +12,9 @@ import {WeeklyGoals} from './WeeklyGoals';
 import {WorkoutCalendar} from './WorkoutCalendar';
 import {useCalendar} from './CalendarProvider';
 import {DailyActivity} from './DailyActivity';
+import {Milestones} from './Milestones';
+import {FitnessGoals} from './FitnessGoals';
+import {BodyMeasurements} from './BodyMeasurements';
 import {ExerciseComparison} from './ExerciseComparison';
 import {PersonalRecords} from './PersonalRecords';
 import {LatestComparison, TrainingInsights} from './TrainingInsights';
@@ -100,6 +103,9 @@ export function ProgressDashboard(props:ScreenProps) {
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
       <PersonalRecords lifts={lifts} today={end} unit={unit} compare={compare}/>
       <TrainingInsights state={state} save={props.save} go={go}/>
+      <FitnessGoals {...props}/>
+      <Milestones {...props}/>
+      <BodyMeasurements {...props}/>
     </div>
     <DailyActivity state={state} save={props.save}/>
     <details className="progress-summary">

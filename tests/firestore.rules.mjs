@@ -27,16 +27,23 @@ after(async () => { await env?.cleanup() })
 
 test('only the verified owner can read, list, change or delete log records', async () => {
   const owner = signedIn(uid, true)
-  const { parts, hashes } = await packLog(createState())
+  const sample = createState()
+  sample.bodyLog = {'2026-11-01':{weightUnit:'lb',lengthUnit:'in',values:{weight:155},photo:'data:image/jpeg;base64,/9j/2Q=='}}
+  const { parts, hashes } = await packLog(sample)
+  const body = [...parts].find(([,text])=>text.includes('data:image/jpeg'))[0]
   const batch = writeBatch(owner)
   batch.set(doc(owner, logPath + '/manifest'), { revision: crypto.randomUUID(), hashes })
   for (const [id, payload] of parts) batch.set(doc(owner, logPath, id), { payload })
   await assertSucceeds(batch.commit())
   await assertSucceeds(getDoc(doc(owner, part)))
+  await assertSucceeds(getDoc(doc(owner, logPath, body)))
   await assertSucceeds(getDocs(collection(owner, logPath)))
   await assertSucceeds(setDoc(doc(owner, part), payload))
   for (const db of [env.unauthenticatedContext().firestore(), signedIn(uid, false), signedIn('stranger', true)]) {
     await assertFails(getDoc(doc(db, part)))
+    await assertFails(getDoc(doc(db, logPath, body)))
+    await assertFails(setDoc(doc(db, logPath, body), payload))
+    await assertFails(deleteDoc(doc(db, logPath, body)))
     await assertFails(getDocs(collection(db, logPath)))
     await assertFails(setDoc(doc(db, part), payload))
     await assertFails(deleteDoc(doc(db, part)))

@@ -1,0 +1,103 @@
+import {test,expect} from '@playwright/test'
+import {createState,exportBackup,makeCardio,today} from '../domain.js'
+import {weekStart,offsetDay,shortDate} from '../src/reportData'
+import {button,nav,signIn} from './social-fixtures'
+
+test('body measurements and opt-in photos survive reload, stay hidden until opened and can be removed',async({page,request})=>{
+  await page.setViewportSize({width:390,height:844})
+  await signIn(page,request,'Jordan')
+  await button(nav(page),'Progress').click()
+  const body=page.getByRole('region',{name:'Body measurements'})
+  const sheet=page.getByRole('dialog',{name:/^(Log|Edit) measurements$/})
+  const save=async()=>{
+    await button(sheet,'Save measurements').click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
+  }
+  const day=today()
+  await button(body,'Log measurements').click()
+  await button(sheet,'Save measurements').click()
+  await expect(sheet.getByRole('alert')).toContainText('Enter a measurement')
+  await sheet.getByLabel('Body weight (lb)').fill('145.5')
+  await sheet.getByLabel('Waist (in)').fill('32')
+  await button(sheet,'Close').click()
+  await button(page,'Keep editing').click()
+  const data=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=1400
+    canvas.height=700
+    const ctx=canvas.getContext('2d')!
+    ctx.fillStyle='#328acd'
+    ctx.fillRect(0,0,1400,700)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const picker=sheet.locator('input[type=file]')
+  await picker.setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('bad input')})
+  await expect(sheet.getByRole('alert')).toContainText('Unable to read')
+  await picker.setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
+  const image=sheet.getByRole('img',{name:'Private progress photo'})
+  await expect(image).toBeVisible()
+  await expect(image).toHaveAttribute('src',/^data:image\/jpeg;base64,/)
+  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>[img.naturalWidth,img.naturalHeight])).toEqual([960,480])
+  expect(await sheet.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThanOrEqual(0)
+  await save()
+  await page.reload()
+  await button(nav(page),'Progress').click()
+  await expect(body.getByText(/Measurement history/)).toBeVisible()
+  await expect(body.locator('img')).toHaveCount(0)
+  await expect(body).not.toContainText('145.5')
+  await body.getByText(/Measurement history/).click()
+  await expect(body).toContainText('145.5 lb')
+  const edit=button(body,'Edit measurements for '+shortDate(day))
+  await edit.click()
+  await expect(image).toHaveCount(0)
+  await button(sheet,'View photo').click()
+  await expect(image).toBeVisible()
+  await button(sheet,'Remove photo').click()
+  await save()
+  await edit.click()
+  await expect(button(sheet,'Add photo')).toBeVisible()
+  await sheet.getByLabel('Measurement date').fill(offsetDay(day,-7))
+  await sheet.getByLabel('Weight unit').selectOption('kg')
+  await sheet.getByLabel('Body weight (kg)').fill('70')
+  await save()
+  await page.setViewportSize({width:1280,height:820})
+  await expect(body.getByRole('img',{name:'Body weight from 154.32 to 145.5 lb'})).toBeVisible()
+  await edit.click()
+  await button(sheet,'Delete entry').click()
+  await button(page,'Delete measurements').click()
+  await expect(edit).toHaveCount(0)
+  await expect(body).toContainText('70 kg')
+})
+
+test('streaks adapt to rest days, recalculate from logged activity and persist the weekly target',async({page,request})=>{
+  await signIn(page,request,'Casey')
+  const state=createState()
+  const monday=weekStart(today())
+  for (const offset of [-14,-12,-7,-6,0]) {
+    state.cardio.push(makeCardio({date:offsetDay(monday,offset),activityId:'walking',duration:300}))
+  }
+  await button(page,'Profile and settings').click()
+  await page.locator('input[accept*="json"]').setInputFiles({
+    name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(exportBackup(state))
+  })
+  await button(page,'Replace workout log').click()
+  await expect(page.getByText('Workout log restored to your account.')).toBeVisible()
+  await button(nav(page),'Progress').click()
+  const panel=page.getByRole('region',{name:'Milestones'})
+  await expect(panel.locator('.milestone-current')).toHaveText('3 weeks')
+  await button(panel,'Edit streak').click()
+  await panel.getByLabel('Training days per week').selectOption('2')
+  await button(panel,'Save streak').click()
+  await expect(panel.locator('.milestone-current')).toHaveText('2 weeks')
+  await expect(panel.locator('.milestone-days')).toHaveText('1 of 2 days this week')
+  await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
+  await page.reload()
+  await page.setViewportSize({width:320,height:680})
+  await button(nav(page),'Progress').click()
+  await expect(panel.locator('.milestone-best')).toHaveText('2 weeks')
+  await panel.getByText('View badges').click()
+  await expect(panel.locator('.milestone-badges li[data-earned=true]')).toHaveCount(1)
+  await expect(panel.locator('.milestone-badges li[data-earned=true]')).toContainText('First workout')
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0)
+})

@@ -1,0 +1,29 @@
+.home-options { margin-left: auto; justify-content: flex-end; }
+.home-options .text-link { min-height: 44px; min-width: 44px; font-size: .82rem; gap: 6px; }
+
+/* A custom grid follows the chosen order on both layouts, skipping phone-only shortcuts on desktop. */
+.home .dash-grid.custom-home > * { order: 0; }
+@media (min-width: 681px) {
+  .custom-home { align-items: start; }
+  .custom-home:not(:has(> :not(.training-hero, .home-shortcuts))) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .home-options .text-link { font-size: .78rem; }
+  .home-options .guidance-news + .text-link span { display: none; }
+}
+@media (max-width: 360px) {
+  .home-options .text-link span { display: none; }
+}
+
+.home-editor fieldset { padding: 0; margin: 0; min-width: 0; border: 0; }
+.home-editor fieldset:disabled .train-grip { pointer-events: none; }
+.home-editor .home-choice { display: flex; align-items: center; min-height: 48px; gap: 4px; }
+.home-choice + .home-choice { border-top: 1px solid var(--border); }
+.home-choice label.check { flex: 1; cursor: pointer; min-height: 44px; overflow-wrap: anywhere; }
+.home-choice .train-reorder { flex: none; gap: 0; }
+.home-editor .actions { justify-content: flex-end; }
+.home-editor .actions .text-link { margin-right: auto; min-height: 44px; }
+@media (max-width: 390px) {
+  .home-choice .train-grip { display: none; }
+  .home-editor .actions .text-link { flex-basis: 100%; }
+}
