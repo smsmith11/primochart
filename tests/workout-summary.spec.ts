@@ -81,7 +81,7 @@ test('the phone summary counts four sets, separates cardio and celebrates only n
   await finish()
   await expect(summary.getByRole('heading',{name:'Personal records'})).toBeVisible()
   await expect(summary.locator('.workout-records .lucide-medal')).toBeVisible()
-  await expect(summary.getByText(/Bench press.*26 reps.*60 lb/)).toBeVisible()
+  await expect(summary.locator('.workout-records').getByText('Bench press · 26 reps · 60 lb',{exact:true})).toBeVisible()
   await expect(breakdown).toContainText('Previous · 60 lb · 25 reps')
   await expect(breakdown).toContainText('+1 rep')
   await expect(metric('Total reps')).toHaveText('26')
