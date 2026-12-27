@@ -1,5 +1,5 @@
 import {useContext, useState} from 'react'
-import {ArrowRight, BookOpen, ChevronRight, Lightbulb, Megaphone, RotateCcw, SlidersHorizontal} from 'lucide-react'
+import {ArrowRight, BookOpen, ChartSpline, ChevronRight, Lightbulb, Megaphone, RotateCcw, SlidersHorizontal} from 'lucide-react'
 import {Modal} from './Help'
 import {GuidanceContext} from './FeatureTip'
 import type {Preferences} from './guidance'
@@ -76,6 +76,8 @@ export function WhatsNew({home=false}:{home?:boolean}) {
     </button>
     {open && <Modal title={newsTitle} close={() => setOpen(false)}>
       <div className="guidance-release">
+        <section><ChartSpline/><div><h3>Training insights</h3>
+          <p>Open Progress for weekly and monthly summaries, exercise trends and training frequency by group. Turn on progression ideas if you want suggestions.</p></div></section>
         <section><Lightbulb/><div><h3>Tips when you need them</h3>
           <p>Switch the Home calendar to Year or open Repeat Workout to see a tip the first time you use it. Tips stay out of active workouts.</p></div></section>
         <section><BookOpen/><div><h3>Eight mini tutorials</h3>

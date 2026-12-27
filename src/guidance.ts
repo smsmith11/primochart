@@ -10,7 +10,7 @@ export const featureTips = {
 } as const
 
 export type Feature = keyof typeof featureTips
-export const release = 'contextual-guidance-1'
+export const release = 'training-insights-1'
 export type Preferences = { suggestions:boolean, tips:boolean, updates:boolean }
 type StorageAccess = Pick<Storage, 'getItem'|'setItem'|'removeItem'>
 

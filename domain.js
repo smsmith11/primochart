@@ -86,7 +86,8 @@ const hasText = value => value !== undefined && value !== null && String(value).
 const copy = value => JSON.parse(JSON.stringify(value));
 
 export const newId = () => crypto.randomUUID();
-export { sameQuantity, compareChronology, comparisonContext, direction, metric, compareRatio };
+export { sameQuantity, compareChronology, comparisonContext, direction, metric, compareRatio,
+  pastBreak, sameMeasures, changeDetails };
 export function today(date = new Date()) {
   const parts = Object.fromEntries(DATE_FORMAT.formatToParts(date).map(({ type, value }) => [type, value]));
   return [parts.year, parts.month, parts.day].join('-');
@@ -710,7 +711,7 @@ function validateSettings(settings) {
     && (settings.avatar == null || text(settings.avatar))
     && (settings.restSeconds == null || (Number.isSafeInteger(settings.restSeconds)
       && settings.restSeconds >= 5 && settings.restSeconds <= 3600))
-    && [settings.autoRest, settings.sound, settings.onboarded].every(optionalFlag));
+    && [settings.autoRest, settings.sound, settings.onboarded, settings.progressionIdeas].every(optionalFlag));
   const goals = settings.weeklyGoals;
   if (goals != null) {
     requireBackup(record(goals) && Object.keys(WEEKLY_GOAL_LIMITS).every(key => validWeeklyGoal(key, goals[key])));
