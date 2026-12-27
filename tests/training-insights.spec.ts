@@ -6,6 +6,23 @@ import {moveMonths} from '../src/calendarData'
 
 const report=(page:Page)=>page.getByRole('region',{name:'Training insights'})
 const progress=(page:Page)=>button(nav(page),'Progress').click()
+async function checkPeriodLabels(page:Page) {
+  const control=report(page).getByRole('group',{name:'Insight period'})
+  await expect(control).toBeVisible()
+  const layout=await control.evaluate(async group=>{
+    await document.fonts.ready
+    const right=group.parentElement!.getBoundingClientRect().right
+    const labels=Array.from(group.querySelectorAll('button'),el=>{
+      const range=document.createRange()
+      range.selectNodeContents(el)
+      return {text:el.textContent,lines:range.getClientRects().length,fits:el.scrollWidth<=el.clientWidth}
+    })
+    return {labels,rightGap:Math.abs(right-group.getBoundingClientRect().right)}
+  })
+  expect(layout.labels).toEqual([{text:'Weekly',lines:1,fits:true},{text:'Monthly',lines:1,fits:true}])
+  expect(layout.rightGap).toBeLessThan(1)
+}
+
 async function fits(page:Page) {
   const layout=await page.evaluate(()=>{
     const slider=document.querySelector('.comparison-plot input')?.getBoundingClientRect()
@@ -54,6 +71,7 @@ test('phone shows changes, possible plateaus and group gaps with opt-in ideas an
   await restore(page,state)
   const insights=report(page)
   await expect(insights.getByRole('group',{name:'Weekly summary'})).toBeVisible()
+  await checkPeriodLabels(page)
   await expect(insights).toContainText('Same result on 3 training days')
   await expect(insights).toContainText('+2 reps')
   await expect(insights).toContainText('No training in the last 14 days for Legs')
@@ -98,6 +116,7 @@ test('monthly totals follow the calendar, respect the cutoff and keep existing r
   state.cardio.push(makeCardio({activityId:'walking',date:day,duration:720,workoutId}))
   record(state,offsetDay(day,1),'Future log',{'bench-press':'26'})
   await restore(page,state)
+  await checkPeriodLabels(page)
   await button(insights,'Monthly').click()
   const summary=insights.getByRole('group',{name:'Monthly summary'})
   const metric=(label:string)=>summary.locator('dl > div').filter({hasText:label}).locator('strong')
@@ -108,6 +127,7 @@ test('monthly totals follow the calendar, respect the cutoff and keep existing r
   await expect(button(insights,'Next insight period')).toBeDisabled()
   await button(insights,'Previous insight period').click()
   await expect(metric('Sets')).toHaveText('4')
+  await checkPeriodLabels(page)
   await expect(insights).not.toContainText('+5 reps')
   const calendar=page.getByRole('region',{name:'Progress calendar'})
   const selected=shortDate(moveMonths(day,-1),{dateStyle:'full'})
@@ -119,6 +139,7 @@ test('monthly totals follow the calendar, respect the cutoff and keep existing r
   await fits(page)
   await page.setViewportSize({width:390,height:844})
   await fits(page)
+  await checkPeriodLabels(page)
   const slider=page.getByRole('slider',{name:'Inspect week'})
   await slider.press('Home')
   await expect(slider).toHaveValue('0')
