@@ -18,6 +18,7 @@ function DraftDetails({log, device=false}:{log:Log,device?:boolean}) {
           return <div key={entry.id}>
             <strong>{exercise.name}</strong>
             {entry.efforts.map(effort => <p key={effort.id}>
+              {effort.warmup && 'Warm-up · '}
               {!effortStarted(effort) && !effort.planned ? 'Blank row' : <>
                 {effort.planned && !effort.done && 'Planned · '}
                 {Number(effort.count)>1 && effort.count+' × '}

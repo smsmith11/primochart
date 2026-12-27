@@ -23,3 +23,16 @@
   min-height: 44px;
   font-size: .86rem;
 }
+.set-actions,.load-steps,.set-actions button {
+  display:flex;align-items:center;flex-wrap:wrap;gap:5px;
+}
+.set-actions {grid-column:1/-1;justify-content:space-between;margin:4px 0 -5px}
+.set-actions button {
+  min-height:36px;min-width:46px;justify-content:center;padding:0 9px;
+  font-size:.79rem;font-weight:600;background:var(--tint);color:var(--brand);border-radius:9px;
+}
+.set-actions .set-kind {background:transparent;color:var(--muted);padding-inline:2px}
+.set-kind[data-warmup=true] {color:light-dark(#935414,#ffcb80)}
+.load-steps {margin-left:auto}
+@media(pointer:coarse){.set-actions button{min-height:44px}}
+@media(max-width:365px){.set-actions button{padding-inline:4px;font-size:.75rem}}

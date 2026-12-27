@@ -20,7 +20,7 @@ export function copyableEntries(draft: Log, workout: Log, exercises: Log[]) {
     const exercise = catalog.get(id)
     if (!source || !exercise || exercise.archived || entry.review || entry.efforts.length !== 1) continue
     const [row] = entry.efforts
-    if (row.done || effortStarted(row) || row.timeParts || entry.selectedEffortId) continue
+    if (row.done || row.warmup || effortStarted(row) || row.timeParts || entry.selectedEffortId) continue
     if (!matchingMeasures(source, exercise)) continue
     reusable.set(id, source)
   }
@@ -36,7 +36,8 @@ export function copyWorkoutSets(draft: Log, workout: Log, exercises: Log[]) {
     // Retain typed quantities and their original units. The editor handles
     // display conversion without rounding the stored weight on every repeat.
     const efforts = source.efforts.map(effort => ({
-      id: newId(), values: structuredClone(effort.values), count: effort.count || 1, done: false
+      id: newId(), values: structuredClone(effort.values), count: effort.count || 1, done: false,
+      ...(effort.warmup ? {warmup:true} : {})
     }))
     return {...entry, efforts, selectedEffortId: null}
   })

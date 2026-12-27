@@ -238,7 +238,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
       {entries.map(row => <div key={row.id} className="report-row-actions">
         <button className="report-line-item" onClick={()=>go('history',row.cardio?.id ?? row.workout.id)}>
           <span><strong>{shortDate(row.date)}</strong><small>{row.cardio ? formatDuration(row.cardio.duration)+' · '+row.cardio.environment :
-            row.entry.efforts.map((item:any) => (item.count > 1 ? item.count+' × ' : '') + showEffort(item.values,exercise)).join(' / ')}</small></span>
+            row.entry.efforts.map((item:any) => (item.warmup?'Warm-up · ':'') + (item.count > 1 ? item.count+' × ' : '') + showEffort(item.values,exercise)).join(' / ')}</small></span>
         </button>
         <button className="button quiet" onClick={() => edit(row)}>Edit entry</button>
       </div>)}

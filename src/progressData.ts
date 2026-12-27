@@ -94,7 +94,7 @@ function detail(entry:Log, effort:Log, units:{unit:string,distanceUnit:string}, 
 }
 
 // These are all-time lift records and weekly statistics from every completed
-// set. The single-exercise reports separately compare phases and matched loads.
+// working set. Single-exercise reports separately compare phases and matched loads.
 export function progressLifts(state:Log, today:string):ProgressLift[] {
   const unit = state.settings.weightUnit
   const [factor, divisor] = metric({weight:{quantity:'1',unit}},'weight')!
@@ -109,8 +109,10 @@ export function progressLifts(state:Log, today:string):ProgressLift[] {
     order.set(workout.id, order.size)
     for (const entry of workout.entries) {
       if (!entry.tracking || entry.cardio || entry.efforts.some((row:Log)=>row.cardio)) continue
+      const efforts=entry.efforts.filter((effort:Log)=>!effort.warmup)
+      if (!efforts.length) continue
       const rows = history.get(entry.exerciseId) ?? []
-      rows.push({workout,entry,week})
+      rows.push({workout,entry:{...entry,efforts},week})
       history.set(entry.exerciseId,rows)
     }
   }

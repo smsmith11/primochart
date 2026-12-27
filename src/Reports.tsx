@@ -2,7 +2,7 @@ import {PageTitle} from './PageTitle'
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {zoneLabels} from './heartRate.js';
 import {Activity, ArrowLeft, CalendarDays, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
-import {CARDIO_FIELDS, formatDuration} from '../domain.js';
+import {CARDIO_FIELDS, formatDuration, hasWorkingEffort} from '../domain.js';
 import {Confirm} from './TrainingControls';
 import {useSessionStart} from './useSessionStart';
 import {setRows} from './groupedSets';
@@ -43,7 +43,7 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
       <button className="report-line-item" onClick={open}>
         <span className="report-session-icon">{row.cardio ? <Activity size={18}/> : <Dumbbell size={18}/>}</span>
         <span><strong>{row.name}{row.exercise?.archived ? ' · Archived' : ''}</strong>
-          <small>{row.cardio ? details : showEffort(saved.values,row.exercise)}</small></span>
+          <small>{row.cardio ? details : (hasWorkingEffort(saved)?'':'Warm-up · ')+showEffort(saved.values,row.exercise)}</small></span>
       </button>
       <button className="icon-button" aria-label={'Edit entry for '+row.name+' on '+shortDate(row.date)} title="Edit entry" onClick={() => edit(row)}><Pencil size={17} /></button>
     </div>
@@ -52,7 +52,7 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
     {(full || expanded) && saved && <div className="report-efforts">
       {setRows(saved.efforts,[],saved.measures.includes('reps')).map(({effort,label}) => <div key={effort.id}>
         <span>{label}
-          {saved.tracking && saved.selectedEffortId === effort.id && many ? ' · For progress' : ''}</span>
+          {effort.warmup ? ' · Warm-up' : saved.tracking && saved.selectedEffortId === effort.id && many ? ' · For progress' : ''}</span>
         <strong>{effort.count > 1 && effort.count+' × '}{showEffort(effort.values,row.exercise)}</strong>
         {effort.cardio && <small>{legacyCardio(effort.cardio)}</small>}
       </div>)}

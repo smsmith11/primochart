@@ -1,6 +1,7 @@
-import {useEffect, useRef} from 'react'
-import {Activity, ArrowRight, Check, Medal} from 'lucide-react'
+import {useEffect, useMemo, useRef, useState} from 'react'
+import {Activity, ArrowRight, Check, Dumbbell, Medal} from 'lucide-react'
 import {formatDuration} from '../domain.js'
+import {exerciseInsights} from './exerciseInsights'
 import {cardioStats, getAchievements, shortDate} from './reportData'
 import type {Log, ScreenProps} from './types'
 import {workoutTotals} from './workoutTotals'
@@ -20,6 +21,55 @@ export function records(next: Log) {
 }
 
 type Props = ScreenProps & {done: {id: string, highlights: string[]}}
+
+function setCounts(entry: Log) {
+  let warmup = 0, working = 0, reps = 0
+  for (const effort of entry.efforts) {
+    if (effort.warmup === true) warmup += effort.count
+    else working += effort.count
+    reps += Number(effort.values.reps?.quantity ?? 0) * effort.count
+  }
+  const noun = entry.measures.includes('reps') ? 'set' : 'effort'
+  const count = (n: number, label: string) => n.toLocaleString() + ' ' + label + (n === 1 ? '' : 's')
+  return [
+    working && count(working, 'working ' + noun),
+    warmup && count(warmup, 'warm-up ' + noun),
+    reps && count(reps, 'rep')
+  ].filter(Boolean).join(' · ')
+}
+
+function ExerciseBreakdown({state, workout}: {state: Log, workout: Log}) {
+  const [expanded, setExpanded] = useState(false)
+  const rows = useMemo(() => {
+    // Use the same tracked sets and comparison rules as Progress, including
+    // phase breaks. A backdated workout must never compare with a later one.
+    const ids = new Set(workout.entries.map(entry => entry.exerciseId))
+    const exercises = state.exercises.filter(item => ids.has(item.id))
+    const names = new Map<string, string>(exercises.map(item => [item.id, item.name]))
+    const changes = exerciseInsights({...state, exercises}, workout.date)
+      .filter(item => item.workoutId === workout.id)
+    const byId = new Map(changes.map(item => [item.exerciseId, item]))
+    return workout.entries.map((entry: Log) => ({
+      id: entry.id, name: names.get(entry.exerciseId), counts: setCounts(entry), insight: byId.get(entry.exerciseId)
+    }))
+  }, [workout, state.exercises, state.workouts, state.breaks])
+  return <section className="workout-breakdown" aria-label="Exercise breakdown">
+    <h2><Dumbbell aria-hidden="true"/>Exercise breakdown</h2>
+    {rows.slice(0, expanded ? undefined : 3).map(({id, name, counts, insight}) =>
+      <div key={id} className="workout-result">
+        <div className="row">
+          <h3>{name}</h3>
+          {insight?.previous && <strong data-status={insight.status}>{insight.change}</strong>}
+        </div>
+        <small>{counts}</small>
+        {insight && <p>For progress · {insight.current}</p>}
+        {insight?.previous && <small>Previous · {insight.previous}</small>}
+      </div>)}
+    {rows.length > 3 && <button className="text-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Show fewer exercises' : 'Show all exercises (' + rows.length + ')'}
+    </button>}
+  </section>
+}
 
 export function Summary({state, done, go, back}: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -57,6 +107,7 @@ export function Summary({state, done, go, back}: Props) {
       <h2><Medal aria-hidden="true"/>Personal records</h2>
       {done.highlights.map((highlight, index) => <p key={index}>{highlight}</p>)}
     </section>}
+    {!!workout.entries.length && <ExerciseBreakdown state={state} workout={workout}/>}
     <div className="actions">
       <button className="button primary" onClick={() => go('history', workout.id)}>View workout<ArrowRight aria-hidden="true"/></button>
       <button className="button" onClick={() => go('home')}>Done</button>

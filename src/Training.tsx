@@ -9,7 +9,8 @@ import type { Log, ScreenProps } from './types'
 import { activities, CardioForm, Confirm, Reorder, Sheet, moved, startDraft } from './TrainingControls'
 import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibrary'
 import { shortDate } from './reportData'
-import { effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
+import { adjustedLoad, effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
+import {WorkoutFocus} from './WorkoutFocus'
 import { separateSets, setCount, setRows, splitLimit } from './groupedSets'
 import './groupedSets.css'
 import { records, Summary } from './WorkoutSummary'
@@ -57,7 +58,7 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
 }
 
 type ReviewProblem = Error & { entryId?: string, effortId?: string, field?: string }
-type EntryChange = { restSeconds?: number, removed?: boolean, restoredDate?: string, nextInBlock?:RoutineBlock }
+type EntryChange = { restSeconds?: number, exerciseRest?:number|null, removed?: boolean, restoredDate?: string, nextInBlock?:RoutineBlock }
 type RemovedEffort = { draftId: string, date: string, exercise: Log, effort: Log, index: number, selected: boolean }
 type EffortFocus = { action: 'remove' } | { action: 'add' | 'restore', id: string }
 
@@ -96,6 +97,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   const previousEfforts = canCopy ? previous.entry.efforts : []
   const automatic = !needsRepresentative(exercise)
   const hasReps = exercise.measures.includes('reps')
+  const loads = exercise.measures.filter((key:string)=>key==='weight' || key==='assistance')
+  const step = exercise.unit==='kg' ? 2.5 : 5
+  const restTime = entry.restSeconds ?? entry.target?.restSeconds ?? exercise.restSeconds ?? rest
   const noun = hasReps ? 'set' : 'effort'
   const rows = setRows(entry.efforts, previousEfforts, hasReps)
   const total = rows.reduce((n, row) => n + row.count, 0)
@@ -111,8 +115,15 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       { ...current, done:false, ...(effort.planned && !('done' in fields) ? {planned:false}:{}), ...fields } : current)
     const roundFinished=!block || endsRound(block,state.draft.entries,entry.exerciseId,entry.efforts.indexOf(effort))
     const restSeconds=startRest && roundFinished && state.settings.autoRest!==false ?
-      state.draft.restReadySeconds ?? rest : undefined
-    patch({ ...entry, efforts, review: false }, {restSeconds,nextInBlock:startRest && !roundFinished ? block : undefined})
+      state.draft.restReadySeconds ?? restTime : undefined
+    const selectedEffortId=fields.warmup && entry.selectedEffortId===effort.id ? null : entry.selectedEffortId
+    patch({ ...entry, efforts, selectedEffortId, review: false }, {restSeconds,nextInBlock:startRest && !roundFinished ? block : undefined})
+  }
+  function switchType(effort:Log) {
+    // A classification change alone must neither check a target nor undo a completed set.
+    const efforts=entry.efforts.map(row=>row===effort ? {...row,warmup:!row.warmup} : row)
+    const selectedEffortId=entry.selectedEffortId===effort.id ? null : entry.selectedEffortId
+    patch({...entry,efforts,selectedEffortId})
   }
   function toggle(effort: Log) {
     try {
@@ -201,7 +212,8 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       </button>
       <Reorder name={exercise.name} index={index} count={state.draft.entries.length} move={move} />
     </div>
-    {(entry.target || block) && <SessionTarget {...{entry,exercise,block,rest,patch}}/>}
+    {(!collapsed || entry.target || block) && <SessionTarget {...{entry,exercise,block,patch}} rest={restTime}
+      defaultRest={rest} autoRest={state.settings.autoRest!==false}/>}
     {!collapsed && <div className="train-entry stack">
       {canCopy && <div className="train-title train-previous">
         <small>Last session · <time dateTime={previous.workout.date}>{shortDate(previous.workout.date)}</time></small>
@@ -219,11 +231,11 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
             <div className="train-set-number">
               <strong>{label}</strong>
               {effort.planned && !effort.done && <small className="target-badge">Planned</small>}
-              {top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={13} />{hasReps ? 'Top set' : 'For progress'}</small>}
+              {!effort.warmup && top === effort.id && exercise.tracking && <small className="train-top"><Trophy size={13} />{hasReps ? 'Top set' : 'For progress'}</small>}
             </div>
             {prior && <button className="train-prior" aria-label={'Copy last session into ' + noun + ' ' + start}
               aria-description={exercise.name + ' · ' + source + ' · ' + priorLabel} title={'Copy ' + priorLabel}
-              onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, timeParts: null })}>
+              onClick={() => change(effort, { values: structuredClone(prior.values), count: prior.count || 1, warmup:!!prior.warmup, timeParts: null })}>
               <span><small>{source}</small><strong>{priorLabel}</strong></span><ClipboardCopy size={16} />
             </button>}
             <button className="icon-button danger" aria-label={'Remove ' + exercise.name + ' ' + (group || noun + ' ' + start)}
@@ -251,13 +263,32 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
               aria-description={group ? 'Applies to all ' + count + ' matching sets' : undefined}
               onClick={() => toggle(effort)}><Check size={19} /></button>
           </div>
+          {(hasReps || loads.length>0) && <div className="set-actions">
+            {hasReps && <button type="button" className="set-kind" data-warmup={!!effort.warmup}
+              aria-label={effort.warmup ? 'Mark as working set' : 'Mark as warm-up'}
+              aria-description={effort.warmup ? 'Warm-up sets count in totals but not records.' : 'Working set'}
+              onClick={()=>switchType(effort)}>
+              {effort.warmup?'Warm-up':'Working set'}<ArrowLeftRight size={14} aria-hidden="true"/>
+            </button>}
+            {loads.map(key=><div className="load-steps" key={key}>
+              {loads.length>1 && <small>{MEASUREMENTS[key].label}</small>}
+              {[-step,step].map(delta=>{
+                const next=adjustedLoad(asInput(key,effort.values[key],exercise),delta)
+                return <button key={delta} type="button" disabled={next===null}
+                  aria-label={(delta<0?'Decrease ':'Increase ')+MEASUREMENTS[key].label.toLowerCase()+' by '+step+' '+exercise.unit}
+                  onClick={()=>change(effort,{values:{...effort.values,[key]:next}})}>
+                  {delta<0?'−':'+'}{step} {exercise.unit}
+                </button>
+              })}
+            </div>)}
+          </div>}
           {group && <div className="train-matching">
             <small>{count} matching sets</small>
             <button className="text-link" type="button" onClick={() => splitGroup(i)}>
               {count > splitLimit ? 'Edit first ' + splitLimit + ' sets' : 'Edit by set'}
             </button>
           </div>}
-          {!automatic && entry.efforts.length > 1 && <label className="train-check">
+          {!automatic && !effort.warmup && entry.efforts.length > 1 && <label className="train-check">
             <input type="radio" name={'representative-' + entry.id} checked={entry.selectedEffortId === effort.id}
               onChange={() => patch({ ...entry, selectedEffortId: effort.id })} />Use for progress
           </label>}
@@ -514,6 +545,7 @@ function Workout(props: TrainingProps) {
   }
   return <div className="stack training">
     <div className="train-title"><PageTitle>{activeRoutine?.name ?? 'Workout'}</PageTitle>
+      <WorkoutFocus/>
       <button className="button" onClick={() => go('routines')}>Routines</button>
     </div>
     <div className="card stack">
@@ -532,14 +564,17 @@ function Workout(props: TrainingProps) {
     </div>
     <div className="stack">{draft.entries.map((entry, index) => {
       const block=draft.blocks?.find((b:RoutineBlock)=>b.exerciseIds.includes(entry.exerciseId))
-      return <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={entry.target?.restSeconds ?? rest}
+      return <ExerciseCard key={entry.id} state={state} entry={entry} index={index} rest={rest}
         block={block} focusRequest={focusRequest} focusRound={id=>focusRound({id})}
         extend={()=>setEntries(addRound(block,draft.entries,state.exercises))}
         previous={previousByExercise.get(entry.exerciseId)}
         problem={problem?.entryId === entry.id ? problem : undefined}
         patch={(next, change) => {
           const entries=draft.entries.map(item=>item.id===entry.id?next:item)
-          update({...draft,entries,...(change?.restSeconds ? freshRest(change.restSeconds,Date.now()) : {})},change)
+          if (change?.exerciseRest!==undefined) {
+            const exercises=state.exercises.map(item=>item.id===entry.exerciseId ? {...item,restSeconds:change.exerciseRest} : item)
+            void save({...state,exercises,draft:{...draft,entries}}).catch(error=>notify(error.message))
+          } else update({...draft,entries,...(change?.restSeconds ? freshRest(change.restSeconds,Date.now()) : {})},change)
           if (change?.nextInBlock) {
             const next=roundStatus(change.nextInBlock,entries).next
             if (next) focusRound({id:next.effort.id})

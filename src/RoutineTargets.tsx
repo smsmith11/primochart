@@ -39,16 +39,18 @@ export function draftTargets(draft:Log,exercises:Log[]):TargetEdits {
   const edits:TargetEdits={}
   for (const entry of draft.entries) {
     const exercise=exercises.find(e=>e.id===entry.exerciseId)
-    if (!exercise || !entry.efforts.length) continue
-    const first=entry.efforts[0].values
-    const count=entry.efforts.reduce((n,e)=>n+Number(e.count??1),0)
+    const working=entry.efforts.filter(e=>!e.warmup)
+    if (!exercise || !working.length) continue
+    const first=working[0].values
+    const count=working.reduce((n,e)=>n+Number(e.count??1),0)
     const key=massKey(exercise)
     const weight=key && first[key]
     const values:TargetFields={}
     if (count>0 && count<=50) values.sets=String(count)
     if (first.reps) values.reps=String(first.reps.quantity ?? first.reps)
     if (key && weight!=null) values.weight=typeof weight==='object' ? displayLoad({...weight,key},exercise) : String(weight)
-    if (entry.target?.restSeconds) values.restSeconds=String(entry.target.restSeconds)
+    const rest=entry.restSeconds ?? entry.target?.restSeconds
+    if (rest) values.restSeconds=String(rest)
     edits[exercise.id]=values
   }
   return edits

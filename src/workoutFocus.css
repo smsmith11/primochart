@@ -1,0 +1,10 @@
+.app-shell:has(.workout-focus-exit){grid-template-columns:minmax(0,1fr)}
+.app-shell:has(.workout-focus-exit)>:is(.sidebar,.tabbar),
+.toolbar-links:has(.workout-focus-exit)>:is(.mobile-logo,.shortcuts,.profile-menu){display:none}
+.workout-focus-exit{white-space:nowrap;font-size:.84rem;color:var(--brand);padding-inline:11px}
+@media(max-width:880px){
+  .toolbar-links:has(.workout-focus-exit) .save-status{margin:0 auto 0 0}
+  .app-shell:has(.workout-focus-exit) .workspace{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .workout-focus-enter{min-width:44px;padding-inline:8px}
+  .workout-focus-enter span{display:none}
+}
