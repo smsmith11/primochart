@@ -361,7 +361,14 @@ function massReps(measures) {
   return measures.length === 2 && measures.includes('reps') && measures.some(key => MASS.includes(key));
 }
 
-function representative(efforts, exercise, selectedId) {
+export function hasWorkingEffort(entry) {
+  return entry.efforts.some(effort => !effort.warmup);
+}
+
+function representative(rows, exercise, selectedId) {
+  const efforts = rows.filter(effort => !effort.warmup);
+  // History always needs a display value, even when no row qualifies for progress.
+  if (!efforts.length) return rows[0];
   if (needsRepresentative(exercise)) {
     if (!selectedId) return efforts[0];
     const selected = efforts.find(effort => effort.id === selectedId);
@@ -411,14 +418,15 @@ function makeEntry(input, exercise) {
     if (!Number.isSafeInteger(count) || count < 1) {
       throw Object.assign(new Error('Enter a positive whole number of matching sets.'), { effortId: effort.id, field: 'count' });
     }
-    efforts.push({ id: effort.id, values, count });
+    efforts.push({ id: effort.id, values, count, ...(effort.warmup ? { warmup: true } : {}) });
   }
   if (!efforts.length) return null;
   if (input.review) throw new Error('Review this entry against the current exercise settings.');
-  if (efforts.length > 1 && needsRepresentative(exercise) && !input.selectedEffortId) {
+  const chosen = efforts.some(e => e.warmup && e.id === input.selectedEffortId) ? null : input.selectedEffortId;
+  if (needsRepresentative(exercise) && !chosen && efforts.filter(e => !e.warmup).length > 1) {
     throw new Error('Choose the set to use for progress.');
   }
-  const selected = representative(efforts, exercise, input.selectedEffortId);
+  const selected = representative(efforts, exercise, chosen);
   return {
     id: input.id, exerciseId: exercise.id, notes: input.notes || '', efforts, selectedEffortId: selected.id,
     values: selected.values, measures: [...exercise.measures], configurationId: exercise.configurationId,
@@ -628,7 +636,7 @@ export function progressFor(state, exerciseId, key, range = 'all', at = today())
   if (!supported) return { points: [], best: null, latest: null, unit: '', scope, sessionCount: 0, span: 0 };
   const all = state.workouts.flatMap(workout => {
     const entry = workout.entries.find(item => item.exerciseId === exerciseId);
-    if (!entry?.tracking || !sameMeasures(exercise.measures, entry.measures)
+    if (!entry?.tracking || !hasWorkingEffort(entry) || !sameMeasures(exercise.measures, entry.measures)
         || (entry.measures.includes('time') && exercise.timeGoal !== entry.timeGoal)) return [];
     const ratio = metric(entry.values, key);
     return ratio ? [{ ...workout, values: entry.values, ratio, entry }] : [];
@@ -695,6 +703,7 @@ function checkedIds(items) {
 // The first local releases predate profiles, folders and timers. Accept
 // missing fields but validate their shapes before replacing a working log.
 const optionalFlag = value => value == null || typeof value === 'boolean';
+const optionalRest = seconds => seconds == null || (Number.isInteger(seconds) && seconds >= 5 && seconds <= 3600);
 const optionalTimestamp = value => value == null || (text(value) && Number.isFinite(Date.parse(value)));
 const inputValue = value => text(value) || Number.isFinite(value);
 
@@ -709,9 +718,9 @@ function validateSettings(settings) {
     && (settings.appearance == null || ['system', 'light', 'dark'].includes(settings.appearance))
     && (settings.name == null || text(settings.name))
     && (settings.avatar == null || text(settings.avatar))
-    && (settings.restSeconds == null || (Number.isSafeInteger(settings.restSeconds)
-      && settings.restSeconds >= 5 && settings.restSeconds <= 3600))
-    && [settings.autoRest, settings.sound, settings.onboarded, settings.progressionIdeas].every(optionalFlag));
+    && optionalRest(settings.restSeconds)
+    && [settings.autoRest, settings.sound, settings.onboarded, settings.progressionIdeas,
+      settings.vibration, settings.keepAwake].every(optionalFlag));
   const goals = settings.weeklyGoals;
   if (goals != null) {
     requireBackup(record(goals) && Object.keys(WEEKLY_GOAL_LIMITS).every(key => validWeeklyGoal(key, goals[key])));
@@ -747,7 +756,7 @@ function validateSavedEntry(entry, exerciseIds) {
       typedValue(key, value, comparisonExercise);
     }
   }
-  requireBackup(entry.efforts.every(effort => Number.isSafeInteger(effort.count) && effort.count > 0));
+  requireBackup(entry.efforts.every(effort => Number.isSafeInteger(effort.count) && effort.count > 0 && optionalFlag(effort.warmup)));
   const selected = representative(entry.efforts, comparisonExercise, entry.selectedEffortId);
   requireBackup(selected.id === entry.selectedEffortId && entry.measures.every(key =>
     selected.values[key]?.quantity === entry.values[key]?.quantity && selected.values[key]?.unit === entry.values[key]?.unit
@@ -816,11 +825,13 @@ function validateDraft(draft, exercises, routineIds) {
     }, exercises);
   }
   for (const entry of draft.entries) {
-    requireBackup(exerciseIds.includes(entry.exerciseId) && text(entry.notes) && optionalFlag(entry.review));
+    requireBackup(exerciseIds.includes(entry.exerciseId) && text(entry.notes) && optionalFlag(entry.review)
+      && optionalRest(entry.restSeconds));
     const effortIds = checkedIds(entry.efforts);
     requireBackup(entry.selectedEffortId == null || effortIds.includes(entry.selectedEffortId));
     for (const effort of entry.efforts) {
-      requireBackup(optionalFlag(effort.done) && optionalFlag(effort.planned) && (effort.count == null || inputValue(effort.count))
+      requireBackup(optionalFlag(effort.done) && optionalFlag(effort.planned) && optionalFlag(effort.warmup)
+        && (effort.count == null || inputValue(effort.count))
         && (effort.timeParts == null || (Array.isArray(effort.timeParts)
           && effort.timeParts.length === 3 && effort.timeParts.every(inputValue))));
       requireBackup(record(effort.values));
@@ -884,7 +895,7 @@ function validateState(state) {
   const exerciseIds = checkedIds(state.exercises);
   for (const exercise of state.exercises) {
     requireBackup(text(exercise.name) && hasText(exercise.name) && text(exercise.category)
-      && optionalFlag(exercise.favorite) && optionalFlag(exercise.archived)
+      && optionalFlag(exercise.favorite) && optionalFlag(exercise.archived) && optionalRest(exercise.restSeconds)
       && (exercise.convention == null || text(exercise.convention))
       && validMeasures(exercise.measures) && isId(exercise.configurationId) && typeof exercise.tracking === 'boolean'
       && MASS_UNITS.includes(exercise.unit) && DISTANCE_UNITS.includes(exercise.distanceUnit)

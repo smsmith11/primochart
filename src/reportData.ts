@@ -1,7 +1,7 @@
 import {
   CARDIO_FIELDS, MEASUREMENTS, cardioDistance, cardioProgressFor, compareChronology,
   compareRatio, comparisonContext, direction, formatDuration, formatMeasurement,
-  makeWorkout, metric, mileSplits, progressFor, sameQuantity, today,
+  hasWorkingEffort, makeWorkout, metric, mileSplits, progressFor, sameQuantity, today,
 } from '../domain.js';
 import type {Log} from './types';
 
@@ -124,7 +124,7 @@ export function getAchievements(state: Log): Achievement[] {
   const byExercise = new Map<string,any[]>();
   for (const workout of state.workouts) {
     for (const entry of workout.entries) {
-      if (!entry.tracking) continue;
+      if (!entry.tracking || !hasWorkingEffort(entry)) continue;
       if (!byExercise.has(entry.exerciseId)) byExercise.set(entry.exerciseId, []);
       byExercise.get(entry.exerciseId)!.push({workout,entry});
     }

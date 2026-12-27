@@ -168,7 +168,7 @@ export function HistoryEditor(props: EditorProps) {
               const cardio = effortCardio(input,effort);
               const count = setCount(effort);
               return <fieldset className="report-set" disabled={busy} key={effort.id}>
-              <legend>{label} {selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
+              <legend>{label} {!effort.warmup && selected === effort.id && !manual && ' · Top ' + (sets ? 'set' : 'effort')}</legend>
               <div className="report-numbers">
                 {input.measures.map((key:string) => {
                   const raw = effort.values[key];
@@ -197,7 +197,14 @@ export function HistoryEditor(props: EditorProps) {
                 {sets && count>1 && <button type="button" className="text-link" onClick={()=>split(index)}>
                   {count>splitLimit ? 'Edit first '+splitLimit+' sets' : 'Edit by set'}
                 </button>}
-                {manual && <label className="report-radio">
+                {sets && !cardio && <label className="report-radio">
+                  <input type="checkbox" checked={!!effort.warmup} onChange={event=>{
+                    const warmup=event.target.checked;
+                    const efforts=input.efforts.map(item=>item===effort?{...item,warmup}:item);
+                    const selectedEffortId=input.selectedEffortId===effort.id ? null : input.selectedEffortId;
+                    setInput({...input,efforts,selectedEffortId});
+                  }}/> Warm-up</label>}
+                {manual && !effort.warmup && <label className="report-radio">
                   <input type="radio" {...inputMeta('representative')} checked={input.selectedEffortId === effort.id}
                     onChange={() => setInput({...input,selectedEffortId:effort.id})} /> Use for progress</label>}
                 <button type="button" className="button quiet" onClick={() => {

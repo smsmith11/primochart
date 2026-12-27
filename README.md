@@ -46,6 +46,13 @@ With unsaved edits, closing the sheet, pressing Escape or using the browser’s 
 
 ## Workout shortcuts
 
+- Choose **Full screen** (the expand icon on phones) to hide navigation while keeping both timers visible. Use **Exit full screen** to return. Browsers without native full screen keep their browser controls.
+- Tap **Working set** to mark a warm-up or tap **Warm-up** to switch back. Use **Edit by set** for mixed groups. All completed sets count in workout totals, goals and applicable challenges. Only working sets contribute to records, exercise comparisons and progression suggestions. You can correct set types in History.
+- Adjust a load or assisted weight by **5 lb** or **2.5 kg** using the buttons below the fields. Type directly for smaller increments. **Add set** carries forward weight and reps and starts a new working set.
+- Tap **Rest** on an exercise to set a time for this workout or choose **Remember for this exercise**. A routine’s rest target takes priority over the saved exercise time. A change for this workout overrides both. A one-time rest set in the top timer still applies to the next automatic rest.
+- Under **Settings → Profile and preferences**, choose sound, optional vibration and **Keep screen awake during workouts**. Screen wake applies on the visible Workout page while either timer runs. Device support and power settings can limit these features.
+- After saving, **Exercise breakdown** shows working sets, warm-ups and reps, with a comparison to the previous tracked performance when available.
+
 - Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.
 - Use **Repeat** next to a recent workout to start with blank results. You can copy compatible sets into untouched exercises later.
 - On **Home → New routine**, add exercises and optional sets, reps, weight and rest targets. Use **Superset or circuit** to group exercises into rounds. Automatic rest waits for a round to finish. Routines without targets still open with blank sets.

@@ -95,14 +95,16 @@ function Reminder() {
 
 const preferenceLabels = {
   name:'Display name', avatar:'Photo', appearance:'Appearance', weightUnit:'Default weight', maxBpm:'Maximum heart rate',
-  distanceUnit:'Default distance', restSeconds:'Rest timer', autoRest:'Automatic rest', sound:'Timer sound'
+  distanceUnit:'Default distance', restSeconds:'Rest timer', autoRest:'Automatic rest', sound:'Timer sound',
+  vibration:'Rest vibration', keepAwake:'Keep screen awake'
 }
 type Preference = keyof typeof preferenceLabels
 function profileValues(settings:Log):Log {
   return {
     name:settings.name || '', avatar:settings.avatar || '', appearance:settings.appearance ?? 'system',
     weightUnit:settings.weightUnit, distanceUnit:settings.distanceUnit ?? 'mi', restSeconds:settings.restSeconds ?? 90,
-    autoRest:settings.autoRest !== false, sound:settings.sound !== false, maxBpm:settings.maxBpm ?? null
+    autoRest:settings.autoRest !== false, sound:settings.sound !== false, maxBpm:settings.maxBpm ?? null,
+    vibration:settings.vibration === true, keepAwake:settings.keepAwake === true
   }
 }
 
@@ -110,6 +112,8 @@ type Props=ScreenProps & {account:Account,saving:boolean,openHelp:()=>void,showW
 export function Settings(props:Props) {
   const {state,save,account,notify,saving}=props
   const settings=state.settings
+  const canVibrate=typeof navigator.vibrate==='function'
+  const canStayAwake=typeof navigator.wakeLock?.request==='function'
   const [modal,setModal]=useState<Action|'preferences'|'reminder'|'help'|''>('')
   const [avatar,setAvatar]=useState(settings.avatar||'')
   const [opened,setOpened]=useState(()=>profileValues(settings))
@@ -126,7 +130,10 @@ export function Settings(props:Props) {
     const draft={name,avatar,appearance:inputs.get('appearance'),weightUnit:inputs.get('weightUnit'),
       distanceUnit:inputs.get('distanceUnit'),restSeconds:Number(inputs.get('restSeconds')),
       maxBpm:inputs.get('maxBpm') ? Number(inputs.get('maxBpm')) : null,
-      autoRest:inputs.has('autoRest'),sound:inputs.has('sound')}
+      autoRest:inputs.has('autoRest'),sound:inputs.has('sound'),
+      // A disabled control is absent from FormData. Keep its setting for other devices.
+      vibration:canVibrate ? inputs.has('vibration') : opened.vibration,
+      keepAwake:canStayAwake ? inputs.has('keepAwake') : opened.keepAwake}
     const current=profileValues(settings)
     const changes=(Object.keys(draft) as Preference[]).filter(key=>draft[key]!==opened[key])
     const overlap=changes.filter(key=>current[key]!==opened[key] && current[key]!==draft[key])
@@ -208,6 +215,14 @@ export function Settings(props:Props) {
         <label>Rest timer (seconds)<input type="number" name="restSeconds" min="5" max="3600" required defaultValue={opened.restSeconds}/></label>
         <label className="check"><input name="autoRest" type="checkbox" defaultChecked={opened.autoRest}/>Start rest after each set</label>
         <label className="check"><input name="sound" type="checkbox" defaultChecked={opened.sound}/>Play timer sound</label>
+        <label className="check"><input name="vibration" type="checkbox" disabled={!canVibrate}
+          defaultChecked={opened.vibration}/>Vibrate when rest ends</label>
+        <small>{canVibrate ? 'Keep LiftFolio visible for rest alerts. Vibration depends on your device.' :
+          'This browser can’t vibrate. Rest reminders still appear on screen.'}</small>
+        <label className="check"><input name="keepAwake" type="checkbox" disabled={!canStayAwake}
+          defaultChecked={opened.keepAwake}/>Keep screen awake during workouts</label>
+        <small>{canStayAwake ? 'Applies while the Workout screen is visible and either timer is running. Power saving may override it.' :
+          'This browser can’t keep the screen awake.'}</small>
         {conflicts.length>0 && <div role="alert" className="problem">
           Another device changed these preferences. Review the saved values before replacing them.
           {conflicts.map(key=><p key={key}>{preferenceLabels[key]} · {key==='avatar' ? <Avatar settings={settings}/> : String(profileValues(settings)[key])}</p>)}

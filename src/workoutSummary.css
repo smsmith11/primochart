@@ -51,6 +51,16 @@
 }
 .workout-records p { margin-top: 7px; font-size: .92rem; font-weight: 530; }
 .workout-records h2 svg { transform-origin: center 80%; margin-right: 8px; }
+.workout-breakdown { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.workout-breakdown h2 svg { color: var(--brand); }
+.workout-result { display: grid; gap: 3px; padding: 12px 0; }
+.workout-result:last-child { padding-bottom: 0; }
+.workout-result + .workout-result { border-top: 1px solid var(--border); }
+.workout-result .row { flex-wrap: wrap; gap: 4px 10px; }
+.workout-result strong { font-size: .82rem; font-weight: 650; color: var(--muted); }
+.workout-result strong[data-status=improved] { color: var(--success); }
+.workout-result p { font-weight: 550; font-size: .9rem; }
+.workout-breakdown .text-link { min-height: 44px; }
 .workout-summary .button { min-height: 48px; flex: 1 1 auto; }
 @media (max-width: 620px) {
   .workout-summary > .workout-totals:has(> div:nth-child(4)) {

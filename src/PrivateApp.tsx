@@ -253,7 +253,8 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
     {cardio && <Suspense fallback={null}>
       <WorkoutCardio {...props} request={cardio} close={()=>setCardio(undefined)}/>
     </Suspense>}
-    <RestAlarm draft={draft} sound={log.settings.sound} notify={notify}/>
+    <RestAlarm draft={draft} sound={log.settings.sound} vibration={log.settings.vibration}
+      keepAwake={tab==='workout' && log.settings.keepAwake} notify={notify}/>
     {tutorial.overlay}
     {notice && <div className="toast" role="status"><CircleCheck size={19}/>{notice}</div>}
   </div>

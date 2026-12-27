@@ -1,4 +1,4 @@
-import {changeDetails, compareChronology, formatMeasurement, metric, pastBreak, sameMeasures, sameQuantity} from '../domain.js'
+import {changeDetails, compareChronology, formatMeasurement, hasWorkingEffort, metric, pastBreak, sameMeasures, sameQuantity} from '../domain.js'
 import type {Log} from './types'
 
 export type ExerciseInsight = {
@@ -90,7 +90,7 @@ function collect(state:Log,asOf:string,exerciseId?:string) {
     if (workout.date>asOf || !globalBreaks.every(event=>pastBreak(workout,event))) continue
     for (const entry of workout.entries) {
       const stream=streams.get(entry.exerciseId)
-      if (!stream || !entry.tracking) continue
+      if (!stream || !entry.tracking || !hasWorkingEffort(entry)) continue
       const {exercise,breaks}=stream
       if (exercise.configurationId!==entry.configurationId || !sameMeasures(exercise.measures,entry.measures) ||
         (entry.measures.includes('time') && exercise.timeGoal!==entry.timeGoal) ||
