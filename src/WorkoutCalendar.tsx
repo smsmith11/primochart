@@ -1,5 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react'
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Activity, ArrowRight, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react'
+import {occurrences, plannedStartId, type Occurrence} from './routineSchedule'
+import './schedule.css'
 import { formatDuration } from '../domain.js'
 import { activityDays, calendarViews, calendarYears, monthlyCounts, monthDates, moveMonths, type CalendarDay, type CalendarView } from './calendarData'
 import { useCalendar } from './CalendarProvider'
@@ -9,6 +11,7 @@ import type { Log, ScreenProps } from './types'
 import './calendar.css'
 
 const weekdays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const ScheduleEditor=lazy(()=>import('./ScheduleEditor'))
 const fullDate = new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeZone:'UTC'})
 const short=(date:string)=>shortDate(date,{month:'short',day:'numeric'})
 const dayLabel=(date:string)=>shortDate(date,{weekday:'short',month:'short',day:'numeric'})
@@ -78,7 +81,7 @@ function periodTitle(view:CalendarView,date:string,today:string,start:string,end
 }
 
 type Props = Pick<ScreenProps,'state'|'go'> & (
-  {screen:'home'|'progress'} |
+  ({screen:'home'|'progress'} & Pick<ScreenProps,'save'|'notify'>) |
   {screen:'history', days:Map<string,CalendarDay>, select:(date:string)=>void}
 )
 
@@ -88,6 +91,7 @@ export function WorkoutCalendar(props:Props) {
   const {date,today}=selection
   const [historyView,setHistoryView]=useState<CalendarView>('Month')
   const [details,showDetails]=useState(false)
+  const [editor,setEditor]=useState<{date?:string,item?:Occurrence}>()
   const selectedButton=useRef<HTMLButtonElement>(null)
   const focusDate=useRef(false)
   const history=screen==='history'
@@ -106,8 +110,14 @@ export function WorkoutCalendar(props:Props) {
   const days=useMemo(()=>filtered ?? activityDays(state.workouts,state.cardio,start,end),
     [filtered,state.workouts,state.cardio,start,end])
   const counts=view==='Year'?monthlyCounts(days,year):[]
+  const plans=useMemo(()=>history ? [] : occurrences(state,start,end),
+    [history,start,end,state.routines,state.workouts,state.draft?.plan])
+  const missed=useMemo(()=>screen==='home' ? occurrences(state,offsetDay(today,-30),offsetDay(today,-1))
+    .filter(item=>!item.inProgress).reverse():[],[today,screen,state.routines,state.workouts,state.draft?.plan])
+  const selectedPlans=plans.filter(item=>item.date===date)
   const title=periodTitle(view,date,today,start,end)
-  const summary=view==='Year' ? workoutCount(counts.reduce((n,value)=>n+value,0))+' in '+year : daySummary(date,days.get(date))
+  const summary=view==='Year' ? workoutCount(counts.reduce((n,value)=>n+value,0))+' in '+year :
+    selectedPlans.length && !days.has(date) ? short(date)+' · '+selectedPlans.length+' planned' : daySummary(date,days.get(date))
   const target=screen==='home'?'Progress':'History'
 
   function navigate(day:string,period=view) {
@@ -147,10 +157,11 @@ export function WorkoutCalendar(props:Props) {
     {view==='Year' ? <div className="cal-months" role="group" aria-label="Workouts per month">
       {counts.map((count,index)=>{
         const day=moveMonths(date,index+1-Number(month.slice(-2)))
+        const scheduled=plans.filter(item=>item.date.startsWith(day.slice(0,7))).length
         return <button key={day} aria-pressed={day===date} aria-current={today.startsWith(day.slice(0,7))?'date':undefined}
-          aria-label={shortDate(day,{month:'long',year:'numeric'})+', '+workoutCount(count)}
+          aria-label={shortDate(day,{month:'long',year:'numeric'})+', '+workoutCount(count)+(scheduled?', '+scheduled+' planned':'')}
           onClick={event=>{focusDate.current=event.detail===0;navigate(day,'Month')}}>
-          <b>{shortDate(day,{month:'short'})}</b><small>{count||'–'}</small>
+          <b>{shortDate(day,{month:'short'})}</b><small>{count||'–'}</small>{!!scheduled && <i className="plan-dot"/>}
         </button>
       })}
     </div> :
@@ -159,7 +170,8 @@ export function WorkoutCalendar(props:Props) {
         {dates.map((day,n)=>{
           const activity=days.get(day)
           const status=markers(activity)
-          const names=activity?.items.map(item=>item.name).join(', ') || 'no workouts'
+          const planned=plans.filter(item=>item.date===day)
+          const names=[...(activity?.items.map(item=>item.name) ?? []),...planned.map(item=>'Planned '+item.routine.name)].join(', ') || 'no workouts'
           return <button key={day} ref={day===date?selectedButton:null} disabled={!inRange(day)}
             style={n===0 ? {gridColumnStart:weekdayIndex(day)+1} : undefined}
             aria-label={fullDate.format(new Date(day+'T12:00:00Z'))+', '+names}
@@ -170,6 +182,7 @@ export function WorkoutCalendar(props:Props) {
             <span className="cal-marks" aria-hidden="true">
               {(status==='strength' || status==='both') && <i className="strength"/>}
               {(status==='cardio' || status==='both') && <i className="cardio"/>}
+              {!!planned.length && <i className="plan-dot"/>}
             </span>
           </button>
         })}
@@ -187,8 +200,39 @@ export function WorkoutCalendar(props:Props) {
       </div>
       {details && <CalendarDetails state={state} start={start} end={end} date={date} view={view} day={days.get(date)}
         close={()=>{showDetails(false);selectedButton.current?.focus({preventScroll:true})}}/>}
+      {view!=='Year' && <div className="calendar-plans">
+        {selectedPlans.map(item=><PlannedRow key={plannedStartId(item)} {...{state,item,today,go}} edit={()=>setEditor({item})}/>)}
+        <button className="text-link" onClick={()=>setEditor({date})}>
+          <CalendarPlus size={15}/>Schedule routine
+        </button>
+        {!!missed.length && <details>
+          <summary>Missed workouts ({missed.length})</summary>
+          <small>Past 30 days. Select an earlier date on the calendar to see older plans.</small>
+          {missed.map(item=><PlannedRow key={plannedStartId(item)} {...{state,item,today,go}} edit={()=>setEditor({item})}/>)}
+        </details>}
+      </div>}
+      {editor && <Suspense fallback={<small>Opening schedule…</small>}>
+        <ScheduleEditor {...props} {...editor} close={()=>setEditor(undefined)}/>
+      </Suspense>}
     </>}
   </section>
+}
+
+function PlannedRow({state,item,today,go,edit}:Pick<ScreenProps,'state'|'go'> & {
+  item:Occurrence,today:string,edit:()=>void
+}) {
+  const active=state.exercises.some(e=>!e.archived && item.routine.exerciseIds.includes(e.id))
+  return <div className="planned-row">
+    <div><small>{item.inProgress?'In progress':item.date<today?'Missed':'Planned'} · {short(item.date)}</small>
+      <strong>{item.routine.name}</strong></div>
+    <div className="actions">
+      {item.inProgress ? <button className="text-link" onClick={()=>go('workout')}>Resume</button> : <>
+        {active && item.date===today && <button className="text-link" onClick={()=>go('workout',plannedStartId(item))}>Start</button>}
+        {!active && <button className="text-link" onClick={()=>go('routines',item.routine.id)}>Edit routine</button>}
+        <button className="text-link" onClick={edit}>Reschedule</button>
+      </>}
+    </div>
+  </div>
 }
 
 function CalendarDetails({state,start,end,date,view,day,close}:{

@@ -14,6 +14,7 @@ import type { Account } from './auth'
 import type { Social } from './socialTypes'
 import { startFavorite } from './repeatWorkout'
 import { useSessionStart } from './useSessionStart'
+import { occurrences, plannedStartId } from './routineSchedule'
 import './workoutShortcuts.css'
 
 const RepeatPicker = lazy(() => import('./RepeatPicker'))
@@ -32,6 +33,8 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const records=useMemo(()=>getAchievements(state).filter(item=>item.kind!=='first'),[state])
   const favorites=state.exercises.filter(e=>e.favorite && !e.archived)
   const draft=state.draft
+  const plans=useMemo(()=>occurrences(state,day,day),[state.routines,state.workouts,draft?.plan,day])
+  const planned=!draft && plans.find(item=>state.exercises.some(e=>!e.archived && item.routine.exerciseIds.includes(e.id)))
   const greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening'
   const name=state.settings.name?.split(' ')[0]
   return <div className="stack home">
@@ -42,11 +45,14 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
     <InstallHelp compact/>
     <div className="dash-grid">
       <div className="home-column">
-        <section className="training-hero">
-          <h2>{draft ? draft.name || 'Workout in progress' : 'Ready to train?'}</h2>
+        <section className="training-hero" aria-label={planned?'Today’s plan':undefined}>
+          {planned && <span className="plan-kicker">Today’s plan{plans.length>1?' · 1 of '+plans.length:''}</span>}
+          <h2>{draft ? draft.name || 'Workout in progress' : planned ? planned.routine.name : 'Ready to train?'}</h2>
           {draft && <p>{draft.entries.length} exercises · {draft.cardioEntries?.length || 0} cardio</p>}
           <div className="actions">
-            <button className="button primary" onClick={()=>go('workout')}>{draft?<ArrowRight/>:<Plus/>}{draft?'Resume workout':'Start workout'}</button>
+            <button className="button primary" onClick={()=>go('workout',planned?plannedStartId(planned):undefined)}>
+              {draft || planned?<ArrowRight/>:<Plus/>}{draft?'Resume workout':planned?'Start Workout':'Start workout'}</button>
+            {planned && <button className="button" onClick={()=>go('workout')}><Plus/>Blank workout</button>}
             <button className="button" onClick={()=>go('cardio')}><Activity/>Log cardio</button>
           </div>
           <button className="button home-repeat" onClick={()=>setChoosing(true)} disabled={busy} aria-haspopup="dialog">
@@ -69,7 +75,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
         </section>
       </div>
       <div className="home-column">
-        <WorkoutCalendar state={state} screen="home" go={go}/>
+        <WorkoutCalendar state={state} screen="home" go={go} save={props.save} notify={notify}/>
         <section className="card home-shortcuts" aria-label="Training shortcuts">
           <button onClick={()=>go('routines')}><FolderOpen size={18}/>Saved routines<small>{state.routines.length}</small><ChevronRight size={16}/></button>
           <button onClick={()=>go('challenges')}><Trophy size={18}/>Active challenges<small>{challenges.length}</small><ChevronRight size={16}/></button>

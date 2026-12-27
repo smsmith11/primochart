@@ -8,9 +8,9 @@ export const miniTutorials = {
     ['Organize your library','Select all the groups that fit. Use Create/Edit Groups for several exercises at once. Star your favorites in the library.']
   ]},
   routines:{label:'Routines', icon:FolderClosed, tone:'violet', blurb:'Create, edit and repeat a routine', steps:[
-    ['Save a training day','Choose New routine, give it a name and add the exercises you normally do together.'],
-    ['Set your exercise order','Drag the handles or use the arrows to put exercises in order. Save the routine to reuse that order next time.'],
-    ['Use it again','Start workout loads your saved list. Open the three-dot menu to edit or duplicate a routine without changing past workouts.']
+    ['Save a training day','Choose New routine, name it and add exercises. Set optional targets for sets, reps, weight and rest.'],
+    ['Set your exercise order','Drag the handles or use the arrows to put exercises in order. Choose Superset or circuit to group them into rounds.'],
+    ['Use it again','Save your routine and choose Schedule routine for a single date or a weekly plan. Start it from Home and check off each set you finish.']
   ]},
   history:{label:'History', icon:History, tone:'green', blurb:'Find and correct past workouts', steps:[
     ['Find a training day','History opens in Month view. Blue dots mark strength sessions and green dots mark cardio. Choose a date to narrow the list.'],

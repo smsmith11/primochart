@@ -1,4 +1,5 @@
 import { checkedZones, validBpm } from './src/heartRate.js';
+import { validPlan, validSchedules } from './src/routineSchedule.ts';
 
 export const MEASUREMENTS = {
   weight: { label: 'Weight' },
@@ -385,6 +386,9 @@ function hasValue(raw) {
 }
 
 export function effortStarted(effort) {
+  // A target is a suggestion. Only a checkmark or an explicit entry makes
+  // it eligible for review, statistics, records and challenge scoring.
+  if (effort.planned && !effort.done) return false;
   return Object.values(effort.values).some(hasValue) || (hasText(effort.count) && Number(effort.count) !== 1);
 }
 
@@ -466,7 +470,8 @@ export function makeWorkout(draft, exercises) {
   if (!validDate(date)) throw new Error('Enter a valid workout date.');
   return {
     id: draft.id, name: draft.name.trim() || 'Workout', date, notes: notes.join('\n\n'),
-    routineId: draft.routineId ?? null, recordedAt: new Date().toISOString(), entries
+    routineId: draft.routineId ?? null, recordedAt: new Date().toISOString(), entries,
+    ...(draft.plan ? { plan: { ...draft.plan } } : {})
   };
 }
 
@@ -748,8 +753,46 @@ function validateSavedEntry(entry, exerciseIds) {
   ), 'The backup contains an invalid representative effort.');
 }
 
-function validateDraft(draft, exerciseIds, routineIds) {
+// Membership is stored by exercise ID so a reordered routine never assigns
+// the previous exercise's targets to the new occupant of its position.
+export function validateRoutinePlan(routine, exercises) {
+  const catalog = new Map(exercises.map(item => [item.id, item]));
+  const { exerciseIds, targets = [], blocks = [] } = routine;
+  requireBackup(Array.isArray(targets) && Array.isArray(blocks));
+  const seen = new Set();
+  for (const target of targets) {
+    requireBackup(record(target) && exerciseIds.includes(target.exerciseId) && !seen.has(target.exerciseId));
+    seen.add(target.exerciseId);
+    const exercise = catalog.get(target.exerciseId);
+    requireBackup(exercise);
+    const { sets, reps, weight, restSeconds } = target;
+    if (sets !== undefined) requireBackup(Number.isInteger(sets) && sets >= 1 && sets <= 50, 'Use 1–50 sets per exercise.');
+    if (reps !== undefined) requireBackup(exercise.measures.includes('reps') && Number.isInteger(reps) &&
+      reps >= 1 && reps <= 99999, 'Enter 1–99,999 whole reps.');
+    if (weight !== undefined) {
+      requireBackup(record(weight) && MASS.includes(weight.key) && exercise.measures.includes(weight.key)
+        && text(weight.quantity) && MASS_UNITS.includes(weight.unit), 'Check the weight and its unit.');
+      typedValue(weight.key, weight, exercise);
+    }
+    if (restSeconds !== undefined) requireBackup(Number.isInteger(restSeconds) && restSeconds >= 5 &&
+      restSeconds <= 3600, 'Use 5–3,600 seconds for rest.');
+  }
+  const grouped = new Set();
+  for (const block of blocks) {
+    requireBackup(record(block) && ['superset','circuit'].includes(block.kind) && Array.isArray(block.exerciseIds));
+    const members = block.exerciseIds;
+    const start = exerciseIds.indexOf(members[0]);
+    requireBackup(start >= 0 && members.length >= 2 && (block.kind !== 'superset' || members.length === 2)
+      && members.every((id, index) => id === exerciseIds[start + index] && !grouped.has(id)),
+    'Keep the exercises in each superset or circuit together.');
+    members.forEach(id => grouped.add(id));
+  }
+}
+
+function validateDraft(draft, exercises, routineIds) {
+  const exerciseIds = exercises.map(item => item.id);
   requireBackup(record(draft) && isId(draft.id) && text(draft.name) && text(draft.notes)
+    && validPlan(draft.plan)
     && (draft.repeatSourceId == null || isId(draft.repeatSourceId))
     && (!draft.date || validDate(draft.date)) && (draft.routineId == null || routineIds.includes(draft.routineId))
     && optionalTimestamp(draft.startedAt) && optionalFlag(draft.dateExplicit)
@@ -762,12 +805,21 @@ function validateDraft(draft, exerciseIds, routineIds) {
     && (draft.plannedCardioIds == null || listed(draft.plannedCardioIds, CARDIO_ACTIVITIES.map(item => item.id))));
   checkedIds(draft.entries);
   requireBackup(distinct(draft.entries.map(entry => entry.exerciseId)));
+  if (draft.blocks !== undefined || draft.entries.some(entry => entry.target !== undefined)) {
+    validateRoutinePlan({
+      exerciseIds: draft.entries.map(entry => entry.exerciseId), blocks: draft.blocks,
+      targets: draft.entries.filter(entry => entry.target !== undefined).map(entry => {
+        requireBackup(entry.target?.exerciseId === entry.exerciseId);
+        return entry.target;
+      })
+    }, exercises);
+  }
   for (const entry of draft.entries) {
     requireBackup(exerciseIds.includes(entry.exerciseId) && text(entry.notes) && optionalFlag(entry.review));
     const effortIds = checkedIds(entry.efforts);
     requireBackup(entry.selectedEffortId == null || effortIds.includes(entry.selectedEffortId));
     for (const effort of entry.efforts) {
-      requireBackup(optionalFlag(effort.done) && (effort.count == null || inputValue(effort.count))
+      requireBackup(optionalFlag(effort.done) && optionalFlag(effort.planned) && (effort.count == null || inputValue(effort.count))
         && (effort.timeParts == null || (Array.isArray(effort.timeParts)
           && effort.timeParts.length === 3 && effort.timeParts.every(inputValue))));
       requireBackup(record(effort.values));
@@ -790,7 +842,7 @@ export function withValidatedDraft(state, draft) {
   const next = draft == null ? draft : copy(draft);
   if (next != null) {
     if (next.id !== state.draft?.id) requireBackup(!state.workouts.some(workout => workout.id === next.id));
-    validateDraft(next, state.exercises.map(item => item.id), state.routines.map(item => item.id));
+    validateDraft(next, state.exercises, state.routines.map(item => item.id));
   }
   return { ...state, draft: next };
 }
@@ -842,11 +894,17 @@ function validateState(state) {
     && (routine.folder == null || text(routine.folder))
     && listed(routine.exerciseIds, exerciseIds) && distinct(routine.exerciseIds)));
   requireBackup(distinct(state.routines.map(routine => routine.name.trim().toLocaleLowerCase())));
+  for (const routine of state.routines) {
+    validateRoutinePlan(routine, state.exercises);
+    requireBackup(validSchedules(routine.schedules), 'Check the workout schedule in this backup.');
+  }
+  requireBackup(distinct(state.routines.flatMap(r => (r.schedules ?? []).map(rule => rule.id))));
   const workoutIds = checkedIds(state.workouts);
   validateCardio(state.cardio, workoutIds);
   const linkedWorkoutIds = new Set(state.cardio.map(item => item.workoutId));
   for (const workout of state.workouts) {
-    requireBackup(validDate(workout.date) && text(workout.name) && hasText(workout.name) && text(workout.notes));
+    requireBackup(validDate(workout.date) && text(workout.name) && hasText(workout.name) && text(workout.notes)
+      && validPlan(workout.plan));
     requireBackup(optionalTimestamp(workout.recordedAt)
       && (workout.order == null || (Number.isSafeInteger(workout.order) && workout.order >= 0))
       && (workout.duration == null || (Number.isSafeInteger(workout.duration) && workout.duration >= 0)));
@@ -860,7 +918,7 @@ function validateState(state) {
     && (event.exerciseId == null || exerciseIds.includes(event.exerciseId))));
   if (state.draft != null) {
     requireBackup(!workoutIds.includes(state.draft.id));
-    validateDraft(state.draft, exerciseIds, routineIds);
+    validateDraft(state.draft, state.exercises, routineIds);
   }
   return state;
 }
