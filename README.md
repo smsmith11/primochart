@@ -154,7 +154,15 @@ Select two tracked exercises and choose weight, reps, volume or assistance. The 
 
 Select a record to see its date, the workout and previous bests. Ties retain the original date. A volume record uses one session, while weekly volume includes every completed set across that week. Four sets of 25 reps at 60 lb contribute 6,000 lb. Assisted lifts use assistance and reps instead of volume.
 
-Open **Training summary** below the dashboard to compare periods. The searchable exercise and cardio charts still show detailed sessions and existing comparisons by training phase and load.
+### Training insights
+
+In **Progress → Training insights**, select **Weekly** or **Monthly**. The report follows the selected calendar date. The arrows move both together. A completed period compares with the entire preceding week or month. An unfinished period compares days through today with the same number of days in the preceding period, capped at its end. Drafts, planned sets and future sessions are excluded.
+
+- **Exercise trends** compares each exercise’s latest result in the report with its preceding tracked session, even when that session falls before the report. The comparison uses the set selected for progress in the current tracking phase. Multiple changed measurements stay neutral. The same result on at least three consecutive training dates for that exercise flags a possible plateau. Logging twice in one day adds only one date.
+- **Group frequency** uses current strength exercise memberships, including custom groups. Each group gets one day per training date and all its completed sets. Groups can overlap. A gap appears after 14 days without training a previously active group if another group was trained during that time. Breaks reset these signals.
+- **Show progression ideas** is off by default. The preference syncs with the private log. Ideas appear for eligible exercises in the current report and on individual charts. They leave routine targets and workout entries untouched. LiftFolio calculates insights on the device from the signed-in log.
+
+Open **Training summary** below the dashboard to compare custom periods. The searchable exercise and cardio charts still show detailed sessions and existing comparisons by training phase and load.
 
 ## Recover interrupted workouts
 

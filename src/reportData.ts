@@ -284,6 +284,26 @@ export function periodSummary(state:Log, start:string, end:string) {
   };
 }
 
+export type InsightPeriod = 'Weekly' | 'Monthly';
+
+// A partial period compares the same number of elapsed calendar days. Once
+// closed, a month compares with the whole previous month, including leap days.
+export function trainingReport(state:Log, anchor:string, asOf:string, period:InsightPeriod) {
+  const monthly = period === 'Monthly';
+  const start = monthly ? anchor.slice(0,7)+'-01' : weekStart(anchor);
+  const lastDay = new Date(start + 'T12:00:00Z');
+  if (monthly) lastDay.setUTCMonth(lastDay.getUTCMonth()+1,0);
+  else lastDay.setUTCDate(lastDay.getUTCDate()+6);
+  const finish = lastDay.toISOString().slice(0,10);
+  if (start>asOf) return {start,finish,current:null,previous:null};
+  const through = finish<asOf ? finish : asOf;
+  const priorEnd = offsetDay(start,-1);
+  const priorStart = monthly ? priorEnd.slice(0,7)+'-01' : offsetDay(start,-7);
+  const matchedEnd = offsetDay(priorStart,numberOfDays(start,through)-1);
+  const previous = periodSummary(state,priorStart,through===finish || matchedEnd>priorEnd ? priorEnd : matchedEnd);
+  return {start,finish,current:periodSummary(state,start,through),previous};
+}
+
 export function correctEntry(workout:any, input:any, definition:any) {
   // Retain the historical units, tracking mode and comparison phase during corrections.
   const exercise = {...definition, measures:input.measures, configurationId:input.configurationId,

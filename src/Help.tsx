@@ -132,6 +132,12 @@ export function Help() {
       <p>In Health on iPhone, tap your profile picture and Export All Health Data. Save the export to Files. In LiftFolio, open Progress → Daily activity, select a day and add or edit totals. Choose export.zip or export.xml, choose a single source, review the totals and save. A daily total replaces the matching number from cardio for that date. It does not create a workout or affect challenges.</p>
       <p>To import heart rate for one activity, set the cardio date, choose Heart rate zones → Import and pick the export. Select your workout’s start and end on that day. LiftFolio counts only gaps of 30 seconds or less between readings. Use your watch’s zone totals if the readings are too far apart.</p>
     </details>
+    <details><summary>Read your training insights</summary>
+      <p>In <strong>Progress → Training insights</strong>, choose <strong>Weekly</strong> or <strong>Monthly</strong>. The arrows move the calendar and report together. In the current period, totals include only completed sessions through today.</p>
+      <p><strong>Exercise trends</strong> compares the set used for progress with the previous workout for that exercise. Select the exercise to see its chart and open either of the last two workouts. Three or more training days with the same result may indicate a plateau. That can also be intentional.</p>
+      <p><strong>Group frequency</strong> counts distinct training days and completed sets using your current strength groups. A 14-day gap appears only for a group you’ve trained before while another group has been active. Changing an exercise’s groups updates past totals too.</p>
+      <p>Turn on <strong>Show progression ideas</strong> for optional next steps. This preference syncs with your account. You always choose your own weight and assistance.</p>
+    </details>
     <details><summary>Set weekly goals</summary>
       <p>On Progress, select <strong>Edit goals</strong> to set weekly targets for workouts, sets and cardio minutes. Save goals applies your targets to every week. Use the arrows to check previous weeks.</p>
       <p>Weeks start on Monday. A workout with attached cardio counts once. Its cardio time still counts toward your goal.</p>

@@ -14,6 +14,7 @@ import {useCalendar} from './CalendarProvider';
 import {DailyActivity} from './DailyActivity';
 import {ExerciseComparison} from './ExerciseComparison';
 import {PersonalRecords} from './PersonalRecords';
+import {LatestComparison, TrainingInsights} from './TrainingInsights';
 import {progressLifts, type ProgressMetric} from './progressData';
 import './progressDashboard.css';
 import type {Log,ScreenProps} from './types';
@@ -98,6 +99,7 @@ export function ProgressDashboard(props:ScreenProps) {
       </div>
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
       <PersonalRecords lifts={lifts} today={end} unit={unit} compare={compare}/>
+      <TrainingInsights state={state} save={props.save} go={go}/>
     </div>
     <DailyActivity state={state} save={props.save}/>
     <details className="progress-summary">
@@ -227,6 +229,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
         !allSeries[0].points.length ? <p className="report-empty">{activity ? 'No measurements recorded yet.' : 'No completed efforts in this training phase yet.'}</p> :
         plots.map(pair => <ReportChart key={pair.map(s=>s.key).join('/')} series={pair} bars={config.bars} open={record=>go('history',record)} />)}
     </section>}
+    {exercise?.tracking && <LatestComparison state={state} exerciseId={exercise.id} go={go}/>}
     {exercise?.tracking && <ExerciseRecords state={state} exercise={exercise} go={go}/>}
     <section className="card">
       <h2>Recorded sessions</h2>
