@@ -1,5 +1,12 @@
 export type Profile = {uid:string, name:string, handle:string, discoverable:boolean}
-export type Contact = {uid:string, name:string, handle:string, status:'sent'|'received'|'friends'|'blocked'}
+export type FeedPost = {
+  id:string, at:number, date:string, kind:'workout'|'cardio',
+  sets:number, minutes:number, cheer:''|'strong'|'clap'|'heart'
+}
+export type Contact = {
+  uid:string, name:string, handle:string, status:'sent'|'received'|'friends'|'blocked',
+  shared?:FeedPost[], received?:FeedPost[]
+}
 export type Metric = 'volume'|'days'|'reps'|'cardio'|'steps'|'heartRate'
 export type ChallengeInput = {
   title:string
@@ -28,7 +35,7 @@ export type Social = {
   saveProfile:(value:Omit<Profile,'uid'>)=>Promise<void>
   lookup:(handle:string)=>Promise<Profile|null>
   connect:(uid:string,action:'send'|'accept'|'decline'|'cancel'|'remove'|'block'|'unblock')=>Promise<void>
-  create:(input:ChallengeInput)=>Promise<string>
+  create:(input:ChallengeInput,id?:string)=>Promise<string>
   respond:(id:string,action:'join'|'decline'|'leave')=>Promise<void>
   edit:(id:string,changes:{title:string,target:number,end:string})=>Promise<void>
   finish:(id:string,status:'ended'|'cancelled')=>Promise<void>

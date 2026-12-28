@@ -9,6 +9,8 @@ import { Confirm } from './TrainingControls'
 import { FeatureTip } from './FeatureTip'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
+import { LifetimeStats, RepeatOptions, SeriesReview } from './ChallengeSeries'
+import { roundSchedule, type Frequency } from './challengeSeriesData'
 import { defaultRates, heartPoints, validRates, zoneLabels } from './heartRate.js'
 import type { Challenge, ChallengeInput, Member, Metric, Social } from './socialTypes'
 import type { Log } from './types'
@@ -37,6 +39,12 @@ const format = (value: number) => value.toLocaleString(undefined, {maximumFracti
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 const dateRange = (c: Rules) => shortDate(c.start) + ' – ' + shortDate(c.end)
 const active = (c: Challenge) => c.status === 'active' && c.end >= today()
+// Keep live rounds in view ahead of scheduled ones, with the next start first.
+function byStart(challenges:Challenge[]) {
+  const day = today()
+  return challenges.sort((a,b) => a.start>day && b.start>day ? a.start.localeCompare(b.start)
+    : Number(a.start>day)-Number(b.start>day))
+}
 const phase = (c: Challenge) => c.status === 'cancelled' ? 'Cancelled' : !active(c) ? 'Ended'
   : c.start > today() ? 'Scheduled' : 'Active'
 const memberFor = (c: Challenge, uid: string) => c.members.find(m => m.uid === uid)
@@ -100,10 +108,10 @@ function HeartScoring({ rates, change }: { rates: number[], change?: (rates:numb
   </section>
 }
 
-function ChallengeRules({ rules: c }: { rules: Rules }) {
+function ChallengeRules({ rules: c, showDates=true }: { rules: Rules, showDates?:boolean }) {
   return <div className="challenge-rules">
     <strong>{modes[c.mode].name} · {metricLabels[c.metric]}</strong>
-    <p>{dateRange(c)}</p>
+    {showDates && <p>{dateRange(c)}</p>}
     <p>{goalLabel(c)} · {format(c.target)} {units[c.metric]}</p>
     {c.mode === 'duel' && <p>{c.teams.join(' vs. ')} · {c.method === 'average'
       ? 'Average score of joined teammates, including zero scores' : 'Sum of teammates’ scores'}</p>}
@@ -127,7 +135,7 @@ function ChallengeLink({ c, open, uid }: { c: Challenge, open: Links['open'], ui
 
 export function ActiveChallenges({ social, open }: Links) {
   if (!social.profile) return null
-  const current = social.challenges.filter(active)
+  const current = byStart(social.challenges.filter(active))
   const joined = current.filter(c => memberFor(c, social.uid)?.status === 'joined')
   const invites = current.filter(c => memberFor(c, social.uid)?.status === 'invited')
   return <section className="card">
@@ -162,8 +170,8 @@ export function Challenges(props: Props) {
   }
   const mine = social.challenges.filter(c => memberFor(c, social.uid))
   const groups = {
-    Active: mine.filter(c => active(c) && memberFor(c, social.uid)?.status === 'joined'),
-    Invitations: mine.filter(c => active(c) && memberFor(c, social.uid)?.status === 'invited'),
+    Active: byStart(mine.filter(c => active(c) && memberFor(c, social.uid)?.status === 'joined')),
+    Invitations: byStart(mine.filter(c => active(c) && memberFor(c, social.uid)?.status === 'invited')),
     History: mine.filter(c => !active(c) && memberFor(c, social.uid)?.status === 'joined'),
   }
   const empty = {
@@ -184,6 +192,7 @@ export function Challenges(props: Props) {
           {key}{key === 'Invitations' && !!groups[key].length && <span className="challenge-badge">{groups[key].length}</span>}
         </button>)}
     </div>
+    {tab==='History' && <LifetimeStats challenges={groups.History} uid={social.uid}/>}
     <section className="card train-list" aria-label={tab}>
       {groups[tab].map(c => <ChallengeLink key={c.id} c={c} open={open} uid={social.uid}/>)}
       {!groups[tab].length && <p className="muted">{empty[tab]}</p>}
@@ -250,6 +259,10 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
   const [rates,setRates] = useState<number[]>(() => [...(previous?.rates ?? defaultRates)])
   const [error,setError] = useState('')
   const [review,setReview] = useState(false)
+  const [frequency,setFrequency] = useState<Frequency>('once')
+  const [count,setCount] = useState(3)
+  const repeating = frequency!=='once'
+  const schedule = roundSchedule(draft,frequency,count)
   const contacts = friendsOnly(social)
   const duel = draft.mode === 'duel'
   const { teams, players, metric } = draft
@@ -263,6 +276,8 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!input.title) return setError('Enter a challenge name.')
+    if (repeating && input.title.length>54) return setError('Use up to 54 characters to leave room for round numbers.')
+    if (schedule.problem) return setError(schedule.problem)
     if (metric === 'heartRate' && !validRates(rates)) return setError('Check the points per minute for each heart rate zone.')
     if (players.length < 2) return setError('Choose at least one friend to invite.')
     if (players.some(p => !nameFor(p.uid))) return setError('Your friends list changed. Please reopen the builder.')
@@ -272,6 +287,11 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
       return setError('Assign at least one person to each team.')
     setReview(true)
   }
+  const reviewedRules = review && <>
+    <ChallengeRules rules={input} showDates={!repeating}/>
+    <div>{players.map(p => <p key={p.uid}>{nameFor(p.uid)}{duel && ' · ' + input.teams[p.team]}</p>)}</div>
+    <Sharing/>
+  </>
   return <div className="stack challenges">
     <Back back={back}/>
     <h1>{previous ? 'Rematch' : 'New challenge'}</h1>
@@ -302,7 +322,12 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
               max={draft.start ? offsetDay(draft.start,89) : undefined} value={draft.end}
               onChange={e => update({end:e.target.value})}/></label>
           </div>
-          <small>Choose up to 90 days, including the start and end dates.</small>
+          <small>{!repeating?'Choose up to 90 days, including the start and end dates.':
+            frequency==='weekly'?'Choose up to seven days for the first round.':
+            'Choose dates for the first round. Short months can adjust later dates.'}</small>
+          <RepeatOptions frequency={frequency} count={count} {...schedule} change={(next,value)=>{
+            setFrequency(next);setCount(value);setError('')
+          }}/>
           <label>What counts<select value={metric} onChange={e => {
             const metric = e.target.value as Metric
             update({ metric, target:defaultGoals[metric], exercises:[] })
@@ -349,17 +374,17 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
           </div>
           {!contacts.length && <><p className="muted">Add a friend to start a challenge.</p>
             <button type="button" className="button" onClick={friends}><Users/>Find friends</button></>}
-          {error && <p className="problem" role="alert">{error}</p>}
+          {error && (!repeating || error!==schedule.problem) && <p className="problem" role="alert">{error}</p>}
           <button type="submit" className="button primary">Review challenge<ChevronRight/></button>
         </section>
       </div>
     </form>
-    {review && <Confirm title="Review challenge" action="Create challenge" danger={false} cancelLabel="Back"
+    {review && repeating && <SeriesReview social={social} input={input} rounds={schedule.rounds}
+      open={open} back={()=>setReview(false)}>{reviewedRules}</SeriesReview>}
+    {review && !repeating && <Confirm title="Review challenge" action="Create challenge" danger={false} cancelLabel="Back"
       close={() => setReview(false)} accept={async () => open(await social.create(input))}>
       <h3>{input.title}</h3>
-      <ChallengeRules rules={input}/>
-      <div>{players.map(p => <p key={p.uid}>{nameFor(p.uid)}{duel && ' · ' + input.teams[p.team]}</p>)}</div>
-      <Sharing/>
+      {reviewedRules}
     </Confirm>}
   </div>
 }

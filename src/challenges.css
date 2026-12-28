@@ -62,6 +62,22 @@
   overflow-wrap: anywhere;
 }
 .challenge-rank { display: inline-block; min-width: 34px; }
+.challenge-repeat { display:grid; gap:8px; min-width:0; }
+.challenge-repeat ol,.challenge-repeat ul {
+  margin:0; padding:10px 14px 10px 32px; border-radius:12px;
+  font-size:.86rem; line-height:1.65; background:var(--tint);
+}
+.challenge-repeat ul { list-style:none; padding-left:14px; }
+.challenge-repeat ul li+li { border-top:1px solid var(--border); padding-top:8px; margin-top:8px; }
+.challenge-repeat ul small { display:block; }
+.challenge-series-review { overflow-wrap:anywhere; }
+.challenge-lifetime h2 svg,.challenge-repeat h3 svg { color:var(--brand); }
+.challenge-lifetime dl {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:15px 0 10px;
+}
+.challenge-lifetime dl>div { background:var(--tint); border-radius:12px; padding:12px; }
+.challenge-lifetime dt { color:var(--muted); font-size:.8rem; }
+.challenge-lifetime dd { font-size:1.45rem; font-weight:700; margin:0; font-variant-numeric:tabular-nums; }
 .challenge-scoring { display: grid; gap: 10px; min-width: 0; container-type: inline-size; }
 .challenge-scoring h3 svg { color: var(--danger); }
 .challenge-rates { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
@@ -160,6 +176,7 @@
   .challenge-modes button { padding: 12px; gap: 4px; }
 }
 @media (max-width: 580px) {
+  .challenge-lifetime dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .challenges .train-segment { justify-self: stretch; }
   .challenges .train-segment button { flex: 1 0 auto; min-width: 0; padding-inline: 6px; }
   .challenge-grid .card { padding: 15px; }

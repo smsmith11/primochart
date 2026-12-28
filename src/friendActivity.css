@@ -1,0 +1,23 @@
+.friend-activity>.row,.friend-activity article>.row {flex-wrap:wrap}
+.friend-activity article{display:grid;gap:10px;padding:14px 0;overflow-wrap:anywhere}
+.friend-activity article+article{border-top:1px solid var(--border)}
+.friend-activity article:last-child{padding-bottom:0}
+.friend-activity .muted{font-size:.875rem}
+.friend-activity .text-link{min-height:44px}
+.feed-tabs,.feed-reactions{display:flex;flex-wrap:wrap;gap:5px}
+.feed-tabs{margin:14px 0 9px;background:var(--bg);padding:3px;border-radius:11px}
+.feed-tabs button,.feed-reactions button{min-height:44px;color:var(--muted);font-size:.82rem;font-weight:600;border-radius:9px}
+.feed-tabs button{flex:1 1 105px}
+.feed-tabs button[aria-pressed=true]{background:var(--panel);box-shadow:var(--shadow);color:var(--brand)}
+.feed-reactions button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;border:1px solid var(--border)}
+.feed-reactions button[aria-pressed=true]{color:var(--brand);background:var(--tint);border-color:var(--brand)}
+.feed-cheer{color:var(--brand);font-weight:600}
+.feed-label{display:flex;gap:10px;align-items:center;font-size:.9rem}
+.feed-label svg{color:var(--brand);width:20px}
+.feed-label small{display:block}
+.feed-picker{margin:0;padding:0;border:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+.feed-picker select{max-width:100%;text-overflow:ellipsis}
+.feed-preview{padding:12px 14px;border-radius:12px;background:var(--bg);display:grid;gap:6px}
+.feed-people{margin:0;min-width:0;padding:6px 12px;border:1px solid var(--border);border-radius:10px}
+.feed-people legend{font-weight:600;font-size:.9rem}
+.feed-people .check{min-height:44px;overflow-wrap:anywhere}

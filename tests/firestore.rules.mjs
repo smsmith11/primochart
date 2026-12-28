@@ -192,6 +192,73 @@ test('requests require matching records and only the recipient may accept', asyn
   await assertFails(getDoc(playerRef(recipient, a)))
 })
 
+test('friends may exchange only paired, reviewed summaries and recipient reactions', async () => {
+  const a = playerId(), b = playerId(), c = playerId()
+  const author = await createPlayer(a)
+  const friend = await createPlayer(b)
+  const outsider = await createPlayer(c)
+  const post = {id:'1'.repeat(32), date:'2026-12-03', at:Date.now(), kind:'workout', sets:4, minutes:0, cheer:''}
+  const exchange = (db, shared, received=shared)=>{
+    const batch=writeBatch(db)
+    batch.update(contactRef(db,a,b),{shared})
+    batch.update(contactRef(db,b,a),{received})
+    return batch.commit()
+  }
+  await assertSucceeds(setPair(author,a,b,'sent','received'))
+  await assertFails(exchange(author,[post]))
+  await assertSucceeds(setPair(friend,b,a,'friends','friends'))
+  await assertFails(exchange(outsider,[post]))
+  await assertFails(exchange(signedIn(a,false),[post]))
+  await assertFails(setDoc(contactRef(author,a,b),{shared:[post]},{merge:true}))
+  await assertFails(exchange(author,[post],[]))
+  await assertFails(exchange(friend,[post]))
+  for (const extra of [{notes:'private'}, {weight:225}, {kind:'photo'}, {cheer:'heart'}, {sets:-1}, {id:'log-id'}]) {
+    await assertFails(exchange(author,[{...post,...extra}]))
+  }
+  await assertSucceeds(exchange(author,[post]))
+  await assertFails(getDoc(contactRef(friend,a,b)))
+  await assertFails(getDoc(contactRef(outsider,b,a)))
+  await assertFails(exchange(friend,[{...post,sets:50}]))
+  await assertFails(exchange(friend,[{...post,cheer:'custom'}]))
+  await assertFails(exchange(author,[{...post,cheer:'strong'}]))
+  await assertFails(exchange(friend,[]))
+  const cheered={...post,cheer:'heart'}
+  await assertSucceeds(exchange(friend,[cheered]))
+  assert.deepEqual((await getDoc(contactRef(author,a,b))).get('shared'),[cheered])
+  await assertSucceeds(exchange(friend,[post]))
+  let list=[post]
+  for (let i=2;i<=6;i++) {
+    list=[{...post,id:String(i).repeat(32)},...list].slice(0,5)
+    await assertSucceeds(exchange(author,list))
+  }
+  await assertFails(exchange(author,[post,...list]))
+  await assertSucceeds(exchange(friend,list.map((p,i)=>i===4?{...p,cheer:'clap'}:p)))
+  await assertSucceeds(exchange(author,list.slice(0,4)))
+  await assertSucceeds(exchange(author,[]))
+  await assertSucceeds(exchange(author,[post]))
+  await assertSucceeds(setPair(friend,b,a,'blocked',null))
+  await assertFails(exchange(author,[post]))
+  assert.deepEqual((await getDoc(contactRef(friend,b,a))).data(),{status:'blocked'})
+  await assertSucceeds(deleteDoc(contactRef(friend,b,a)))
+  await assertSucceeds(setPair(author,a,b,'sent','received'))
+  await assertSucceeds(setPair(friend,b,a,'friends','friends'))
+  assert.deepEqual((await getDoc(contactRef(friend,b,a))).data(),{status:'friends'})
+})
+
+test('a single summary can reach four selected friends atomically', async () => {
+  const a=playerId(), owner=await createPlayer(a)
+  const shared=[{id:'b'.repeat(32),date:'2026-11-01',at:Date.now(),kind:'cardio',sets:0,minutes:10,cheer:''}]
+  const batch=writeBatch(owner)
+  for (let i=0;i<4;i++) {
+    const b=playerId(), friend=await createPlayer(b)
+    await assertSucceeds(setPair(owner,a,b,'sent','received'))
+    await assertSucceeds(setPair(friend,b,a,'friends','friends'))
+    batch.update(contactRef(owner,a,b),{shared})
+    batch.update(contactRef(owner,b,a),{received:shared})
+  }
+  await assertSucceeds(batch.commit())
+})
+
 test('either party can withdraw a request, but only the blocker can remove a block', async () => {
   const a = playerId(), b = playerId()
   const first = await createPlayer(a)

@@ -88,8 +88,8 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
         tx.delete(peer)
       }
     }),'Couldn’t change this connection. Check the latest request and try again.'),
-    create: ({players,start,end,...settings}) => perform(async () => {
-      const ref = doc(collection(db,'socialChallenges'))
+    create: ({players,start,end,...settings},id) => perform(async () => {
+      const ref = id ? room(db,id) : doc(collection(db,'socialChallenges'))
       const batch = writeBatch(db)
       batch.set(ref,{...settings,owner:uid,start:dayIndex(start),end:dayIndex(end),status:'active'})
       batch.set(roster(db,ref.id),{players:players.map(p=>p.uid),removed:''})

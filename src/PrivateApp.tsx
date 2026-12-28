@@ -6,6 +6,7 @@ import {ArrowLeft, ChartNoAxesCombined, CircleCheck, CircleHelp, Clock3, Dumbbel
 import {exportLog, RepairLog} from './Data'
 import {useLog} from './useLog'
 import {useSocial} from './useSocial'
+import {ChallengeNotifications} from './ChallengeNotifications'
 import {Shortcuts, shortcuts} from './Shortcuts'
 import {PageTitle, TipContext} from './PageTitle'
 import {useTutorial} from './Tutorial'
@@ -198,6 +199,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
         <div className="toolbar-links">
           <button className="mobile-logo" {...logoProps}><Brand/></button>
           {status}
+          <ChallengeNotifications social={social} go={go}/>
           <Shortcuts tab={tab} go={go}/>
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
@@ -228,7 +230,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
               {social.error ? <section className="card stack"><p className="problem" role="alert">{social.error}</p>
                 <button className="button" onClick={social.retry}>Retry</button></section>
               : social.loading ? <p role="status">Loading profile…</p> : <SocialSetup social={social}/>}
-            </div> : tab==='friends' ? <Friends social={social} back={back} challenges={()=>go('challenges')}/>
+            </div> : tab==='friends' ? <Friends social={social} state={log} back={back} challenges={()=>go('challenges')}/>
             : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
                 open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')} cardio={()=>go('cardio')}/> :
           tab==='help'?tutorial.page:

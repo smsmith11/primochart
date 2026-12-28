@@ -6,6 +6,7 @@ import {EditWorkout, HistoryEditor} from './HistoryEditor'
 import {repeatPlan} from './repeatWorkout'
 import {shortDate} from './reportData'
 import {useSessionStart} from './useSessionStart'
+import {ShareTraining} from './ShareTraining'
 import type {ActionTarget, ScreenProps} from './types'
 import './reports.css'
 
@@ -55,6 +56,7 @@ export default function ItemActions({target,close,...props}:Props) {
         {!available && <small>Restore an exercise to start this {kind}.</small>}
         <button disabled={busy} onClick={()=>setMode('edit')}><Pencil/>Edit {kind}</button>
         {routine && <button onClick={()=>setMode('duplicate')}><Copy/>Duplicate routine</button>}
+        {kind!=='activity' && <ShareTraining kind={kind} item={item} state={state} disabled={busy}/>}
         <button disabled={busy} className="danger" onClick={()=>setMode('delete')}><Trash2/>Delete {kind}</button>
         {error && <p className="train-error" role="alert">{error}</p>}
       </>}
