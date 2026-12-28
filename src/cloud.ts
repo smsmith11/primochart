@@ -52,7 +52,7 @@ export function watchLog(
         }
         const parts = snapshot.docs.filter(item => item.id !== 'manifest')
           .map(item => [item.id, item.get('payload')] as const)
-        log = upgradeStarterGroups(await unpackLog(manifest, new Map(parts)))
+        log = upgradeStarterGroups(await unpackLog(manifest, new Map(parts), confirmed.get(uid)))
       }
       if (!visible() || current !== sequence || revision === lastSeen) return
       lastSeen = revision
@@ -127,6 +127,17 @@ export async function saveLog(uid: string, next: Log, expectedRevision: string, 
   const prepared = await prepareLogSave(next, previous)
   const { log, hashes } = prepared
   if (Object.keys(hashes).length > 450) throw failure('log/large')
+  // Typing and undoing a draft edit within the save window can leave every
+  // chunk identical. This has no mutation to send. A real change or explicit
+  // recovery action still checks the server revision inside the transaction.
+  if (!recoveryReason && previous?.revision && confirmed.get(uid) === previous &&
+      !prepared.parts.has('workouts-0')) {
+    const { writes, removals } = logChanges(previous.hashes, prepared)
+    if (!writes.size && !removals.length) {
+      active(uid)
+      return expectedRevision
+    }
+  }
   const writeId = crypto.randomUUID()
   ownWrites.add(writeId)
   let revision: string

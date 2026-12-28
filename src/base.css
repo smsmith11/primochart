@@ -43,7 +43,7 @@ input:not([type=checkbox],[type=radio],[type=file]),select,textarea {
   border:1px solid var(--border);background:var(--panel);font-size:1rem;font-weight:420;line-height:1.4;
 }
 input[type=date],input[type=time]{appearance:none;text-align:left}
-input::placeholder,textarea::placeholder{color:light-dark(#758298,#99a8bf)}
+input::placeholder,textarea::placeholder{color:light-dark(#5d6c82,#99a8bf);opacity:1}
 input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--action);flex-shrink:0}
 textarea{resize:vertical}
 label.check{display:flex;align-items:center;gap:10px;min-height:38px}
@@ -126,7 +126,7 @@ body:has(dialog[open]){overflow:hidden}
 .input-icon input:not([type=checkbox],[type=radio],[type=file]){
   border-color:light-dark(#cdd6e3,#435069);min-height:51px;border-radius:11px;padding:12px 42px 12px 44px;color:var(--ink);box-shadow:0 1px 3px #0b264406;
 }
-.input-icon input:focus-visible{outline:3px solid #2563eb23;border-color:var(--action);outline-offset:0}
+.input-icon input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .access-form .forgot{justify-self:end;margin-top:-16px;margin-bottom:-6px}
 .access-form .button,.google-button{min-height:51px;width:100%;font-size:1rem;gap:10px}
 .or-rule,.access-switch{color:var(--muted);text-align:center;font-size:.94rem}

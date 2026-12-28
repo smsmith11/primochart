@@ -2,9 +2,9 @@ import {PageTitle} from './PageTitle'
 import {useEffect, useMemo, useState} from 'react';
 import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
-import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, progressFor, today} from '../domain.js';
+import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, today} from '../domain.js';
 import {
-  cardioSeries, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, measurementLabel,
+  cardioSeries, createExerciseProgress, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, measurementLabel,
   numberOfDays, offsetDay, periodSummary, shortDate, showEffort, weekStart, type HistoryRow,
 } from './reportData';
 import {ReportChart} from './ReportChart';
@@ -39,8 +39,10 @@ function Summary({state}:{state:Log}) {
     period === 'Week' ? offsetDay(first,-7) : offsetDay(first,-numberOfDays(first,last)));
   const priorLimit = valid && previousStart && offsetDay(previousStart,numberOfDays(first,last)-1);
   const previousEnd = priorLimit && (priorLimit < first ? priorLimit : offsetDay(first,-1));
-  const recent = valid && periodSummary(state,first,last);
-  const prior = previousStart && previousEnd && periodSummary(state,previousStart,previousEnd);
+  const recent = useMemo(() => valid && periodSummary(state,first,last),
+    [state.workouts,state.cardio,state.settings.distanceUnit,valid,first,last]);
+  const prior = useMemo(() => previousStart && previousEnd && periodSummary(state,previousStart,previousEnd),
+    [state.workouts,state.cardio,state.settings.distanceUnit,previousStart,previousEnd]);
   const unit = state.settings.distanceUnit === 'km' ? 'km' : 'mi';
   const stats = recent && prior && [
     ['Workouts',recent.sessions,prior.sessions],
@@ -82,8 +84,14 @@ export function ProgressDashboard(props:ScreenProps) {
   const [request,compare] = useState<{id:string,metric:ProgressMetric}>();
   const [view,setView] = useVisitState<string>('progressFilter','All');
   const [search,setSearch] = useVisitState<string>('progressSearch','');
-  const activityCodes = new Set(state.cardio.map((item:any) => item.activityId));
-  const logged = new Set(state.workouts.flatMap((item:any) => item.entries.map((entry:any) => entry.exerciseId)));
+  const activityCodes = useMemo(() => new Set(state.cardio.map((item:any) => item.activityId)),[state.cardio]);
+  const logged = useMemo(() => {
+    const ids = new Set<string>();
+    for (const workout of state.workouts) {
+      for (const entry of workout.entries) ids.add(entry.exerciseId);
+    }
+    return ids;
+  },[state.workouts]);
   const exercises = state.exercises.filter((item:any) => item.tracking && (!item.archived || logged.has(item.id)));
   const links = [
     ...exercises.map((item:any) => ({id:item.id, name:item.name, favorite:item.favorite, cardio:false,
@@ -133,12 +141,13 @@ export function ProgressDashboard(props:ScreenProps) {
   </div>;
 }
 
-function ExerciseRecords({state, exercise, go}:Pick<ScreenProps,'state'|'go'> & {exercise:any}) {
+function ExerciseRecords({state, exercise, go,progress}:Pick<ScreenProps,'state'|'go'> &
+  {exercise:any, progress:ReturnType<typeof createExerciseProgress>}) {
   const achievements = useMemo(() => getAchievements({...state,exercises:[exercise]}),[state.workouts,exercise]);
-  const latest = progressFor(state,exercise.id,exercise.measures[0]).latest;
+  const latest = progress(exercise.measures[0]).latest;
   const canonical = exercise.measures.length === 2 && exercise.measures.includes('reps') &&
     exercise.measures.some((key:string) => ['weight','assistance'].includes(key));
-  const info = progressFor(state,exercise.id,canonical ? 'reps' : exercise.measures[0]);
+  const info = progress(canonical ? 'reps' : exercise.measures[0]);
   const breaks = state.breaks.filter((event:any) => !event.exerciseId || event.exerciseId === exercise.id)
     .sort((a:any,b:any) => b.date.localeCompare(a.date));
   return <>
@@ -153,7 +162,7 @@ function ExerciseRecords({state, exercise, go}:Pick<ScreenProps,'state'|'go'> & 
     {achievements.length > 0 && <section className="card">
       <h2>Comparable bests</h2>
       {achievements.map(record => {
-        const current = progressFor(state,exercise.id,record.measure);
+        const current = progress(record.measure);
         const phaseBest = current.phaseBest;
         return <button key={record.measure} className="report-data-row" onClick={()=>go('history',record.workoutId)}>
           <span><strong>{[measurementLabel(record.measure),record.context].filter(Boolean).join(' · ')}</strong>
@@ -177,6 +186,7 @@ type DetailProps = ScreenProps & {options?:ChartOptions, onOptions:(options:Char
 
 export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:DetailProps) {
   const exercise = state.exercises.find((item:any) => item.id === id);
+  const progress = useMemo(()=>createExerciseProgress(state,exercise),[state.workouts,state.breaks,exercise]);
   const activity = CARDIO_ACTIVITIES.find(item => 'cardio:' + item.id === id);
   const cardio = activity ? state.cardio.filter((item:any) => item.activityId === activity.id) : [];
   const environments = [...new Set<string>(cardio.map((item:any) => item.environment))];
@@ -198,11 +208,11 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
   const selected = key === 'combined' ? [...exercise.measures] : [key];
   if (selected.length === 2 && (selected[0] === 'reps' || selected[0] === 'time' && selected[1] === 'distance')) selected.reverse();
   const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,environment) :
-    exerciseSeries(state,exercise,name,key === 'combined'));
+    exerciseSeries(state,exercise,name,key === 'combined',progress));
   const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to));
   const plots = plotted.length === 2 ? [plotted] : plotted.map(series=>[series]);
   const customDates = config.range === 'custom';
-  const currentLoad = key === 'reps' && !activity && progressFor(state,exercise.id,'reps').scope === 'load';
+  const currentLoad = key === 'reps' && !activity && progress('reps').scope === 'load';
   function update(change:Partial<ChartOptions>) {onOptions({...config,...change});}
   return <div className="stack">
     <div className="report-line">
@@ -236,7 +246,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
         plots.map(pair => <ReportChart key={pair.map(s=>s.key).join('/')} series={pair} bars={config.bars} open={record=>go('history',record)} />)}
     </section>}
     {exercise?.tracking && <LatestComparison state={state} exerciseId={exercise.id} go={go}/>}
-    {exercise?.tracking && <ExerciseRecords state={state} exercise={exercise} go={go}/>}
+    {exercise?.tracking && <ExerciseRecords state={state} exercise={exercise} go={go} progress={progress}/>}
     <section className="card">
       <h2>Recorded sessions</h2>
       {!entries.length && <div className="report-empty"><p>Log your first session to see it here.</p>

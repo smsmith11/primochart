@@ -6,7 +6,7 @@ import {today} from '../domain.js'
 import {active} from './auth'
 import {confirmedLog, db} from './cloud'
 import {contacts, dayString, inbox, participants, player, room, seat, socialActions} from './socialStore'
-import {scoreChallenge} from './challengeScores'
+import {createScorePlanner, matchesScore, type ScoreUpdate} from './challengeScores'
 import type {Challenge, Contact, Member, Profile, Social} from './socialTypes'
 import type {Log} from './types'
 
@@ -135,31 +135,38 @@ function watch(uid:string, receive:(value:Feed)=>void) {
   return ()=>{ disposed=true; stop(); stopLists?.() }
 }
 
-function equalDaily(a:Member['daily'],b:Member['daily']) {
-  return Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(k=>a[k]===b[k])
-}
-
-async function publishScores(profile:Profile, challenges:Challenge[], day:string) {
+async function publishScores(profile:Profile, challenges:Challenge[], day:string, plan:ReturnType<typeof createScorePlanner>) {
   const {uid,name}=profile
   const saved=confirmedLog(uid)
   if (!saved) return
   let failed=false
-  for (const c of challenges) {
-    if (c.status!=='active' || day<c.start || day>c.end) continue
-    const mine=c.members.find(m=>m.uid===uid)
-    if (mine?.status!=='joined') continue
-    const score=scoreChallenge(saved.log,c,day)
-    if (mine.name===name && mine.total===score.total && equalDaily(mine.daily,score.daily)) continue
-    // A second device with an older log must never overwrite a newer score.
-    await runTransaction(db,async tx=>{
-      active(uid)
-      const header=await tx.get(doc(db,'users',uid,'log','manifest'))
-      if ((header.get('revision') ?? '')!==saved.revision) return
-      const challenge=await tx.get(room(db,c.id))
-      if (challenge.get('status')!=='active' || dayString(challenge.get('end'))!==c.end) return
-      const ref=seat(db,c.id,uid)
-      if ((await tx.get(ref)).get('status')==='joined') tx.update(ref,{name,...score})
-    }).catch(()=>{ failed=true })
+  const updates=plan(saved.log,profile,challenges,day)
+  // Share one manifest read across a few rooms, keeping transactions small.
+  // Never write from a stale log, or rewrite a score another device just sent.
+  const publish = (batch:ScoreUpdate[]) => runTransaction(db,async tx=>{
+    active(uid)
+    const header=await tx.get(doc(db,'users',uid,'log','manifest'))
+    if ((header.get('revision') ?? '')!==saved.revision) return
+    const rows=await Promise.all(batch.map(async ({id,end,score})=>{
+      const challenge=await tx.get(room(db,id))
+      if (challenge.get('status')!=='active' || dayString(challenge.get('end'))!==end) return
+      const current=await tx.get(seat(db,id,uid))
+      if (current.get('status')!=='joined' || matchesScore(member(current.data()!),name,score)) return
+      return {ref:current.ref,score}
+    }))
+    active(uid)
+    for (const row of rows) if (row) tx.update(row.ref,{name,...row.score})
+  })
+  for (let i=0;i<updates.length;i+=3) {
+    if (confirmedLog(uid)!==saved) return
+    const batch=updates.slice(i,i+3)
+    try { await publish(batch) }
+    catch (error) {
+      // A revoked invitation or membership must not block other rooms.
+      if (batch.length>1 && (error as {code?:string}).code==='permission-denied') {
+        for (const update of batch) await publish([update]).catch(()=>{ failed=true })
+      } else failed=true
+    }
   }
   if (failed) throw new Error('Score update interrupted')
 }
@@ -170,6 +177,7 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   const [scoreError,setScoreError]=useState('')
   const [day,setDay]=useState(()=>today())
   const pending=useRef(Promise.resolve())
+  const [plan]=useState(createScorePlanner)
   useEffect(()=>watch(uid,setFeed),[uid,attempt])
   useEffect(()=>{
     if (!feed.profile) return
@@ -185,14 +193,14 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
     pending.current=pending.current.then(async ()=>{
       if (!current) return
       try {
-        await publishScores(profile,challenges,day)
+        await publishScores(profile,challenges,day,plan)
         if (current) setScoreError('')
       } catch {
         if (current) setScoreError('Couldn’t update challenge scores. Your workout log is separate. Try again.')
       }
     })
     return ()=>{ current=false }
-  },[feed,day,log.workouts,log.cardio,log.exercises,waiting])
+  },[feed,day,log,waiting,plan])
   return {uid,...feed,scoreError,...socialActions(db,uid,feed.profile,feed.contacts),
     retry:()=>{ setFeed(initial); setScoreError(''); setAttempt(n=>n+1) }}
 }

@@ -1,7 +1,9 @@
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight, ChevronRight as Open} from 'lucide-react';
 import {formatDuration} from '../domain.js';
 import {shortDate, type Point, type Series} from './reportData';
+
+const tickNumber = new Intl.NumberFormat('en-US',{maximumSignificantDigits:4});
 
 function axis(series: Series, bars: boolean) {
   const integer = series.key === 'reps';
@@ -17,7 +19,7 @@ function axis(series: Series, bars: boolean) {
   const top = integer ? max + 1 : max + pad;
   const hours = seconds && top >= 360000;
   const label = (value: number) => seconds && !hours ? formatDuration(value) :
-    (hours ? value / 3600 : value).toLocaleString('en-US', {maximumSignificantDigits:4});
+    tickNumber.format(hours ? value / 3600 : value);
   // Extremely large imported counts use sampled integer ticks to keep rendering bounded.
   const ticks = integer && top <= 120 ? Array.from({length:top}, (_,i) => i+1) :
     Array.from({length:5}, (_,i) => integer ? 1 + Math.round((top - 1) * i / 4) : bottom + (top - bottom) * i / 4);
@@ -29,12 +31,26 @@ function pointNote(point:Point) {
   return [change, point.changeLabel,point.comparisonOutsideRange && 'Previous entry outside range'].filter(Boolean).join(' · ');
 }
 
+function PlottedWorkouts({points,description,open}:{points:Point[],description:string[],open:(id:string)=>void}) {
+  const [expanded,setExpanded] = useState(false);
+  return <details onToggle={event=>setExpanded(event.currentTarget.open)}>
+    <summary>Plotted workouts ({points.length})</summary>
+    {expanded && [...points].reverse().map((point,i) =>
+      <button key={point.workoutId} className="report-data-row" onClick={() => open(point.workoutId)}>
+        <span>{description[points.length - 1 - i]}<small>{point.context}</small></span><ChevronRight size={16} />
+      </button>)}
+  </details>;
+}
+
 export function ReportChart({series, bars, open}: {series:Series[], bars:boolean, open:(id:string) => void}) {
   const scroll = useRef<HTMLDivElement>(null);
   const stripeId = useId();
   const [width, setWidth] = useState(500);
   const [picked, pick] = useState<string>();
   const first = series[0].points;
+  const description = useMemo(()=>first.map((point,i) => [
+    shortDate(point.date),...series.map(item => item.name + ' ' + item.points[i].formatted + ', ' + pointNote(item.points[i]))
+  ].join(' · ')),[series,first]);
   const total = first.length;
   const found = first.findIndex(point => point.workoutId === picked);
   const current = found < 0 ? total - 1 : found;
@@ -68,9 +84,6 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
     (value - axes[index].bottom) / (axes[index].top - axes[index].bottom) * (baseline - upper);
   const every = Math.max(1, Math.ceil(80 * (total - 1) / (right - left)));
   const spansYears = first[0].date.slice(0,4) !== first[total-1].date.slice(0,4);
-  const description = first.map((point,i) => [
-    shortDate(point.date),...series.map(item => item.name + ' ' + item.points[i].formatted + ', ' + pointNote(item.points[i]))
-  ].join(' · '));
   const changeIndex = (index:number) => pick(first[Math.max(0, Math.min(index,total - 1))].workoutId);
   return <section className="report-chart">
     <div className="report-chart-legend">
@@ -146,9 +159,6 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
         <><span className="rp-improved">Improved</span><span className="rp-declined">Declined</span></>}
       <span className="rp-equal">No change</span><span className="rp-first">First or changed conditions</span>
     </div>
-    <details><summary>Plotted workouts ({total})</summary>
-      {[...first].reverse().map((point,i) => <button key={point.workoutId} className="report-data-row" onClick={() => open(point.workoutId)}>
-        <span>{description[total - 1 - i]}<small>{point.context}</small></span><ChevronRight size={16} /></button>)}
-    </details>
+    <PlottedWorkouts points={first} description={description} open={open}/>
   </section>;
 }

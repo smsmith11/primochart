@@ -36,6 +36,8 @@ const metricHelp: Record<Metric, string> = {
 }
 const defaultGoals = { volume: 10000, days: 4, reps: 250, cardio: 120, steps: 50000, heartRate: 500 }
 const format = (value: number) => value.toLocaleString(undefined, {maximumFractionDigits: 2})
+const scored = (value:number, metric:Metric) =>
+  format(value)+' '+(value===1 ? units[metric].replace(/s$/, '') : units[metric])
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 const dateRange = (c: Rules) => shortDate(c.start) + ' – ' + shortDate(c.end)
 const active = (c: Challenge) => c.status === 'active' && c.end >= today()
@@ -112,7 +114,7 @@ function ChallengeRules({ rules: c, showDates=true }: { rules: Rules, showDates?
   return <div className="challenge-rules">
     <strong>{modes[c.mode].name} · {metricLabels[c.metric]}</strong>
     {showDates && <p>{dateRange(c)}</p>}
-    <p>{goalLabel(c)} · {format(c.target)} {units[c.metric]}</p>
+    <p>{goalLabel(c)} · {scored(c.target,c.metric)}</p>
     {c.mode === 'duel' && <p>{c.teams.join(' vs. ')} · {c.method === 'average'
       ? 'Average score of joined teammates, including zero scores' : 'Sum of teammates’ scores'}</p>}
     <small>{metricHelp[c.metric]}</small>
@@ -128,7 +130,7 @@ function ChallengeLink({ c, open, uid }: { c: Challenge, open: Links['open'], ui
     <span className="link-info"><Icon/><span>
       <strong>{c.title}</strong>
       <small>{modes[c.mode].name} · {metricLabels[c.metric]} · {phase(c)} · {dateRange(c)}</small>
-      {me?.status === 'joined' && <small>Your score · {format(me.total)} {units[c.metric]}</small>}
+      {me?.status === 'joined' && <small>Your score · {scored(me.total,c.metric)}</small>}
     </span></span><ChevronRight size={18}/>
   </button>
 }
@@ -401,7 +403,7 @@ function Standings({ c, uid }: { c: Challenge, uid: string }) {
         <div className="row challenge-wrap">
           <strong>{ranked && <span className="challenge-rank">#{row.rank}</span>}
             {row.name}{mine && !teams && ' (you)'}</strong>
-          <span>{format(row.total)} / {format(c.target)} {units[c.metric]}</span>
+          <span>{format(row.total)} / {scored(c.target,c.metric)}</span>
         </div>
         <progress aria-label={row.name + ' progress'} max={c.target} value={Math.min(c.target,row.total)}/>
         {teams && <small>{row.ids.map(id => {
@@ -444,7 +446,7 @@ function Charts({ c }: { c: Challenge }) {
   return <section className="card stack">
     <h2><ChartNoAxesCombined/>Cumulative scores</h2>
     <div className="challenge-chart">
-      <small>{format(max)} {units[c.metric]}</small>
+      <small>{scored(max,c.metric)}</small>
       <svg role="img" aria-label={'Cumulative ' + metricLabels[c.metric] + ' by day. Scores for the selected date follow.'}
         viewBox="0 0 500 156">
         {[8,76,144].map(level => <line x1="8" x2="492" y1={level} y2={level} key={level} stroke="var(--border)"/>)}
@@ -465,7 +467,7 @@ function Charts({ c }: { c: Challenge }) {
       <h3>Through {shortDate(dates[index])}</h3>
       {series.map((row,i) => <div key={row.ids[0]} className="row">
         <span><i data-series={i}/>{row.name}</span>
-        <strong>{format(row.values[index])} {units[c.metric]}</strong>
+        <strong>{scored(row.values[index],c.metric)}</strong>
       </div>)}
     </div>
   </section>

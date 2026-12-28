@@ -1,10 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeWorkout, newDraft, newEffort, newExercise} from '../domain.js'
-import {metricLabels, rankings, scoreChallenge, units} from '../src/challengeScores.ts'
+import {createScorePlanner, metricLabels, rankings, scoreChallenge, units} from '../src/challengeScores.ts'
 
 const start = '2025-12-31', end = '2026-01-02'
 const contest = {start, end, metric:'volume', mode:'race', exercises:[], method:'sum', teams:['Blue','Gold']}
+
+test('plan writes only for changed active scores, reusing history across rooms, drafts and friend updates', () => {
+  const state = createState()
+  lift(state,start,'bench-press',[{weight:'50',reps:'10'}])
+  lift(state,end,'bench-press',[{weight:'30',reps:'5'}])
+  const me = {uid:'me',status:'joined',name:'Sam',daily:{},total:0}
+  const current = {...contest, id:'a', status:'active', members:[me]}
+  const plan = createScorePlanner()
+  let scans = 0
+  const rows = state.workouts
+  state.workouts = new Proxy(rows,{get(target,key) {
+    if (key===Symbol.iterator) scans++
+    return Reflect.get(target,key)
+  }})
+  const pending = plan(state,me,[current,{...current,id:'b'}, {...current,id:'c', status:'ended'},
+    {...current,id:'d',members:[{...me,status:'invited'}]}, {...current,id:'e',start:end}],start)
+  assert.deepEqual(pending.map(row=>[row.id,row.score.total]),[['a',500],['b',500]])
+  assert.equal(scans,1)
+  const caughtUp={...current,members:[{...me,...pending[0].score},{...me,uid:'friend',total:55}]}
+  assert.deepEqual(plan({...state,draft:newDraft(['bench-press'])},me,[caughtUp],start),[])
+  assert.equal(plan(state,{...me,name:'New name'},[caughtUp],start).length,1)
+  assert.equal(scans,1)
+  assert.equal(plan(state,me,[caughtUp],end)[0].score.total,650)
+  assert.equal(plan(state,me,[{...caughtUp,metric:'reps'}],end)[0].score.total,15)
+  assert.equal(plan(state,me,[{...caughtUp,exercises:['Other']}],end)[0].score.total,0)
+  assert.equal(plan({...state,workouts:[]},me,[caughtUp],end)[0].score.total,0)
+  assert.deepEqual(plan(state,me,[caughtUp],'2026-01-03'),[])
+})
 
 function lift(state, date, id, ...rows) {
   const draft = newDraft([id])

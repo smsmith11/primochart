@@ -187,7 +187,12 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
     return next
   }
   return <div className="app-shell">
-    <a className="skip-link" href="#workspace">Skip to content</a>
+    <a className="skip-link" href="#workspace" onClick={event=>{
+      // Native fragment navigation would add an entry outside our route stack.
+      event.preventDefault()
+      window.scrollTo(0,0)
+      content.current?.focus({preventScroll:true})
+    }}>Skip to content</a>
     <aside className="sidebar">
       <button className="brand-link" {...logoProps}><Brand/></button>
       <nav aria-label="Main">{primary.map(nav)}<hr/>{other.map(nav)}</nav>
@@ -216,7 +221,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
       <CalendarProvider>
       <GuidanceContext.Provider value={tutorial.guidance}>
       <TipContext.Provider value={{label,show:tutorial.showTip,...tutorial.entry}}>
-      <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} className="workspace" id="workspace" tabIndex={-1} ref={content}>
+      <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} aria-label={label} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
         {tab==='challenges' && social.scoreError && <div className="card row" role="alert">

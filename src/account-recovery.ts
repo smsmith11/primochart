@@ -74,8 +74,8 @@ export function writeRecovery(uid: string, data: Log, reason: string) {
 }
 
 export function listRecoveries(uid: string) {
-  return localData<RecoverySummary[]>('readonly', (store, done) => {
-    const summaries: RecoverySummary[] = []
+  return localData<{copies:RecoverySummary[], skipped:number}>('readonly', (store, done) => {
+    const result = { copies: [] as RecoverySummary[], skipped: 0 }
     const guest = store.get('state')
     guest.onsuccess = () => {
       const prefixes = [prefix(uid)]
@@ -85,15 +85,21 @@ export function listRecoveries(uid: string) {
         scan.onsuccess = () => {
           const cursor = scan.result
           if (!cursor) return
-          const { savedAt, reason, data } = cursor.value
-          summaries.push({ id: String(cursor.key), savedAt, reason,
-            workouts: data.workouts.length, cardio: data.cardio.length, routines: data.routines.length })
+          // One damaged snapshot must not abort the cursor and hide all the
+          // other copies. Validate the full log only when a copy is opened.
+          const { savedAt, reason, data } = cursor.value ?? {}
+          if (Array.isArray(data?.workouts) && Array.isArray(data.cardio) && Array.isArray(data.routines)) {
+            result.copies.push({ id: String(cursor.key),
+              savedAt: typeof savedAt === 'string' && Number.isFinite(Date.parse(savedAt)) ? savedAt : '',
+              reason: typeof reason === 'string' && reason.trim() ? reason : 'Recovery copy',
+              workouts: data.workouts.length, cardio: data.cardio.length, routines: data.routines.length })
+          } else result.skipped++
           cursor.continue()
         }
       }
-      done(summaries)
+      done(result)
     }
-  }).then(items => items.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 30))
+  }).then(({copies,skipped}) => ({copies: copies.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 30), skipped}))
 }
 
 export function loadRecovery(uid: string, id: string) {
@@ -109,7 +115,7 @@ export function loadRecovery(uid: string, id: string) {
         done(log)
       }
     }
-  })
+  }).then(log => log && importBackup(exportBackup(log)))
 }
 
 export function clearDeviceData(uid: string) {

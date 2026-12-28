@@ -45,12 +45,19 @@ export type HistoryRow = {
 };
 
 const calendarDay = 86400000;
-let defaultDateFormat: Intl.DateTimeFormat | undefined;
+// Only the fixed display options are shared. Never retain dates or log data.
+const dateFormats = new Map<string,Intl.DateTimeFormat>();
+const cardioNumber = new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
 export function shortDate(date: string, options?: Intl.DateTimeFormatOptions) {
-  const day = new Date(date + 'T12:00:00Z');
-  if (options) return day.toLocaleDateString('en-US', {...options, timeZone:'UTC'});
-  defaultDateFormat ??= new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-  return defaultDateFormat.format(day);
+  const key = options ? JSON.stringify(options) : 'default';
+  let formatter = dateFormats.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      ...(options ?? {month:'short',day:'numeric',year:'numeric'}), timeZone:'UTC',
+    });
+    dateFormats.set(key,formatter);
+  }
+  return formatter.format(new Date(date + 'T12:00:00Z'));
 }
 export const offsetDay = (day: string, delta: number) =>
   new Date(Date.parse(day + 'T12:00:00Z') + delta * calendarDay).toISOString().slice(0, 10);
@@ -60,7 +67,7 @@ export const numberOfDays = (start: string, end: string) =>
   Math.round((Date.parse(end) - Date.parse(start)) / calendarDay) + 1;
 // Standalone cardio has no workout sequence number. Sort the combined activity
 // feed by recorded time within each training date, retaining order for older logs.
-export const latestFirst = (a: any, b: any) => b.date.localeCompare(a.date) ||
+export const latestFirst = (a: any, b: any) => a === b ? 0 : b.date.localeCompare(a.date) ||
   (Date.parse(b.recordedAt) || 0) - (Date.parse(a.recordedAt) || 0) || (b.order ?? 0) - (a.order ?? 0);
 export const measurementLabel = (key: string) =>
   ({pace:'Pace', speed:'Speed', duration:'Duration'}[key] ?? MEASUREMENTS[key]?.label ?? CARDIO_FIELDS[key]?.label ?? key);
@@ -71,13 +78,17 @@ export function showEffort(values: any, exercise: any, excluded?: string) {
   ).join(' · ');
 }
 
-export function cardioStats(cardio: any, unit = 'mi') {
+function distanceIn(cardio:any, unit:string) {
   const recorded = cardioDistance(cardio);
   const miles = recorded ? Number(recorded.quantity) / (recorded.unit === 'm' ? 1609.344 : 1) : 0;
-  const distance = unit === 'km' ? miles * 1.609344 : miles;
+  return unit === 'km' ? miles * 1.609344 : miles;
+}
+
+export function cardioStats(cardio: any, unit = 'mi') {
+  const distance = distanceIn(cardio,unit);
   return {
     distance,
-    formatted: distance > 0 ? distance.toLocaleString('en-US',{maximumFractionDigits:3}) + ' ' + unit : '',
+    formatted: distance > 0 ? cardioNumber.format(distance) + ' ' + unit : '',
     pace: distance > 0 ? formatDuration(cardio.duration / distance) + '/' + unit : '',
     speed: distance > 0 ? (distance * 3600 / cardio.duration).toFixed(2) + ' ' + unit + '/h' : '',
   };
@@ -85,48 +96,59 @@ export function cardioStats(cardio: any, unit = 'mi') {
 
 export function historyRows(state: Log) {
   const catalog = new Map<string,any>(state.exercises.map((exercise: any) => [exercise.id, exercise]));
+  const parents = new Map<string,any>();
   const rows: HistoryRow[] = [];
   for (const workout of state.workouts) {
+    parents.set(workout.id,workout);
     for (const entry of workout.entries) {
       const exercise = catalog.get(entry.exerciseId);
       if (!exercise) continue;
       rows.push({id:entry.id, date:workout.date, name:exercise.name, notes:entry.notes, workout, entry, exercise});
     }
   }
-  const parents = new Map<string,any>(state.workouts.map((workout: any) => [workout.id, workout]));
   for (const cardio of state.cardio) {
     rows.push({id:cardio.id, date:cardio.date, name:cardio.name, notes:cardio.notes, workout:parents.get(cardio.workoutId), cardio});
   }
   return rows.sort((a,b) => latestFirst(a.workout || a.cardio,b.workout || b.cardio));
 }
 
-// Keep the index scoped to the displayed log. An edit or account switch replaces
-// the rows, so old names, notes and dates cannot leak into later searches.
-export function createHistorySearch(rows: HistoryRow[]) {
+function historyText(rows:HistoryRow[]) {
   const dates = new Map<string,string>();
-  const index = rows.map(row => {
+  return rows.map(row => {
     if (!dates.has(row.date)) dates.set(row.date, shortDate(row.date));
-    const text = [row.name,row.notes,row.workout?.name,row.workout?.notes,row.cardio?.environment,dates.get(row.date),row.date]
+    return [row.name,row.notes,row.workout?.name,row.workout?.notes,row.cardio?.environment,dates.get(row.date),row.date]
       .join(' ').toLocaleLowerCase();
-    const cardio = row.cardio || row.entry.cardio || row.entry.efforts.some((item:any) => item.cardio);
-    const lifting = !cardio && row.entry.measures.some((key:string) => ['weight','assistance','reps'].includes(key));
-    return {text, type:cardio ? 'cardio' : lifting ? 'lifting' : 'other'};
   });
+}
+
+function historyType(row:HistoryRow) {
+  if (row.cardio || row.entry.cardio || row.entry.efforts.some((item:any) => item.cardio)) return 'cardio';
+  return row.entry.measures.some((key:string) => ['weight','assistance','reps'].includes(key)) ? 'lifting' : 'other';
+}
+
+// Build each index only on first use. An edit or account switch replaces the
+// rows, so old names, notes and dates cannot leak into later searches.
+export function createHistorySearch(rows: HistoryRow[]) {
+  let text:string[] | undefined, types:string[] | undefined;
   return (query: string, kind = 'all') => {
     const term = query.trim().toLocaleLowerCase();
     if (!term && kind === 'all') return rows;
-    return rows.filter((_,i) => (kind === 'all' || index[i].type === kind) && index[i].text.includes(term));
+    if (term) text ??= historyText(rows);
+    if (kind !== 'all') types ??= rows.map(historyType);
+    return rows.filter((_,i) => (kind === 'all' || types![i] === kind) && (!term || text![i].includes(term)));
   };
 }
 
 export function getAchievements(state: Log): Achievement[] {
   const records: Achievement[] = [];
   const byExercise = new Map<string,any[]>();
+  for (const exercise of state.exercises) {
+    if (exercise.tracking) byExercise.set(exercise.id,[]);
+  }
   for (const workout of state.workouts) {
     for (const entry of workout.entries) {
-      if (!entry.tracking || !hasWorkingEffort(entry)) continue;
-      if (!byExercise.has(entry.exerciseId)) byExercise.set(entry.exerciseId, []);
-      byExercise.get(entry.exerciseId)!.push({workout,entry});
+      const rows = byExercise.get(entry.exerciseId);
+      if (rows && entry.tracking && hasWorkingEffort(entry)) rows.push({workout,entry});
     }
   }
   for (const exercise of state.exercises) {
@@ -164,13 +186,25 @@ export function eligibleMeasurements(exercise: any) {
   return keys;
 }
 
-export function exerciseSeries(state: Log, exercise: any, key: string, combined: boolean): Series {
-  const result = progressFor(state,exercise.id,key);
+// The chart, current load and comparable bests all need the same measurements.
+// Share a single calculation per key for one exercise and one log snapshot.
+export function createExerciseProgress({workouts,breaks}:Log, exercise:Log) {
+  const source = {workouts,breaks,exercises:[exercise]};
+  const results = new Map<string,ReturnType<typeof progressFor>>();
+  return (key:string) => {
+    if (!results.has(key)) results.set(key,progressFor(source,exercise.id,key));
+    return results.get(key)!;
+  };
+}
+
+export function exerciseSeries(state: Log, exercise: any, key: string, combined: boolean,
+  progress = createExerciseProgress(state,exercise)): Series {
+  const result = progress(key);
   // In a paired chart, reps belong to the same top sets as the phase's weight series.
   // The individual reps graph continues to follow the uninterrupted current load.
   if (key === 'reps' && combined && result.scope === 'load') {
     const mass = exercise.measures.find((measure: string) => measure !== 'reps');
-    const phase = progressFor(state,exercise.id,mass).points;
+    const phase = progress(mass).points;
     const points = phase.map((point: any,index: number) => {
       const previous = phase[index - 1];
       const value = Number(point.values.reps.quantity);
@@ -205,21 +239,22 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
       date:entry.date, workoutId:entry.id, value:entry.fields[key],
     }));
   const points: Point[] = [];
+  const time = key === 'duration' || key === 'pace';
+  const format = time ? formatDuration : cardioNumber.format;
+  const zero = format(0);
   for (const point of source) {
     const row = activityById.get(point.workoutId);
     const previous = points.at(-1);
     const priorRow = previous && activityById.get(previous.workoutId);
-    const {distance} = cardioStats(row,distanceUnit);
+    const distance = distanceIn(row,distanceUnit);
     const value = ({distance, pace:row.duration / distance, speed:distance * 3600 / row.duration})[key] ?? point.value;
     const delta = previous ? value - previous.value : 0;
-    const time = key === 'duration' || key === 'pace';
-    const format = (n: number) => time ? formatDuration(n) : n.toLocaleString('en-US',{maximumFractionDigits:3});
     const changed = previous && (priorRow.environment !== row.environment || priorRow.name !== row.name ||
       (key === 'duration' && priorRow.fields.floors !== row.fields.floors) || point.status === 'changed');
     // Preserve the exact ratio comparison. A unit conversion can also add
     // rounding noise, so never label a displayed zero as a gain or loss.
     const difference = format(Math.abs(delta));
-    const equal = point.status === 'equal' || difference === format(0) ||
+    const equal = point.status === 'equal' || difference === zero ||
       (previous && format(value) === format(previous.value));
     const status = !previous ? 'first' : changed ? 'changed' : equal ? 'equal' : neutral ? 'changed' :
       (key === 'pace' ? delta < 0 : delta > 0) ? 'improved' : 'declined';
@@ -280,7 +315,7 @@ export function periodSummary(state:Log, start:string, end:string) {
     activeDays:new Set(visits.map(item => item.date)).size,
     sets:totals.sets,
     cardioDuration:cardio.reduce((total:number,item:any) => total + item.duration,totals.cardioDuration),
-    distance:cardio.reduce((total:number,item:any) => total + cardioStats(item,state.settings.distanceUnit).distance,totals.distance),
+    distance:cardio.reduce((total:number,item:any) => total + distanceIn(item,state.settings.distanceUnit),totals.distance),
   };
 }
 

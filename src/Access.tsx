@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, MailCheck, RotateCw, UserRound } from 'lucide-react'
 import {
   createAccount, errorMessage, refreshAccount, resetPassword, sendVerification, signIn,
@@ -34,12 +34,15 @@ export function AccessFrame({children}: {children:ReactNode}) {
   </main>
 }
 
-export function PasswordField({name='password', label='Password', create=false}: {name?:string, label?:string, create?:boolean}) {
+export function PasswordField({name='password', label='Password', create=false, errorId}: {
+  name?:string, label?:string, create?:boolean, errorId?:string
+}) {
   const [visible,setVisible] = useState(false)
   return <div className="pass-field">
     <label htmlFor={name}>{label}</label>
     <div className="input-icon"><LockKeyhole size={18}/>
       <input id={name} name={name} type={visible ? 'text' : 'password'} placeholder={create ? 'At least 6 characters' : 'Enter your password'}
+        aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
         autoComplete={create ? 'new-password' : 'current-password'} required minLength={create ? 6 : undefined} />
       <button type="button" className="icon-button" aria-label={(visible?'Hide ':'Show ') + label.toLowerCase()}
         onClick={()=>setVisible(!visible)}>{visible ? <EyeOff/> : <Eye/>}</button>
@@ -57,12 +60,23 @@ export function SignIn({deliveryFailed,initialNotice=''}:{deliveryFailed:(email:
   const [mode,setMode] = useState<keyof typeof accessModes>('signin')
   const [busy,setBusy] = useState(false)
   const [email,setEmail] = useState('')
-  const [error,setError] = useState('')
+  const [error,setError] = useState<{message:string,field?:'confirm'}>()
   const [notice,setNotice] = useState(initialNotice)
   const [title,description,action] = accessModes[mode]
+  const heading=useRef<HTMLHeadingElement>(null)
+  const previousMode=useRef(mode)
+  useEffect(()=>{
+    // The link that changed forms may have disappeared. Announce the new
+    // heading and let the next Tab reach the first field without opening a keyboard.
+    if (previousMode.current!==mode) heading.current?.focus()
+    previousMode.current=mode
+  },[mode])
+  useEffect(()=>{
+    if (error?.field) document.getElementById(error.field)?.focus()
+  },[error])
   function switchMode(next:typeof mode) {
     setMode(next)
-    setError('')
+    setError(undefined)
     setNotice('')
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -71,11 +85,11 @@ export function SignIn({deliveryFailed,initialNotice=''}:{deliveryFailed:(email:
     const data = new FormData(event.currentTarget)
     const password = String(data.get('password') || '')
     if (mode==='register' && password !== data.get('confirm')) {
-      setError('Enter the same password in both fields.')
+      setError({message:'Enter the same password in both fields.',field:'confirm'})
       return
     }
     setBusy(true)
-    setError('')
+    setError(undefined)
     setNotice('')
     try {
       if (mode === 'reset') {
@@ -88,30 +102,33 @@ export function SignIn({deliveryFailed,initialNotice=''}:{deliveryFailed:(email:
     } catch (error) {
       // Firebase can sign a new user in before the verification email fails.
       if ((error as {code?:string}).code==='auth/verification-delivery') deliveryFailed(email.trim())
-      else setError(errorMessage(error))
+      else setError({message:errorMessage(error)})
     }
     finally { setBusy(false) }
   }
   async function google() {
     setBusy(true)
-    setError('')
+    setError(undefined)
     try { await signInGoogle() }
-    catch (error) { setError(errorMessage(error)) }
+    catch (error) { setError({message:errorMessage(error)}) }
     finally { setBusy(false) }
   }
   return <AccessFrame>
-    <header><h1>{title}</h1><p>{description}</p>
+    <header><h1 ref={heading} tabIndex={-1}>{title}</h1><p>{description}</p>
       {import.meta.env.VITE_USE_EMULATORS==='true' && <p className="demo-label">Local demo · Use test credentials only</p>}
     </header>
-    <form key={mode} onSubmit={submit} method="post" className="access-form">
+    <form key={mode} onSubmit={submit} method="post" className="access-form" onInput={event=>{
+      if (error?.field && event.target instanceof HTMLInputElement && event.target.name!=='email') setError(undefined)
+    }}>
       <label>Email address
         <span className="input-icon"><Mail size={18}/><input type="email" name="email" placeholder="you@example.com"
           autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={e=>setEmail(e.target.value)} /></span>
       </label>
       {mode !== 'reset' && <PasswordField create={mode === 'register'}/>}
-      {mode === 'register' && <PasswordField name="confirm" label="Confirm password" create/>}
+      {mode === 'register' && <PasswordField name="confirm" label="Confirm password" create
+        errorId={error?.field==='confirm'?'access-error':undefined}/>}
       {mode === 'signin' && <button type="button" className="text-link forgot" disabled={busy} onClick={()=>switchMode('reset')}>Forgot password?</button>}
-      {error && <p role="alert" className="problem">{error}</p>}
+      {error && <p id="access-error" role="alert" className="problem">{error.message}</p>}
       {notice && <p role="status" className="notice-inline">{notice}</p>}
       <button type="submit" className="button primary" disabled={busy}>{busy?'Please wait…':action}<ArrowRight size={19}/></button>
     </form>

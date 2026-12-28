@@ -180,7 +180,8 @@ function WorkoutDetail(props:ReportProps) {
 
 export function Reports(props:ScreenProps) {
   const {state, tab, id} = props;
-  const rows = useMemo(() => historyRows(state),[state.workouts,state.exercises,state.cardio]);
+  const needsRows = tab === 'history' || !!id;
+  const rows = useMemo(() => needsRows ? historyRows(state) : [],[state.workouts,state.exercises,state.cardio,needsRows]);
   const [editing,edit] = useState<HistoryRow|null>(null);
   const [preferences,setPreferences] = useState<Record<string,ChartOptions>>({});
   useEffect(() => {edit(null);},[tab,id]);
