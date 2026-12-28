@@ -34,6 +34,7 @@ test('one row combines joined participants, goals and upcoming deadlines without
   assert.deepEqual(noticesFor({members:[ari,{...sam,total:15}]})[0].events,row.events)
   assert.deepEqual(noticesFor({members:[sam,{...ari,status:'invited'}]})[0].events,['abc:ending0','abc:goal'])
   assert.match(noticesFor({members:[sam,ari,other]})[0].message,/2 participants joined/)
+  assert.notDeepEqual(noticesFor({members:[sam,other]})[0].events,row.events)
   assert.deepEqual(notices({}),[])
   assert.equal(notices({end:'2026-12-28'})[0].message,'Ends tomorrow')
   assert.deepEqual(notices({start:'2026-12-28',end:'2026-12-28'}),[])
@@ -72,6 +73,18 @@ test('browser preferences are isolated by account and merge event IDs without pe
   clearChallengeNotices('account1',storage)
   assert.deepEqual(a.read(),{muted:false,read:[]})
   assert.deepEqual(b.read().read,['separate:goal'])
+})
+
+test('a cancelled future round expires seven days after discovery, even after reload',()=>{
+  const db=new Map()
+  const storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+  const rounds=[{...room,status:'cancelled',end:'2027-03-05'}]
+  const prefs=noticeStore('owner',storage)
+  prefs.rememberResults(rounds,day)
+  prefs.update(['abc:cancelled'])
+  const saved=noticeStore('owner',storage).read()
+  assert.equal(challengeNotices(rounds,'sam','2027-01-03',rankings,saved.early).length,1)
+  assert.equal(challengeNotices(rounds,'sam','2027-01-04',rankings,saved.early).length,0)
 })
 
 test('read state and muting still work for a session without browser storage',()=>{

@@ -39,7 +39,13 @@ function Inbox({social,go}:Props) {
       window.removeEventListener('storage',sync)
     }
   },[store])
-  const notices=useMemo(()=>error ? [] : challengeNotices(challenges,uid,day,rankings),[challenges,uid,day,error])
+  useEffect(()=>{
+    if (!loading && !error) {
+      const updated=store.rememberResults(challenges,day)
+      if (updated) setPrefs(updated)
+    }
+  },[challenges,day,loading,error,store])
+  const notices=useMemo(()=>error ? [] : challengeNotices(challenges,uid,day,rankings,prefs.early),[challenges,uid,day,error,prefs.early])
   const seen=new Set(prefs.read)
   const rows=notices.map(item=>({...item,unread:item.events.some(id=>!seen.has(id))}))
     .sort((a,b)=>Number(b.unread)-Number(a.unread) || priority[a.kind]-priority[b.kind] ||

@@ -15,18 +15,18 @@ export function RepeatOptions({frequency,count,rounds,problem,change}:{
 }) {
   return <div className="challenge-repeat">
     <div className={frequency==='once'?'':'pair'}>
-      <label>Repeat<select value={frequency} onChange={event=>change(event.target.value as Frequency,count)}>
+      <label>Repeat<select aria-label="Repeat" value={frequency} onChange={event=>change(event.target.value as Frequency,count)}>
         <option value="once">Doesn’t repeat</option>
         <option value="weekly">Weekly</option>
         <option value="monthly">Monthly</option>
       </select></label>
-      {frequency!=='once' && <label>Rounds<select value={count} onChange={event=>change(frequency,Number(event.target.value))}>
+      {frequency!=='once' && <label>Rounds<select aria-label="Rounds" value={count} onChange={event=>change(frequency,Number(event.target.value))}>
         {[2,3,4].map(value=><option key={value} value={value}>{value}</option>)}
       </select></label>}
     </div>
     {frequency!=='once' && (problem ? <p role="alert" className="problem">{problem}</p> : <>
       <small>Includes your first round. Everyone starts fresh each time.</small>
-      <ol aria-label="Round dates">{rounds.map(dates=><li key={dates.start}>{range(dates)}</li>)}</ol>
+      <ol role="list" aria-label="Round dates">{rounds.map(dates=><li key={dates.start}>{range(dates)}</li>)}</ol>
     </>)}
   </div>
 }
@@ -62,7 +62,7 @@ export function SeriesReview({social,input,rounds,open,back,children}:{
       <section className="challenge-repeat">
         <h3><Repeat2/>{plan.length} separate rounds</h3>
         <p>Each friend will receive {plan.length} invitations now and can accept each one separately. You can edit or cancel each round independently.</p>
-        <ul aria-label="Planned rounds">
+        <ul role="list" aria-label="Planned rounds">
           {plan.map(({id,input})=><li key={id}>
             <strong>{input.title}</strong>
             <small>{range(input)}</small>

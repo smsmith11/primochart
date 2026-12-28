@@ -29,14 +29,22 @@ function ShareActivity({uid,state,friends,close,done}:Props & {close:()=>void,do
   const sessions=useMemo(()=>
     [...state.workouts,...state.cardio.filter(row=>!row.workoutId)].filter(row=>row.date<=now).sort(latestFirst),
   [state.workouts,state.cardio,now])
-  const [chosen,setChosen]=useState('')
+  const [choice,setChoice]=useState<{key:string,summary:Summary}>()
   const [audience,select]=useState<string[]>([])
   const [totals,setTotals]=useState(false)
   const [busy,setBusy]=useState(false)
   const [problem,setProblem]=useState('')
   const key=(item:Log)=>(item.entries?'workout':'cardio')+item.id
-  const session=sessions.find(item=>key(item)===chosen)
-  const preview=session && activitySummary(session,state.cardio,totals,entryTotals)
+  const session=sessions.find(item=>key(item)===choice?.key)
+  const current=session && activitySummary(session,state.cardio,true,entryTotals)
+  const changed=!!choice && JSON.stringify(current)!==JSON.stringify(choice.summary)
+  const preview=choice && !changed && (totals?choice.summary:{...choice.summary,sets:0,minutes:0})
+  function pick(value:string) {
+    const source=sessions.find(item=>key(item)===value)
+    setChoice(source && {key:value,summary:activitySummary(source,state.cardio,true,entryTotals)})
+    setTotals(false)
+    setProblem('')
+  }
   const removed=audience.some(id=>!friends.some(friend=>friend.uid===id))
   async function share() {
     if (!preview || !audience.length || busy || removed) return
@@ -55,11 +63,12 @@ function ShareActivity({uid,state,friends,close,done}:Props & {close:()=>void,do
     {!sessions.length ? <p>Finish a workout or cardio session to share a summary here.</p> :
       <fieldset disabled={busy} className="stack feed-picker">
         <label>Completed session
-          <select value={chosen} onChange={event=>{setChosen(event.target.value);setTotals(false);setProblem('')}}>
+          <select value={changed?'':choice?.key??''} onChange={event=>pick(event.target.value)}>
             <option value="">Choose a session</option>
             {sessions.map(item=><option key={key(item)} value={key(item)}>{shortDate(item.date)} · {item.name}</option>)}
           </select>
         </label>
+        {changed && <p role="alert" className="problem">This session changed. Choose a session again to review it before sharing.</p>}
         <label className="check"><input type="checkbox" checked={totals} onChange={event=>setTotals(event.target.checked)}/>
           Include set count and cardio minutes</label>
         {preview && <div className="feed-preview">
