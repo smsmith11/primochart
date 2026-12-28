@@ -3,6 +3,8 @@ import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Ellipsis, LockKeyhole, Search, Trophy, UserRound, UserRoundPlus, Users } from 'lucide-react'
 import { Confirm, Sheet } from './TrainingControls'
 import type { Contact, Profile, Social } from './socialTypes'
+import type { Log } from './types'
+import { FriendActivity } from './FriendActivity'
 import './friends.css'
 
 const usernameHint = 'Use 3–20 lowercase letters, numbers or underscores.'
@@ -137,7 +139,7 @@ const confirmations = {
 type Confirmation = keyof typeof confirmations
 type Panel = 'find'|'edit'|{person:Contact,action:'manage'|Confirmation}
 
-export function Friends({social,back,challenges}:{social:Social,back:()=>void,challenges:()=>void}) {
+export function Friends({social,state,back,challenges}:{social:Social,state:Log,back:()=>void,challenges:()=>void}) {
   const [panel,setPanel] = useState<Panel|null>(null)
   const [pending,setPending] = useState('')
   const [error,setError] = useState('')
@@ -197,6 +199,7 @@ export function Friends({social,back,challenges}:{social:Social,back:()=>void,ch
     </section>}
     {error && <p className="problem" role="alert">{error}</p>}
     {received.length>0 && <section className="card"><h2>Friend requests ({received.length})</h2>{list(received)}</section>}
+    {friends.length>0 && <FriendActivity key={social.uid} uid={social.uid} friends={friends} state={state}/>}
     <section className="card">
       <h2>Your friends ({friends.length})</h2>
       {friends.length ? list(friends) : <p className="muted">Find a friend by username to invite them to a challenge once they accept.</p>}
@@ -222,7 +225,7 @@ export function Friends({social,back,challenges}:{social:Social,back:()=>void,ch
       <Identity person={selection.person}/>
       <p>{confirm.detail}</p>
       {(selection.action==='block'||selection.action==='remove') &&
-        <p className="muted">Scores in shared challenges stay visible until one of you leaves or is removed.</p>}
+        <p className="muted">This clears activity posts and reactions between you. Scores in shared challenges stay visible until one of you leaves or is removed.</p>}
     </Confirm>}
   </div>
 }

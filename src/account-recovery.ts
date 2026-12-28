@@ -1,6 +1,7 @@
 import { createState, exportBackup, importBackup } from '../domain.js'
 import { database, loadState, updateState } from '../storage.js'
 import { removeAccountCheckpoints } from './pendingDraft'
+import { clearChallengeNotices } from './challengeNotices'
 import { upgradeStarterGroups } from './groupMembership'
 import type { Log } from './types'
 
@@ -113,6 +114,7 @@ export function loadRecovery(uid: string, id: string) {
 
 export function clearDeviceData(uid: string) {
   removeAccountCheckpoints(uid)
+  clearChallengeNotices(uid)
   return localData<void>('readwrite', store => {
     store.delete(range(prefix(uid)))
     const guest = store.get('state')

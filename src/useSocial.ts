@@ -59,9 +59,13 @@ function watch(uid:string, receive:(value:Feed)=>void) {
         const id = d.id
         const status = d.get('status')
         const prev = people.get(id)
-        if (prev?.person.status===status) continue
+        const posts=status==='friends'?{shared:d.get('shared')??[],received:d.get('received')??[]}:{}
+        if (prev && prev.person.status===status) {
+          Object.assign(prev.person,posts)
+          continue
+        }
         prev?.stop()
-        const person:Contact = {uid:id,status,name:d.get('name') ?? prev?.person.name ?? 'LiftFolio user',
+        const person:Contact = {uid:id,status,...posts,name:d.get('name') ?? prev?.person.name ?? 'LiftFolio user',
           handle:status==='blocked'?'':prev?.person.handle ?? ''}
         const stop = status==='blocked'?()=>{}:onSnapshot(player(db,id),options,s=>{
           if (!fresh(s) || !s.exists()) return

@@ -157,6 +157,20 @@ Opening Workout leaves the clock stopped. Tap the workout timer to start, pause 
 
 On **Home**, choose **Customize Home** (the sliders icon on small screens). Select cards and use the arrows or drag handles to put them in order. **Save layout** applies your choices across devices. **Restore defaults** followed by **Save layout** brings back the original arrangement. Start, resume, repeat and cardio controls always stay at the top. Hiding the Home calendar leaves the Progress and History calendars available.
 
+## Activity and encouragement
+
+**Friends → Friends activity** appears after you have a confirmed friend. **Share activity** lets you pick a completed session and up to four recipients. Review the exact summary before sharing. It includes the date and activity type. Set count and cardio minutes are optional. Exercise names, workout titles, notes, weights, heart rate, photos and measurements stay out of the feed.
+
+Each friend sees your five most recent posts to them. A post is a snapshot. Use **Shared by me → Retract** to remove it for that friend, even after editing or deleting the original session. **From friends** lets you send encouragement. Tap another reaction to replace it, or tap the selected reaction to clear it. Removing or blocking a friend clears posts and reactions between you. No public feed or access to another person’s log is involved.
+
+To send a workout or routine outside the app, open its **…** menu, choose **Share workout** or **Share routine** and review the text. Weights are optional. Use the device share sheet where available, copy the text or download a text file. Once you send text outside LiftFolio, you can’t retract it from the feed controls.
+
+### Challenge updates and repeat rounds
+
+- The **bell** for social profiles shows in-app invitations, new participants, goal milestones, approaching deadlines and recent results. Open a row to view that challenge. **Mark all read** and **Mute notification dot** are specific to this account and browser. No system push permission is needed.
+- **Challenges → New challenge → Repeat** defaults to a single challenge. Choose two to four weekly or monthly rounds. Review each date range before creating them. Invitations for all rounds go out together. Friends can accept each separately, and each round has independent standings and controls.
+- **Challenges → History** shows lifetime statistics from your available completed rounds, including goals reached, wins and first-place ties. Only scored competitive rounds with opponents count for wins and ties. Cancelled rounds are excluded.
+
 ## Track progress
 
 **Progress** shows your calendar, weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.

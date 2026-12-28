@@ -1,0 +1,5 @@
+.share-training {grid-template-columns:minmax(0,1fr)}
+.share-training label.check {min-height:44px}
+.share-training textarea {background:var(--bg);line-height:1.55;max-height:34dvh;overflow-wrap:anywhere}
+.share-training .actions .button {flex:1 0 auto}
+.share-training .text-link {min-height:44px}
