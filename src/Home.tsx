@@ -34,7 +34,9 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
     item.members.some(member=>member.uid===props.social.uid && member.status==='joined'))
   const hour=new Date().getHours()
   const sessions = useMemo(()=>[...state.workouts, ...state.cardio.filter(item=>!item.workoutId)].sort(latestFirst),[state.workouts,state.cardio])
-  const records=useMemo(()=>getAchievements(state).filter(item=>item.kind!=='first'),[state])
+  const showRecords=!state.settings.homeLayout || state.settings.homeLayout.includes('records')
+  const records=useMemo(()=>showRecords ? getAchievements(state).filter(item=>item.kind!=='first') : [],
+    [state.workouts,state.exercises,showRecords])
   const favorites=state.exercises.filter(e=>e.favorite && !e.archived)
   const draft=state.draft
   const plans=useMemo(()=>occurrences(state,day,day),[state.routines,state.workouts,draft?.plan,day])

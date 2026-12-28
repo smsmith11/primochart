@@ -1,6 +1,6 @@
 import {today} from '../domain.js'
 import {heartPoints, validRates} from './heartRate.js'
-import type {Challenge, Member, Metric} from './socialTypes'
+import type {Challenge, Member, Metric, Profile} from './socialTypes'
 import type {Log} from './types'
 
 export const metricLabels:Record<Metric,string> = {
@@ -78,6 +78,42 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
     daily[date] = roundScore(amounts[date] / divisor)
   }
   return {total:roundScore(total / divisor), daily}
+}
+
+type Score = Pick<Member,'total'|'daily'>
+export type ScoreUpdate = {id:string, end:string, score:Score}
+
+export function matchesScore(member:Member, name:string, score:Score) {
+  return member.name===name && member.total===score.total &&
+    Object.keys(member.daily).length===Object.keys(score.daily).length &&
+    Object.keys(member.daily).every(date=>member.daily[date]===score.daily[date])
+}
+
+// Scope scores to one signed-in workspace. A draft edit, a friend's reaction
+// or another participant's score cannot affect the current user's totals.
+export function createScorePlanner() {
+  let previous:Pick<Log,'workouts'|'cardio'|'exercises'>|undefined
+  let cache = new Map<string,Score>()
+  return (state:Log, profile:Profile, challenges:Challenge[], day:string) => {
+    const {workouts,cardio,exercises}=state
+    if (!previous || previous.workouts!==workouts || previous.cardio!==cardio || previous.exercises!==exercises) {
+      cache.clear()
+    }
+    const active = new Map<string,Score>()
+    const updates:ScoreUpdate[] = []
+    for (const c of challenges) {
+      if (c.status!=='active' || day<c.start || day>c.end) continue
+      const mine=c.members.find(m=>m.uid===profile.uid)
+      if (mine?.status!=='joined') continue
+      const key=JSON.stringify([day,c.start,c.end,c.metric,c.exercises,c.rates])
+      const score=active.get(key) ?? cache.get(key) ?? scoreChallenge(state,c,day)
+      active.set(key,score)
+      if (!matchesScore(mine,profile.name,score)) updates.push({id:c.id,end:c.end,score})
+    }
+    cache=active
+    previous=active.size ? {workouts,cardio,exercises} : undefined
+    return updates
+  }
 }
 
 type Ranking = {name:string, total:number, rank:number, ids:string[]}

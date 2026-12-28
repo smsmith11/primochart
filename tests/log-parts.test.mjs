@@ -118,3 +118,39 @@ test('an unchanged draft needs no writes and an unexpected history hash blocks p
   assert.throws(() => logChanges({ ...previous.hashes, 'workouts-0': 'a'.repeat(64) }, next), { code: 'log/conflict' })
   assert.throws(() => logChanges({ ...previous.hashes, 'cardio-1': 'a'.repeat(64) }, next), { code: 'log/conflict' })
 })
+
+test('a second device can reuse validated history only after checking all parts and validating the draft', async () => {
+  const state = sampleLog()
+  state.draft = newDraft(['bench-press'])
+  state.workouts[0].notes = 'x'.repeat(250000)
+  const base = await prepareLogSave(state)
+  const updated = { ...state, draft: { ...state.draft, notes: 'Paused between sets' } }
+  async function receive(log, corruptPart) {
+    const { parts, hashes } = await packLog(log)
+    if (corruptPart) parts.set(corruptPart, '[]')
+    return unpackLog(readManifest({ revision: crypto.randomUUID(), hashes }), parts, base)
+  }
+  const remote = await receive(updated)
+  assert.equal(remote.workouts, base.log.workouts)
+  assert.equal(remote.cardio, base.log.cardio)
+  assert.deepEqual(remote, updated)
+  assert.equal(base.log.draft.notes, '')
+  for (const part of ['workouts-0', 'workouts-1', 'cardio-0']) {
+    await assert.rejects(receive(updated, part), { code: 'log/invalid' })
+  }
+  for (const bad of [
+    { draft: newDraft(['missing']) },
+    { draft: { ...state.draft, id: state.workouts[0].id } },
+    { exercises: [] },
+    { workouts: [{}] },
+    { cardio: [{ ...state.cardio[0], workoutId: 'missing' }] },
+  ]) await assert.rejects(receive({ ...updated, ...bad }), { code: 'log/invalid' })
+  for (const change of [
+    { workouts: [] }, { cardio: [] }, { settings: { ...state.settings, sound: false } },
+    { workouts: [{ ...state.workouts[0], notes: 'Revised' }] },
+    { datasetId: 'other-dataset' },
+  ]) {
+    const next = { ...updated, ...change }
+    assert.deepEqual(await receive(next), next)
+  }
+})

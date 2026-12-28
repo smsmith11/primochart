@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArchiveRestore, Download, FileUp, History} from 'lucide-react'
-import {exportBackup, formatDuration, importBackup, today} from '../domain.js'
+import {exportBackup, formatDuration, today} from '../domain.js'
 import {hasLegacy, listRecoveries, loadLegacy, loadRecovery, markLegacyImported, repairLog, type DamagedLog} from './cloud'
 import { upgradeStarterGroups } from './groupMembership'
 import {errorMessage, type Account} from './auth'
@@ -23,11 +23,14 @@ export function exportLog(log:Log) {
 }
 function summary(log:Log) {
   const fields = ['Date','Workout','Exercises','Sets','Cardio seconds','Notes']
+  const durations=new Map<string,number>()
+  for (const c of log.cardio) if (c.workoutId) {
+    durations.set(c.workoutId,(durations.get(c.workoutId)??0)+c.duration)
+  }
   const rows = log.workouts.map(workout=>{
     const totals=entryTotals(workout.entries)
-    const cardio=log.cardio.filter(c=>c.workoutId===workout.id)
     return [workout.date,workout.name,workout.entries.length,totals.sets,
-      cardio.reduce((sum,c)=>sum+c.duration,totals.cardioDuration),workout.notes]
+      totals.cardioDuration+(durations.get(workout.id)??0),workout.notes]
   })
   for (const c of log.cardio.filter(item=>!item.workoutId)) rows.push([c.date,c.name,0,0,c.duration,c.notes])
   function csv(value:unknown) {
@@ -47,7 +50,7 @@ export function RepairLog({account,damaged,retry}:{account:Account,damaged:Damag
     save={async data=>{await repairLog(account.uid,damaged,data);retry()}}/>
 }
 
-type Review = ReturnType<typeof reviewSnapshot> & {legacy:boolean}
+type Review = ReturnType<typeof reviewSnapshot> & {legacy:boolean, current:Log|null}
 function SnapshotDetails({review}:{review:Review}) {
   const {savedAt,running,resting,data} = review
   const draft = data.draft
@@ -63,8 +66,10 @@ function SnapshotDetails({review}:{review:Review}) {
 export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRestored}:DataProps) {
   const [legacy,setLegacy]=useState(false)
   const [claim,setClaim]=useState(false)
-  const [copies,setCopies]=useState<Awaited<ReturnType<typeof listRecoveries>>>([])
+  const [{copies,skipped},setCopies]=useState<Awaited<ReturnType<typeof listRecoveries>>>({copies:[],skipped:0})
+  const [recoveryVersion,refreshRecoveries]=useState(0)
   const [review,setReview]=useState<Review|null>(null)
+  const changed=review !== null && review.current !== state
   const [downloaded,setDownloaded]=useState<DamagedLog>()
   const [confirmed,setConfirmed]=useState<DamagedLog>()
   const [problem,setProblem]=useState('')
@@ -76,7 +81,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
     if(!damaged) hasLegacy(uid).then(available=>{if(active)setLegacy(available)}).catch(()=>setProblem('Unable to read this device’s previous log.'))
     if(!promptOnly) listRecoveries(uid).then(items=>{if(active)setCopies(items)}).catch(()=>setProblem('Recovery copies are unavailable on this device.'))
     return ()=>{active=false}
-  },[uid,promptOnly,review,damaged])
+  },[uid,promptOnly,recoveryVersion,damaged])
   async function preview(source:()=>Promise<{data:Log|null,savedAt?:string}>,isLegacy=false) {
     if(busy)return
     setBusy(true)
@@ -84,14 +89,16 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
     try {
       const {data,savedAt}=await source()
       if(!data) throw new Error()
-      const verified=upgradeStarterGroups(importBackup(exportBackup(data)))
+      // File, legacy and recovery readers each validate the snapshot once.
+      const verified=upgradeStarterGroups(data)
       setConfirmed(undefined)
-      setReview({...reviewSnapshot(verified,savedAt),legacy:isLegacy})
+      setReview({...reviewSnapshot(verified,savedAt),legacy:isLegacy,current:state})
+      if(isLegacy)refreshRecoveries(value=>value+1)
     } catch {setProblem('Unable to open that log. Choose a valid LiftFolio backup or recovery copy.')}
     finally {setClaim(false);setBusy(false)}
   }
   async function restore() {
-    if(!review || busy || (damaged && (confirmed!==damaged || downloaded!==damaged)))return
+    if(!review || changed || busy || (damaged && (confirmed!==damaged || downloaded!==damaged)))return
     setBusy(true)
     const log=review.data
     const settings=state ? {...state.settings,...log.settings,name:state.settings.name,avatar:state.settings.avatar,onboarded:true}
@@ -106,6 +113,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
         await markLegacyImported(uid).catch(()=>notify('Restored. This browser could not mark the import complete.'))
       }
       setReview(null)
+      refreshRecoveries(value=>value+1)
       notify('Workout log restored to your account.')
     } catch(error) {setProblem(damaged ? errorMessage(error) : 'This log could not be saved. Review the connection and retry.')}
     finally {setBusy(false)}
@@ -136,9 +144,10 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
       </section>
       <section className="card stack"><h2><History size={18}/> Recovery copies</h2>
         <p className="muted">Up to 30 recent snapshots are saved in this browser for this account.</p>
-        {!copies.length && <p>No recovery copies yet.</p>}
+        {skipped>0 && <p role="status">Some recovery copies couldn’t be read. You can still import a JSON backup.</p>}
+        {!copies.length && !skipped && <p>No recovery copies yet.</p>}
         {copies.map(copy=><button key={copy.id} className="list-link" onClick={()=>preview(async()=>({data:await loadRecovery(uid,copy.id),savedAt:copy.savedAt}))}>
-          <span><strong>{copy.reason}</strong><small>{new Date(copy.savedAt).toLocaleString()} · {copy.workouts} workouts</small></span>Review</button>)}
+          <span><strong>{copy.reason}</strong><small>{copy.savedAt ? new Date(copy.savedAt).toLocaleString() : 'Backup date unknown'} · {copy.workouts} workouts</small></span>Review</button>)}
       </section>
     </>}
     {problem && !review && <p role="alert" className="problem">{problem}</p>}
@@ -182,8 +191,12 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
           I saved the damaged copy and understand this replaces my entire online log.</label>
       </>}
       {problem && <p role="alert" className="problem">{problem}</p>}
+      {changed && !busy && <div className="stack">
+        <p role="alert" className="problem">Your account changed during review. Check the updated counts and current draft before replacing your log.</p>
+        <button className="button" onClick={()=>setReview({...review,current:state})}>I reviewed the updated log</button>
+      </div>}
       <div className="actions"><button className="button" disabled={busy} onClick={()=>setReview(null)}>Cancel</button>
-        <button className="button primary" disabled={busy || (!!damaged && confirmed!==damaged)} onClick={restore}>Replace workout log</button></div>
+        <button className="button primary" disabled={busy || changed || (!!damaged && confirmed!==damaged)} onClick={restore}>Replace workout log</button></div>
     </Modal>}
   </>
 }

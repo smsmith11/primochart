@@ -1,0 +1,52 @@
+import {test, expect} from '@playwright/test'
+import {button, heading, nav, signIn} from './social-fixtures'
+
+test('changing sign-in forms preserves the email and keyboard users can correct a password mismatch',async ({page})=>{
+  await page.context().route('**/*',route=>
+    new URL(route.request().url()).hostname==='127.0.0.1' ? route.continue() : route.abort())
+  await page.goto('/')
+  const email=page.getByLabel('Email address',{exact:true})
+  await email.fill('keyboard@example.test')
+  await button(page,'Forgot password?').press('Enter')
+  await expect(heading(page,'Reset your password')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(email).toBeFocused()
+  await expect(email).toHaveValue('keyboard@example.test')
+  await button(page,'Back to sign in').press('Enter')
+  await expect(heading(page,'Welcome back')).toBeFocused()
+  await button(page,'Create an account').press('Enter')
+  await expect(heading(page,'Create an account')).toBeFocused()
+  const confirm=page.getByLabel('Confirm password',{exact:true})
+  await page.getByLabel('Password',{exact:true}).fill('sample-password')
+  await confirm.fill('sample-password-typo')
+  await button(page,'Create account').press('Enter')
+  await expect(confirm).toBeFocused()
+  await expect(confirm).toHaveAttribute('aria-invalid','true')
+  await expect(confirm).toHaveAccessibleDescription('Enter the same password in both fields.')
+  await confirm.fill('sample-password')
+  await expect(confirm).not.toHaveAttribute('aria-invalid','true')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('Skip to content keeps the current screen, filters and Back history on desktop and phone',async ({page,request})=>{
+  await signIn(page,request,'Taylor')
+  await button(nav(page),'Exercises').click()
+  const search=page.getByRole('searchbox',{name:'Search exercises'})
+  await search.fill('Bench')
+  const main=page.getByRole('main',{name:'Exercises',exact:true})
+  const url=page.url()
+  const depth=await page.evaluate(()=>history.length)
+  for (const width of [1280,390]) {
+    await page.setViewportSize({width,height:740})
+    const skip=page.getByRole('link',{name:'Skip to content'})
+    await skip.focus()
+    await expect(skip).toBeInViewport()
+    await page.keyboard.press('Enter')
+    await expect(main).toBeFocused()
+    await expect(search).toHaveValue('Bench')
+    expect(page.url()).toBe(url)
+    expect(await page.evaluate(()=>history.length)).toBe(depth)
+  }
+  await page.goBack()
+  await expect(page.getByRole('main',{name:'Home',exact:true})).toBeVisible()
+})

@@ -102,6 +102,8 @@ node --test tests/site-build.mjs
 
 Playwright also runs the suite in WebKit when available. Install it with `pnpm exec playwright install webkit` for additional Safari engine coverage.
 
+Run `node --test tests/large-history.test.mjs` to profile a synthetic log with 5,000 workouts and 1,000 runs. It checks totals and how often the app scans records. Timings vary by machine. The browser suite also tests separate desktop and phone-sized sessions against the demo project, including editing the same workout, updating three challenge scores, and handling a newer draft during a backup review.
+
 The build type-checks the app and produces `dist/`. Run `pnpm preview` to serve that build. For a test build connected to the emulators, use `VITE_USE_EMULATORS=true pnpm build` first. Keep that build local.
 
 ## Prepare Firebase on the no-card Spark plan
@@ -140,6 +142,8 @@ Open LiftFolio in the **same browser or installed web app on the same device and
 3. **Replace workout log** makes the incoming log active across your devices. Cancel to keep the current cloud log. If you have separate histories on two devices, keep a JSON export of each before deciding which one to use.
 
 In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Existing backups are still compatible. Device recovery copies are specific to the browser and account.
+
+If another device saves changes while you review a backup, LiftFolio pauses the replacement. Check the updated counts and current draft. Choose **I reviewed the updated log** to continue, or **Cancel** to keep the latest data. If a recovery copy is unreadable, you can still review the other copies or import a JSON backup.
 
 Review the backup timestamp, workout counts and incoming draft before replacing your log. On restore, a running timer pauses at the snapshot time. For an older copy without a reliable capture time, only previously accumulated timer segments are kept.
 

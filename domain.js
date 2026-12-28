@@ -784,7 +784,7 @@ function validateSettings(settings) {
 }
 
 function validateSavedEntry(entry, exerciseIds) {
-  requireBackup(exerciseIds.includes(entry.exerciseId) && validMeasures(entry.measures)
+  requireBackup(exerciseIds.has(entry.exerciseId) && validMeasures(entry.measures)
     && typeof entry.tracking === 'boolean' && TIME_GOALS.includes(entry.timeGoal) && isId(entry.configurationId)
     && text(entry.notes));
   const effortIds = checkedIds(entry.efforts);
@@ -888,7 +888,7 @@ function validateDraft(draft, exercises, routineIds) {
       }
     }
   }
-  validateCardio(draft.cardioEntries ?? [], [draft.id]);
+  validateCardio(draft.cardioEntries ?? [], new Set([draft.id]));
 }
 
 // Only use with an already validated log. A draft cannot change any completed
@@ -908,7 +908,7 @@ function validateCardio(entries, workoutIds) {
     requireBackup(validDate(item.date) && text(item.name) && hasText(item.name) && text(item.notes)
       && text(item.recordedAt) && Number.isFinite(Date.parse(item.recordedAt))
       && record(item.fields) && Array.isArray(item.splits)
-      && (item.workoutId == null || workoutIds.includes(item.workoutId)));
+      && (item.workoutId == null || workoutIds.has(item.workoutId)));
     const checked = makeCardio(item);
     requireBackup(item.duration === checked.duration);
     requireBackup(JSON.stringify(item.fields) === JSON.stringify(Object.fromEntries(
@@ -919,7 +919,9 @@ function validateCardio(entries, workoutIds) {
   }
 }
 
-function validateState(state) {
+// Accept freshly decoded JSON here. File imports also validate the backup
+// envelope in importBackup before reaching this shared schema check.
+export function validateState(state) {
   requireBackup(record(state) && state.version === VERSION && isId(state.datasetId));
   validateSettings(state.settings);
   if (state.bodyLog !== undefined) validateBodyLog(state.bodyLog);
@@ -960,7 +962,8 @@ function validateState(state) {
     requireBackup(validSchedules(routine.schedules), 'Check the workout schedule in this backup.');
   }
   requireBackup(distinct(state.routines.flatMap(r => (r.schedules ?? []).map(rule => rule.id))));
-  const workoutIds = checkedIds(state.workouts);
+  const savedExercises = new Set(exerciseIds);
+  const workoutIds = new Set(checkedIds(state.workouts));
   validateCardio(state.cardio, workoutIds);
   const linkedWorkoutIds = new Set(state.cardio.map(item => item.workoutId));
   for (const workout of state.workouts) {
@@ -972,13 +975,13 @@ function validateState(state) {
     checkedIds(workout.entries);
     requireBackup(distinct(workout.entries.map(entry => entry.exerciseId))
       && (workout.entries.length > 0 || linkedWorkoutIds.has(workout.id)));
-    workout.entries.forEach(entry => validateSavedEntry(entry, exerciseIds));
+    workout.entries.forEach(entry => validateSavedEntry(entry, savedExercises));
   }
   checkedIds(state.breaks);
   requireBackup(state.breaks.every(event => validDate(event.date) && optionalTimestamp(event.recordedAt)
-    && (event.exerciseId == null || exerciseIds.includes(event.exerciseId))));
+    && (event.exerciseId == null || savedExercises.has(event.exerciseId))));
   if (state.draft != null) {
-    requireBackup(!workoutIds.includes(state.draft.id));
+    requireBackup(!workoutIds.has(state.draft.id));
     validateDraft(state.draft, state.exercises, routineIds);
   }
   return state;

@@ -1,4 +1,4 @@
-import { exportBackup, importBackup, withValidatedDraft } from '../domain.js'
+import { validateState, withValidatedDraft } from '../domain.js'
 import type { Log } from './types'
 
 // A Firestore document must fit in 1 MiB. Keep the frequently edited draft and
@@ -98,7 +98,9 @@ export async function prepareLogSave(source: Log, previous?: LogBase) {
     }
     return { source, log, hashes, parts }
   }
-  const log = importBackup(exportBackup(source))
+  // Keep the confirmed copy isolated without expanding a large history into
+  // an indented download and parsing that extra whitespace on every save.
+  const log = validateState(JSON.parse(JSON.stringify(source)))
   return { source, log, ...await packLog(log) }
 }
 
@@ -117,7 +119,19 @@ export function logChanges(remote: LogManifest['hashes'], next: Awaited<ReturnTy
   return { writes, removals }
 }
 
-export async function unpackLog(manifest: LogManifest, parts: Map<string, string>): Promise<Log> {
+// Match the complete set of history hashes in both directions, including
+// removed chunks. The current fields still have to match apart from the draft.
+function matchesBase(previous: LogBase, hashes: LogManifest['hashes'], current: Log) {
+  const history = (id: string) => !id.startsWith('current-')
+  const ids = Object.keys(hashes).filter(history)
+  if (ids.length !== Object.keys(previous.hashes).filter(history).length ||
+      ids.some(id => hashes[id] !== previous.hashes[id])) return false
+  const { workouts, cardio, draft, ...oldFields } = previous.log
+  const { draft: incoming, ...newFields } = current
+  return JSON.stringify(oldFields) === JSON.stringify(newFields)
+}
+
+export async function unpackLog(manifest: LogManifest, parts: Map<string, string>, previous?: LogBase): Promise<Log> {
   const ids = Object.keys(manifest.hashes)
   if (parts.size !== ids.length) corrupt()
   await Promise.all(ids.map(async id => {
@@ -131,8 +145,13 @@ export async function unpackLog(manifest: LogManifest, parts: Map<string, string
     return JSON.parse(values.join(''))
   }
   try {
-    const log = { ...combine('current'), workouts: combine('workouts'), cardio: combine('cardio') }
-    return importBackup(exportBackup(log))
+    const current = combine('current')
+    // All payloads passed the integrity check above. A set edit from another
+    // device can reuse exactly the history validated for this account.
+    if (previous && matchesBase(previous, manifest.hashes, current)) {
+      return withValidatedDraft(previous.log, current.draft)
+    }
+    return validateState({ ...current, workouts: combine('workouts'), cardio: combine('cardio') })
   } catch {
     corrupt()
   }
