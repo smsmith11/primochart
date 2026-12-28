@@ -158,7 +158,8 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
     content.current?.focus({preventScroll:true})
   }
   const logoProps={onClick:home,'aria-label':tab==='home'?'LiftFolio, scroll Home to the top':'LiftFolio, go to Home'}
-  const tutorial=useTutorial({uid:account.uid,tab,go,back,home,firstSetup,hasDraft:!!log.draft})
+  const tutorial=useTutorial({uid:account.uid,tab,go,back,home,firstSetup,hasDraft:!!log.draft,
+    homeCalendar:log.settings.homeLayout?.includes('calendar') ?? true})
   useLayoutEffect(()=>{ manage(undefined) },[route,log.datasetId,resetVersion])
   useEffect(()=>{ setDeletion(undefined) },[log.datasetId,resetVersion])
   async function saveDeletion(next:Log, reason:string) {

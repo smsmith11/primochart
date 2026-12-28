@@ -44,6 +44,31 @@ test('revised tips can return unless permanently dismissed and new releases are 
   assert.equal(storage.getItem('liftfolio:guidance:v1:test:release'),release)
 })
 
+test('upgrading from Training insights only reopens revised tips and keeps permanent opt-outs', () => {
+  const storage = memory()
+  const prefix = 'liftfolio:guidance:v1:member:'
+  storage.setItem(prefix+'release','training-insights-1')
+  storage.setItem(prefix+'tip:repeat','1')
+  storage.setItem(prefix+'tip:calendar','1')
+  storage.setItem(prefix+'updates','off')
+  const store = guidanceStore('member',storage)
+  assert.ok(store.unread())
+  assert.equal(store.preferences().updates,false)
+  assert.ok(store.shouldShow('repeat'))
+  assert.match(featureTips.repeat.text,/Copy previous sets/)
+  assert.equal(store.shouldShow('calendar'),false)
+  for (const topic of ['groupedSets','warmups','scheduled','progression','sharing']) {
+    assert.ok(store.shouldShow(topic))
+    store.seen(topic)
+    assert.equal(guidanceStore('member',storage).shouldShow(topic),false)
+  }
+  storage.setItem(prefix+'tip:repeat','never')
+  store.readRelease()
+  const reopened = guidanceStore('member',storage)
+  assert.equal(reopened.shouldShow('repeat'),false)
+  assert.equal(reopened.unread(),false)
+})
+
 test('reset clears only current tutorial progress and preserves preferences and unrelated data', () => {
   const storage = memory()
   const store = guidanceStore('pat',storage)

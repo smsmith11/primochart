@@ -4,6 +4,7 @@ import {formatDuration} from '../domain.js'
 import {useCalendar} from './CalendarProvider'
 import {calendarYears, moveMonths} from './calendarData'
 import {exerciseInsight, exerciseInsights, type ExerciseInsight} from './exerciseInsights'
+import {FeatureTip} from './FeatureTip'
 import {groupFrequency, type GroupFrequency} from './groupFrequency'
 import {numberOfDays, offsetDay, shortDate, trainingReport, type InsightPeriod} from './reportData'
 import type {ScreenProps} from './types'
@@ -171,6 +172,7 @@ export function TrainingInsights({state,save,go}:Props) {
       <div className="insight-footer">
         <div>
           <IdeasPreference {...{state,save}}/>
+          {now && !state.settings.progressionIdeas && trends.some(item=>item.suggestion) && <FeatureTip topic="progression"/>}
           {!now && state.settings.progressionIdeas===true && <small>Return to today to see current ideas.</small>}
         </div>
         <details>

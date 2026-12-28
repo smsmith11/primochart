@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import {
   Activity, ArrowRight, BookOpen, CalendarDays, ChartNoAxesCombined, Check,
   ChevronLeft, ChevronRight, CircleHelp, Clock, Compass, Dumbbell, FolderClosed, History, Play, Plus,
-  Repeat2, RotateCcw, Trophy, Users, X
+  Repeat2, RotateCcw, Search, Trophy, Users, X
 } from 'lucide-react'
-import { Help, Modal } from './Help'
+import { Help, Modal, helpArticles } from './Help'
 import { MiniDirectory, miniEntry } from './MiniGuides'
-import { isMiniTab, miniTabs, miniTutorials, readMiniProgress, type MiniTab, type MiniStatus } from './miniTutorials'
-import { guidanceStore, type Preferences } from './guidance'
+import { isMiniTab, miniTabs, miniTutorials, readMiniProgress, type MiniTab, type MiniStatus, type MiniProgress } from './miniTutorials'
+import { featureTips, guidanceStore, type Preferences } from './guidance'
+import { useVisitState } from './visit'
+import { helpMatcher } from './helpSearch'
 import type { ScreenProps, Tab } from './types'
 import './tutorial.css'
 
@@ -16,32 +18,32 @@ const MiniExamples = lazy(() => import('./MiniExamples'))
 // The tour and the individual page tips use the same destinations and copy.
 const topics = [
   { tab:'home', icon:CalendarDays, title:'Your training calendar', target:'.home-calendar',
-    copy:'Dots mark training days. Home and Progress share your selected date and calendar view.' },
+    copy:'Pick a date here or in Progress. Use Customize Home to move or hide cards, including this calendar.' },
   { tab:'home', icon:Repeat2, title:'Repeat a workout', target:'.training-hero',
-    copy:'Repeat Workout brings back a past session or a saved routine so you can skip retyping it.' },
+    copy:'Start today’s scheduled routine here. Repeat Workout lets you choose a past session and copy its sets, or start a saved routine.' },
   { tab:'exercises', icon:Dumbbell, title:'Your exercise library', target:'.train-filter',
-    copy:'Filter by group to narrow the list. A star marks a favorite exercise.' },
+    copy:'Filter by group, star your favorites or choose a custom order. Duplicate an exercise to track a variation separately.' },
   { tab:'history', icon:History, title:'Past workouts', target:'.home-calendar, .report-line > button:has(.lucide-calendar-days)[aria-pressed=false]',
-    copy:'History opens with the month in view. Pick a day to see its activity below the calendar.' },
-  { tab:'progress', icon:ChartNoAxesCombined, title:'Goals and records', target:'.home-calendar',
-    copy:'The calendar follows your selection on Home. The rings track goals for that week, and the medal marks personal records.' },
+    copy:'Pick a date to filter your sessions. Search by name or notes and use the pencil to correct a set.' },
+  { tab:'progress', icon:ChartNoAxesCombined, title:'Goals and records', target:'.weekly-goals',
+    copy:'The rings follow your selected week. Check your personal records, set a longer goal or open Training insights to compare months.' },
   { tab:'challenges', icon:Trophy, title:'Challenges', target:'.challenges > .card, .friend-setup',
-    copy:'Follow your team’s score here. Use Friends to see your training partners.' },
+    copy:'Create an optional social profile and add friends to invite them to a challenge. Play once or repeat weekly or monthly. Check the bell for updates.' },
   { tab:'routines', icon:FolderClosed, title:'Saved routines', target:'.training > .card',
-    copy:'Your saved exercise lists live here. Open a routine to see the exercises it includes.' },
+    copy:'Add targets and group exercises into supersets. Choose Schedule routine to put a training day on your calendar.' },
   { tab:'cardio', icon:Activity, title:'Cardio', target:'.training > .card',
-    copy:'You can review time and distance here. Cardio minutes count toward your weekly goal.' },
+    copy:'Save a preset to start your usual activity faster. Use Heart rate zones to import Apple Health readings for a session.' },
   { tab:'friends', icon:Users, title:'Friends', target:'.friends-page > section:not(.friend-profile), .friend-setup',
-    copy:'This is where you find your training partners and see who shares a challenge with you.' },
+    copy:'Find a friend by exact username. Share activity sends a summary only to the friends you choose. Your workout log stays private.' },
   { tab:'workout', icon:Plus, title:'Workout shortcuts', target:'.training > .card, .training-hero',
-    copy:'The LiftFolio logo takes you Home without stopping a running workout or rest timer.' }
+    copy:'Once you open a workout, tap the Rest time at the top to change the countdown. The LiftFolio logo takes you Home while your timers keep running.' }
 ] as const
 
 const tour = topics.slice(0, 6)
 type Popup = { mode:'welcome'|'complete', tab:Tab } | { mode:'tour'|'tip', tab:Tab, step:number }
-  | { mode:'mini', tab:MiniTab, step:number }
+  | { mode:'mini', tab:Tab, guide:MiniTab, step:number }
 type Options = Pick<ScreenProps,'tab'|'go'|'back'> & {
-  uid:string, firstSetup:boolean, hasDraft:boolean, home:()=>void
+  uid:string, firstSetup:boolean, hasDraft:boolean, homeCalendar:boolean, home:()=>void
 }
 
 function readStep(key:string) {
@@ -52,7 +54,7 @@ function readStep(key:string) {
   return -1
 }
 
-export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:Options) {
+export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft, homeCalendar }:Options) {
   // Workspace is keyed by account. Avoid syncing hints or visit history to the training log.
   const [store] = useState(() => guidanceStore(uid))
   const {tourKey:key, miniPrefix:prefix} = store
@@ -84,7 +86,11 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
   function dismiss() {
     setPopup(null)
     requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-tutorial-tip]')?.focus({preventScroll:true})
+      if (mini?.tab==='help') {
+        const tile=document.querySelector<HTMLElement>('[data-guide="'+mini.guide+'"]')
+        tile?.focus({preventScroll:true})
+        tile?.scrollIntoView({block:'nearest'})
+      } else document.querySelector<HTMLElement>('[data-tutorial-tip]')?.focus({preventScroll:true})
     })
   }
   function showDirectory(quick:boolean) {
@@ -109,10 +115,11 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
     try { localStorage.setItem(prefix + name, JSON.stringify(status)) } catch { /* Resume in memory. */ }
   }
   function openMini(name:MiniTab, step = minis[name]?.step ?? 0) {
-    if (tab !== name) go(name)
+    const destination = isMiniTab(name) ? name : 'help'
+    if (tab !== destination) go(destination)
     setCompleted(undefined)
     updateMini(name, {step})
-    setPopup({mode:'mini', tab:name, step})
+    setPopup({mode:'mini', tab:destination, guide:name, step})
   }
   function hidePrompt() {
     if (!isMiniTab(tab)) return
@@ -135,10 +142,10 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
   }
   function next() {
     if (mini) {
-      if (mini.step + 1 < miniTutorials[mini.tab].steps.length) openMini(mini.tab, mini.step + 1)
+      if (mini.step + 1 < miniTutorials[mini.guide].steps.length) openMini(mini.guide, mini.step + 1)
       else {
-        updateMini(mini.tab, {step:undefined, done:true})
-        setCompleted(mini.tab)
+        updateMini(mini.guide, {step:undefined, done:true})
+        setCompleted(mini.guide)
         dismiss()
       }
       return
@@ -152,8 +159,10 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
   }
   function previous() {
     if (mini) {
-      if (mini.step === 0) openHelp()
-      else openMini(mini.tab, mini.step - 1)
+      if (mini.step === 0) {
+        if (mini.tab==='help') dismiss()
+        else openHelp()
+      } else openMini(mini.guide, mini.step - 1)
       return
     }
     if (popup?.mode !== 'tour') return
@@ -171,31 +180,51 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft }:O
       acknowledge:() => {store.readRelease(); setUnread(false)}
     },
     entry: !active && isMiniTab(tab) ?
-      miniEntry(tab, minis[tab] ?? {}, completed === tab, () => openMini(tab), hidePrompt, openHelp, preferences.suggestions) : undefined,
+      miniEntry(tab, minis[tab] ?? {}, completed === tab, () => openMini(tab), hidePrompt, openHelp, preferences.suggestions && !hasDraft) : undefined,
     // Keep the underlying screen mounted, including the user's filters, form
     // edits and live trackers. No account data or save callbacks reach the examples.
     sample: mini && <div className="mini-sample" inert>
-      <h1>{miniTutorials[mini.tab].label}</h1>
+      <h1>{miniTutorials[mini.guide].label}</h1>
       <Suspense fallback={<p>Loading example…</p>}>
-        <MiniExamples tab={mini.tab} step={mini.step}/>
+        <MiniExamples tab={mini.guide} step={mini.step}/>
       </Suspense>
     </div>,
     showTip: tip < 0 ? undefined : () => open(tip, 'tip'),
     page: <TutorialPage progress={progress} back={back} start={step => open(step, 'tour')}
       quick={quickTips} toggle={() => setQuickTips(!quickTips)}
-      directory={<MiniDirectory progress={minis} open={openMini}/>}
+      minis={minis} openMini={openMini}
       showTopic={step => open(step, 'tip')} settings={() => go('settings')} home={home}/>,
-    overlay: active && <TutorialDialog popup={popup} close={dismiss} openTopics={() => showDirectory(true)}
+    overlay: active && <TutorialDialog popup={popup} homeCalendar={homeCalendar} close={dismiss} openTopics={() => showDirectory(true)}
       start={() => open(0, 'tour')} next={next} previous={previous} home={() => { setPopup(null); home() }}/>
   }
 }
 
-function TutorialPage({progress, back, start, showTopic, settings, home, quick, toggle, directory}:{
-  quick:boolean, toggle:()=>void, directory:React.ReactNode,
+function TutorialPage({progress, back, start, showTopic, settings, home, quick, toggle, minis, openMini}:{
+  quick:boolean, toggle:()=>void, minis:MiniProgress, openMini:(name:MiniTab)=>void,
   progress:number, back:()=>void, start:(step:number)=>void, showTopic:(step:number)=>void,
   settings:()=>void, home:()=>void
 }) {
   const [help, setHelp] = useState(false)
+  const [query,setQuery] = useVisitState<string>('tutorialSearch','')
+  const input = useRef<HTMLInputElement>(null)
+  const searching = !!query.trim()
+  const matches = helpMatcher(query)
+  const guides = searching ? miniTabs.filter(name=>{
+    const guide=miniTutorials[name]
+    return matches([guide.label,guide.blurb,...guide.steps.flat()].join(' '))
+  }) : undefined
+  const articles = searching ? helpArticles.filter(article=>matches(article.text)) : []
+  const tips = Object.values(featureTips).filter(tip=>!searching || matches(tip.title+' '+tip.text))
+  const destinations=topics.map((item,step)=>({...item,step}))
+    .filter(item=>!searching || matches(item.title+' '+item.copy))
+  const showWelcome = !searching || matches('Welcome tour Show me around Start over Resume Replay')
+  const support = searching && matches('Help and feedback support report an issue suggest a feature install LiftFolio add to Home Screen iPhone Safari Mac Dock')
+  const count = (guides?.length ?? 0)+articles.length+tips.length+destinations.length+Number(showWelcome)+Number(support)
+  function clear() {
+    setQuery('')
+    input.current?.focus()
+  }
+  function switchDirectory() { setQuery(''); toggle() }
   const finished = progress === tour.length
   const paused = progress >= 0 && !finished
   const Icon = finished ? RotateCcw : Play
@@ -203,30 +232,50 @@ function TutorialPage({progress, back, start, showTopic, settings, home, quick, 
     <div className="page-title">
       <button className="icon-button" onClick={back} aria-label="Back"><ChevronLeft size={22}/></button>
       <h1>Help &amp; Tutorials</h1>
-      {quick ? <button className="page-tip" onClick={toggle} aria-label="Mini tutorials"><BookOpen size={16}/>Guides</button>
-        : <button className="page-tip" onClick={toggle} aria-label="Quick tips and welcome tour">
+      {quick ? <button className="page-tip" onClick={switchDirectory} aria-label="Mini tutorials"><BookOpen size={16}/>Guides</button>
+        : <button className="page-tip" onClick={switchDirectory} aria-label="Quick tips and welcome tour">
           <CircleHelp size={16}/><span className="mini-wide">Quick tips</span><span className="mini-small">Tips</span>
         </button>}
     </div>
-    {!quick ? directory : <>
-    <section className="card tutorial-start">
-      <div className="row"><h2>Show me around</h2><Compass size={23} aria-hidden="true"/></div>
-      <p>{paused ? 'You left off at “' + topics[progress].title + '.”' : 'See the highlights in about 30 seconds.'}</p>
-      <div className="actions">
-        <button className="button primary" onClick={() => start(paused ? progress : 0)}>
-          <Icon size={15}/>{finished ? 'Replay tour' : paused ? 'Resume tour' : 'Start tour'}
-        </button>
-        {paused && <button className="text-link" onClick={() => start(0)}>Start over</button>}
-      </div>
-    </section>
-    <section aria-label="Browse topics">
-      <h2>Browse topics</h2>
-      <div className="tutorial-topics">
-        {topics.map(({icon:Icon, title}, step) => <button key={title} onClick={() => showTopic(step)}>
-          <span><Icon size={17}/></span>{title}<ChevronRight size={16}/>
-        </button>)}
-      </div>
-    </section>
+    <div className="input-icon help-search">
+      <Search size={18} aria-hidden="true"/>
+      <input ref={input} type="search" aria-label="Search Help & Tutorials" placeholder="Search guides, tips and help"
+        value={query} onChange={e=>setQuery(e.target.value)} autoComplete="off" maxLength={120}
+        onKeyDown={event=>{if (event.key==='Escape' && query) {event.preventDefault();clear()}}}/>
+      {query && <button className="icon-button" aria-label="Clear search" onClick={clear}><X size={18}/></button>}
+    </div>
+    <div role="status" className="help-result-count">{searching && (count ?
+      count+(count===1?' result':' results') : 'No matches. Try “warm-up”, “calendar” or “backup”.')}</div>
+    {(searching ? !!guides?.length : !quick) && <MiniDirectory progress={minis} open={openMini} results={guides}/>}
+    {(quick || searching) && <>
+      {showWelcome && <section className="card tutorial-start">
+        <div className="row"><h2>Show me around</h2><Compass size={23} aria-hidden="true"/></div>
+        <p>{paused ? 'You left off at “' + topics[progress].title + '.”' : 'See the highlights in about 30 seconds.'}</p>
+        <div className="actions">
+          <button className="button primary" onClick={() => start(paused ? progress : 0)}>
+            <Icon size={15}/>{finished ? 'Replay tour' : paused ? 'Resume tour' : 'Start tour'}
+          </button>
+          {paused && <button className="text-link" onClick={() => start(0)}>Start over</button>}
+        </div>
+      </section>}
+      {destinations.length>0 && <section aria-label="Browse topics">
+        <h2>Browse topics</h2>
+        <div className="tutorial-topics">
+          {destinations.map(({icon:Icon, title, step}) => <button key={title} onClick={() => showTopic(step)}>
+            <span><Icon size={17}/></span>{title}<ChevronRight size={16}/>
+          </button>)}
+        </div>
+      </section>}
+      {tips.length>0 && <section aria-label="Feature tips" className="help-answers">
+        <h2>Feature tips</h2>
+        {tips.map(tip=><details key={tip.title}><summary>{tip.title}</summary><p>{tip.text}</p></details>)}
+      </section>}
+      {articles.length>0 && <section aria-label="Help articles" className="help-answers">
+        <h2>Help articles</h2>
+        {articles.map(article=><details key={article.title}><summary>{article.title}</summary>{article.body}</details>)}
+      </section>}
+    </>}
+    {support && <p className="muted">Open Help and feedback for installation instructions and support.</p>}
     <button className="list-link" onClick={() => setHelp(true)} aria-haspopup="dialog">
       <span className="link-info"><BookOpen/>Help and feedback</span><ChevronRight size={18}/>
     </button>
@@ -235,7 +284,6 @@ function TutorialPage({progress, back, start, showTopic, settings, home, quick, 
       <button className="text-link muted" onClick={home}>Back to Home</button>
     </div>
     {help && <Modal title="Help and feedback" close={() => setHelp(false)}><Help/></Modal>}
-    </>}
   </div>
 }
 
@@ -263,15 +311,17 @@ function WelcomeArt() {
   </svg>
 }
 
-function TutorialDialog({popup, close, openTopics, start, next, previous, home}:{
-  popup:Popup, close:()=>void, openTopics:()=>void, start:()=>void, next:()=>void, previous:()=>void, home:()=>void
+function TutorialDialog({popup, homeCalendar, close, openTopics, start, next, previous, home}:{
+  popup:Popup, homeCalendar:boolean, close:()=>void, openTopics:()=>void, start:()=>void, next:()=>void, previous:()=>void, home:()=>void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const welcome = popup.mode === 'welcome'
   const tip = popup.mode === 'tip'
-  const mini = popup.mode === 'mini' ? miniTutorials[popup.tab] : null
+  const mini = popup.mode === 'mini' ? miniTutorials[popup.guide] : null
   const step = 'step' in popup ? popup.step : -1
   const topic = mini ? { ...mini, tab:popup.tab, target:'[data-mini-target]', title:mini.steps[step][0], copy:mini.steps[step][1] }
+    : step===0 && !homeCalendar ? {...topics[0], target:'.home-heading',
+      copy:'Your calendar is hidden. Choose Customize Home, check Workout calendar and save the layout to bring it back. You can also use the calendar on Progress.'}
     : topics[step]
   const Icon = topic?.icon
   const steps = mini?.steps ?? tour

@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import {Activity, ArrowRight, Check, Dumbbell, Medal} from 'lucide-react'
 import {formatDuration} from '../domain.js'
 import {exerciseInsights} from './exerciseInsights'
+import {FeatureTip} from './FeatureTip'
 import {cardioStats, getAchievements, shortDate} from './reportData'
 import type {Log, ScreenProps} from './types'
 import {workoutTotals} from './workoutTotals'
@@ -108,6 +109,7 @@ export function Summary({state, done, go, back}: Props) {
       {done.highlights.map((highlight, index) => <p key={index}>{highlight}</p>)}
     </section>}
     {!!workout.entries.length && <ExerciseBreakdown state={state} workout={workout}/>}
+    {workout.entries.some(entry => entry.measures.includes('reps')) && <FeatureTip topic="warmups"/>}
     <div className="actions">
       <button className="button primary" onClick={() => go('history', workout.id)}>View workout<ArrowRight aria-hidden="true"/></button>
       <button className="button" onClick={() => go('home')}>Done</button>

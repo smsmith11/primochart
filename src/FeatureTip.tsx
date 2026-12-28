@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useRef, useState} from 'react'
+import {createContext, useContext, useEffect, useId, useRef, useState} from 'react'
 import {Lightbulb} from 'lucide-react'
 import {featureTips, type Feature, type guidanceStore, type Preferences} from './guidance'
 
@@ -25,6 +25,7 @@ export function FeatureTip({topic}:{topic:Feature}) {
 function InlineTip({topic,store}:{topic:Feature,store:Guidance['store']}) {
   const [visible,setVisible] = useState(() => store.shouldShow(topic))
   const note = useRef<HTMLDivElement>(null)
+  const description = useId()
   const {title,text} = featureTips[topic]
   useEffect(() => {
     if (!visible || !note.current) return
@@ -43,8 +44,8 @@ function InlineTip({topic,store}:{topic:Feature,store:Guidance['store']}) {
   if (!visible) return null
   return <div ref={note} className="feature-tip" role="note" aria-label={title+' tip'}>
     <Lightbulb size={17} aria-hidden="true"/>
-    <div>{text}
-      <button type="button" onClick={() => {store.seen(topic,true); setVisible(false)}}>Don’t show again</button>
+    <div><span id={description}>{text}</span>
+      <button type="button" aria-describedby={description} onClick={() => {store.seen(topic,true); setVisible(false)}}>Don’t show again</button>
     </div>
   </div>
 }

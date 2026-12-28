@@ -4,11 +4,13 @@ LiftFolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in,
 
 ## Finding your way around
 
-First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** for eight optional mini tutorials. Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. Both leave you on the page you were learning about. You can dismiss a suggestion and open its **Guide** later.
+First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** for 14 optional mini tutorials grouped by task. Search across guides, quick tips and help articles. Try “warm-ups”, “4 × 25” or “backup”. The search uses the built-in help text and stays in this browser.
+
+Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. The eight page guides leave you on the page you were learning about. The guides for Workout tools, Workout planning, Training insights, Personal goals, Body measurements and Customize Home play inside Help. You can dismiss a suggestion and open its **Guide** later.
 
 Choose **Quick tips** (**Tips** on a phone) inside Help & Tutorials to browse individual tips or start, resume or replay the welcome tour. Choose **Welcome screen** in Settings to see the introduction again. Progress stays in this browser for the signed-in account. The examples do not create workouts, change your log, invite friends or start tracking.
 
-Returning members can open **What’s new** from Home or revisit it in Settings. Short tips appear when you first use Year on the Home calendar, Repeat Workout, groups in New exercise, manual heart rate zones, a populated comparison chart or heart rate challenge scoring. A draft workout suppresses these tips and Home updates. Choose **Don’t show again** to dismiss a particular tip until you reset your tutorial progress.
+Returning members can open **What’s new** from Home or revisit it in Settings. Short tips explain calendar navigation, copying sets, exercise groups, heart rate, comparisons, scheduling, progression ideas and sharing. Look for warm-up guidance after finishing a workout and matching sets in History. While you have a draft, automatic suggestions, contextual tips and Home updates stay hidden. Choose **Don’t show again** to dismiss a particular tip until you reset your tutorial progress.
 
 **Settings → Tutorial preferences** controls suggestions, contextual tips and feature updates independently. Manual guides remain available. Resetting tutorial progress clears the tour, mini tutorial bookmarks and dismissed tips for this account in this browser. It preserves preferences, read updates, workout data and recovery copies.
 

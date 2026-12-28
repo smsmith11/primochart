@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import {
-  Activity, ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Bike, Bluetooth, Check,
-  ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Copy, Database, Download,
-  Dumbbell, Ellipsis, FolderClosed, Footprints, GripVertical, Layers, LocateFixed,
-  LogOut, MapPin, Medal, Pencil, Play, Plus, Repeat2, Search, ShieldCheck, Square,
-  SquareCheck, Star, Trash2, TrendingDown, TrendingUp, Trophy, Upload, User,
-  UserPlus, Users, X, type LucideIcon
+  Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, Bell, Bike,
+  Bookmark, CalendarDays, CalendarPlus, Camera, Check, ChevronDown, ChevronLeft,
+  ChevronRight, CircleCheck, Copy, Database, Download, Dumbbell, Ellipsis, Flame,
+  FolderClosed, Footprints, GripVertical, Layers, Link2, LocateFixed, LogOut, MapPin,
+  Maximize, Medal, Pencil, Play, Plus, Search, ShieldCheck, SlidersHorizontal,
+  Square, SquareCheck, Star, Timer, Trash2, TrendingDown, TrendingUp, Trophy,
+  Undo2, Upload, User, UserPlus, Users, type LucideIcon
 } from 'lucide-react'
 import type { MiniTab } from './miniTutorials'
 import './miniExamples.css'
@@ -62,36 +63,35 @@ const zones=['50–59%','60–69%','70–79%','80%+']
 
 function Exercises({step}:Step) {
   const library=<Panel title="Exercise library">
-    <Choices options={['All','Chest','Back','Legs']}/>
+    <Choices options={['All','Favorites','Archived']}/>
     {[lifts[0],lifts[1],['Goblet squat','Legs']].map(([name,info])=>
       <Item key={name} name={name} info={info} end={<Star size={18}/>}/>)}
   </Panel>
-  if (step===0) return <Example context={<>
-    <Panel title="Favorites"><Item icon={Star} name="Bench press" info="Chest"/></Panel>
-    <Panel title="Groups"><Line label="Back">6</Line><Line label="Chest">5</Line><Line label="Triceps">4</Line></Panel>
-  </>}>
-    <Sample><div className="sample-row">
-      <span className="sample-search"><Search size={17}/>Search exercises</span>
-      <Badge icon={Plus} primary>New exercise</Badge>
-    </div></Sample>
-    {library}
-  </Example>
   return <Example context={library}>
-    <Panel title="New exercise">
-      <Line label="Exercise name">Assisted dips</Line>
-      <Sample active={step===1}>
-        <Choice label="Measurements" value="Assisted weight + reps"/>
-        <Badge icon={TrendingDown}>Less assistance means progress</Badge>
+    <Panel title={['Exercise settings','New exercise','Exercises'][step]}>
+      <Sample>
+        {step===0 && <>
+          <Item name="Bench press" info="Chest · Weight + reps" end={null}/>
+          <Badge icon={Copy}>Duplicate exercise</Badge>
+          <Line label="New variation">Incline bench press</Line>
+        </>}
+        {step===1 && <>
+          <Line label="Exercise name">Assisted dips</Line>
+          <Choice label="Measurements" value="Assisted Weight + reps"/>
+          <Badge icon={TrendingDown}>Less assistance at the same reps</Badge>
+        </>}
+        {step===2 && <>
+          <Choice label="Sort" value="Custom"/>
+          <Item icon={GripVertical} name="Bench press" info="Chest" end={<Star size={18} className="sample-blue" fill="currentColor"/>}/>
+          <div className="sample-row"><b>Groups</b><span className="sample-blue">Create/Edit Groups</span></div>
+          <div className="sample-checks">
+            {['Bench press','Chest fly'].map(name=><span key={name}>
+              <SquareCheck className="sample-blue" size={17}/>{name}
+            </span>)}
+          </div>
+        </>}
       </Sample>
-      <Sample active={step===2}>
-        <div className="sample-row"><b>Groups</b><span className="sample-blue">Create/Edit Groups</span></div>
-        <div className="sample-checks">
-          {['Back','Chest','Shoulders','Triceps'].map(group=><span key={group}>
-            {group==='Chest'||group==='Triceps'?<SquareCheck className="sample-blue" size={17}/>:<Square size={17}/>}{group}
-          </span>)}
-        </div>
-      </Sample>
-      <Badge icon={Check} primary>Save exercise</Badge>
+      {step!==2 && <Badge icon={Check} primary>Save exercise</Badge>}
     </Panel>
   </Example>
 }
@@ -112,19 +112,19 @@ function Routines({step}:Step) {
     <Sample>
       <Badge icon={Plus} primary>New routine</Badge>
       <Choice label="Routine name" value="Upper body"/>
-      <Line label="Exercises">+ Add exercises</Line>
+      <Line label="Bench press">4 sets × 8 reps</Line>
+      <Line label="Weight and rest">95 lb · 90 sec</Line>
     </Sample>
     {list}
   </Example>
   return <Example context={list}>
-    {step===1?<Panel title="Edit routine">
-      <Sample><OrderedLifts count={3}/></Sample>
+    {step===1?<Panel title="New routine">
+      <Sample><OrderedLifts count={2}/><Badge icon={Link2}>Superset or circuit</Badge></Sample>
       <Badge icon={Check} primary>Save routine</Badge>
     </Panel>:<Panel title="Upper body">
       <Sample>
-        <div className="sample-row"><Badge icon={Play} primary>Start workout</Badge>{more}</div>
-        <Line label="Edit routine"><Pencil size={16}/></Line>
-        <Line label="Duplicate routine"><Copy size={16}/></Line>
+        <div className="sample-row"><Badge icon={CalendarPlus}>Schedule routine</Badge>{more}</div>
+        <Item icon={CalendarDays} name="Mon, Dec 21" info="Upper body" end={<Badge icon={Play} primary>Start</Badge>}/>
       </Sample>
       <Line label="Exercises">4</Line>
     </Panel>}
@@ -132,7 +132,7 @@ function Routines({step}:Step) {
 }
 
 function SampleCalendar() {
-  return <div className="sample-panel sample-calendar" data-mini-target="">
+  return <div className="sample-panel sample-calendar">
     <div className="sample-row"><Choices options={['Week','Month','Year']} selected={1}/><b className="sample-blue">Today</b></div>
     <div className="sample-row"><ChevronLeft size={17}/><b>December 2026</b><ChevronRight size={17}/></div>
     <div className="sample-dates">
@@ -154,23 +154,31 @@ function History({step}:Step) {
     <Item icon={Activity} name="Outdoor run" info="Dec 23 · 24 min"/>
     <Item name="Upper body" info="Dec 21 · 16 sets"/>
   </Panel>
-  if (step===0) return <Example context={recent}><SampleCalendar/></Example>
-  return <Example context={recent}>
+  if (step===0) return <Example context={recent}>
+    <SampleCalendar/>
+    <Sample>
+      <Line label="Dec 24"><span className="sample-blue">Show all dates</span></Line>
+      <div className="sample-search"><Search size={17}/>Lower body</div>
+      <Choices options={['All','Lifting','Cardio']} selected={1}/>
+    </Sample>
+  </Example>
+  return <Example context={<SampleCalendar/>}>
     <Panel title={step===1?'Edit workout':'Workout options'}>
       <Sample>{step===1?<>
         <Line label="Workout name">Lower body</Line>
-        <Line label="Date">Thu, Dec 24</Line>
-        <Line label="Duration">45 min</Line>
-        <Line label="Notes">Felt strong</Line>
+        <Line label="Workout date">Thu, Dec 24</Line>
+        <Line label="Workout duration">45:00</Line>
+        <Line label="Workout notes">Lower body day</Line>
         <Badge icon={Check} primary>Save changes</Badge>
       </>:<>
         <div className="sample-row"><b>Lower body</b>{more}</div>
-        <Line label="Edit workout"><Pencil size={16}/></Line>
-        <Line label="Repeat workout"><Repeat2 size={16}/></Line>
         <div className="sample-danger"><Line label="Delete workout"><Trash2 size={16}/></Line></div>
+        <div className="sample-row"><b>Workout deleted</b><Badge icon={Undo2}>Undo</Badge></div>
       </>}</Sample>
     </Panel>
-    <Panel title="Training log"><Item name="Lower body" info="Thu, Dec 24"/></Panel>
+    <Panel title="Training log"><Item name="Lower body" info="Thu, Dec 24"/>
+      {step===1 && <Line label="Goblet squat"><Pencil size={16}/></Line>}
+    </Panel>
   </Example>
 }
 
@@ -184,21 +192,25 @@ function Cardio({step}:Step) {
       {step===0 && <>
         <Sample>
           <Item icon={Footprints} name="Running" info="Choose a location"/>
-          <Choices options={['Outdoors','Treadmill']}/>
+          <Choices options={['Outdoor','Treadmill']}/>
+          <Badge icon={Bookmark}>Save preset</Badge>
         </Sample>
         <Item icon={Footprints} name="Walking" info="Indoors or outdoors"/>
         <Item icon={Bike} name="Cycling" info="Indoor bike or outdoors"/>
       </>}
       {step===1 && <>
         <Sample>
-          <div className="sample-row"><Badge icon={MapPin}>Outdoors</Badge><Badge icon={LocateFixed} primary>Track outdoors</Badge></div>
+          <div className="sample-row"><Badge icon={MapPin}>Outdoor</Badge><Badge icon={LocateFixed} primary>Track outdoors</Badge></div>
           <Line label="Distance">2.6 mi</Line><Line label="Duration">24:00</Line><Line label="Average pace">9:14 / mi</Line>
+          <Badge icon={Check}>Use tracked totals</Badge>
         </Sample>
         <Line label="Heart rate">Optional</Line>
       </>}
       {step===2 && <>
         <Sample>
-          <div className="sample-row"><b>Heart rate</b><Badge icon={Bluetooth}>Connect monitor</Badge></div>
+          <b>Heart rate zones</b>
+          <Choices options={['Manual','Import','Monitor']} selected={1}/>
+          <Line label="Apple Health">24 min</Line>
           {[3,6,11,4].map((min,i)=><div className="sample-zone" key={zones[i]}>{zones[i]}
             <span><i style={{width:min*8+'%',background:zoneColors[i]}}/></span>{min} min</div>)}
         </Sample>
@@ -254,7 +266,8 @@ function Progress({step}:Step) {
       <Line label="Bench press">105 lb</Line><small>Dec 21 · 8 reps</small>
       <Line label="Previous record">100 lb</Line><Badge icon={TrendingUp}>5 lb improvement</Badge>
     </Sample>
-    <Line label="Goblet squat">55 lb</Line>
+    <Line label="Milestones">View badges</Line>
+    <Line label="Body measurements">Log measurements</Line>
   </Panel>
   return <Example context={step===1?<>{goals}{records}</>:chart}>{[goals,chart,records][step]}</Example>
 }
@@ -275,7 +288,9 @@ function Challenges({step}:Step) {
       <Sample>
         {step===0 && <>
           <Line label="Challenge name">Zone minutes</Line>
-          <Choice label="Format" value="Team vs. Team"/><Choices options={['Individual','Team vs. Team']} selected={1}/>
+          <Choices options={['Competitive','Team vs. Team']} selected={1}/>
+          <Choice label="Repeat" value="Weekly"/>
+          <Line label="Rounds">2</Line>
         </>}
         {step===1 && <>
           <Choice label="What counts" value="Heart rate"/>
@@ -284,6 +299,7 @@ function Challenges({step}:Step) {
         {step===2 && <>
           <Line label="Blue team">Sam, Jordan</Line><Line label="Green team">Taylor, Alex</Line>
           <Line label="Scoring">Team total</Line><Badge icon={ArrowRight} primary>Review challenge</Badge>
+          <Line label="Notifications"><Bell size={16}/></Line>
         </>}
       </Sample>
       <Line label="Dates">Dec 21–27</Line>
@@ -293,10 +309,10 @@ function Challenges({step}:Step) {
 
 function Friends({step}:Step) {
   return <Example context={<Panel title="Your friends">
-    <Item icon={User} name="Jordan" info="@jordanlifts"/><Item icon={User} name="Taylor" info="@taylorfit"/>
+    <Item icon={User} name="Jordan" info="@jordanlifts" end={more}/><Item icon={User} name="Taylor" info="@taylorfit" end={more}/>
     <Item icon={User} name="Alex" info="@alexruns"/>
   </Panel>}>
-    <Panel title={['Your social profile','Find friends','Friend requests'][step]}>
+    <Panel title={['Your social profile','Find friends','Share activity'][step]}>
       <Sample>
         {step===0 && <>
           <Line label="Display name">Sam</Line><Line label="Username">@samtrains</Line>
@@ -307,9 +323,10 @@ function Friends({step}:Step) {
           <Item icon={User} name="River" info="@riverfit" end={null}/><Badge icon={UserPlus} primary>Send request</Badge>
         </>}
         {step===2 && <>
-          <Item icon={User} name="Morgan" info="@morganmoves" end={more}/>
-          <Badge primary icon={Check}>Accept</Badge> <Badge icon={X}>Decline</Badge>
-          <Line label="Jordan">{more}</Line>
+          <Choices options={['From friends','Shared by me']} selected={1}/>
+          <div className="sample-row"><b>Shared with Jordan</b><Badge icon={Trash2}>Retract</Badge></div>
+          <Item name="Completed a workout" info="Dec 21" end={null}/>
+          <small>Jordan · Well done!</small>
         </>}
       </Sample>
     </Panel>
@@ -319,25 +336,208 @@ function Friends({step}:Step) {
 
 function Settings({step}:Step) {
   return <Example context={<Panel title="Settings">
+    <Line label="Sam"><LogOut size={17}/> Sign out</Line>
     <Item icon={User} name="Profile and preferences" info="Units and appearance"/>
-    <Item icon={Database} name="Workout data" info="Backups and recovery"/>
     <Item icon={ShieldCheck} name="Account security" info="Email and password"/>
+    <Item icon={Database} name="Data and backups" info="Backups and recovery"/>
   </Panel>}>
-    <Panel title={['Profile and preferences','Workout data','Account security'][step]}>
+    <Panel title={['Profile and preferences','Data and backups','Account security'][step]}>
       <Sample>
         {step===0 && <>
           <Line label="Display name">Sam</Line><Line label="Weight and distance">lb · mi</Line>
-          <Line label="Appearance">System</Line><Line label="Default rest">01:30</Line>
+          <Line label="Appearance">Match device</Line><Line label="Rest timer (seconds)">90</Line>
         </>}
         {step===1 && <>
           <Item icon={Download} name="Export backup" info="Save a copy of your workout log"/>
           <Item icon={Upload} name="Import backup" info="Review before replacing your log"/>
+          <Line label="Current draft">Upper body</Line>
+          <Line label="Workouts">32 now · 28 in backup</Line>
         </>}
         {step===2 && <>
           <Badge icon={CircleCheck}>Email verified</Badge>
           <Line label="Change email"><ChevronRight size={16}/></Line>
           <Line label="Change password"><ChevronRight size={16}/></Line>
-          <Line label="Sign out"><LogOut size={17}/></Line>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function WorkoutTools({step}:Step) {
+  return <Example context={<Panel title="Upper body">
+    <Item name="Lateral raise" info="4 sets × 25 reps" end={more}/>
+    <Item name="Dumbbell row" info="3 sets × 10 reps" end={more}/>
+  </Panel>}>
+    <Panel title={step===0?'Workout':'Lateral raise'}>
+      <Sample>
+        {step===0 && <>
+          <div className="sample-clocks">
+            <span><small>Workout</small><b>00:00</b><Play size={16}/></span>
+            <span><small>Rest <Pencil size={11}/></small><b>01:30</b><Play size={16}/></span>
+          </div>
+          <Badge icon={Maximize}>Full screen</Badge>
+        </>}
+        {step===1 && <>
+          <div className="sample-values">
+            <span><small>Sets</small><b>4</b></span>
+            <span><small>Weight (lb)</small><b>10</b></span>
+            <span><small>Reps</small><b>25</b></span>
+          </div>
+          <Badge icon={Pencil}>Edit by set</Badge>
+        </>}
+        {step===2 && <>
+          <div className="sample-row"><Badge icon={ArrowLeftRight}>Working set</Badge><ArrowRight size={16}/><b>Warm-up</b></div>
+          <Line label="Rest"><Timer size={15}/> 01:00</Line>
+          <Line label="Remember for this exercise"><SquareCheck size={18}/></Line>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function Planning({step}:Step) {
+  return <Example context={<SampleCalendar/>}>
+    <Panel title={['Saved routines','Schedule routine','Missed workouts'][step]}>
+      <Sample>
+        {step===0 && <>
+          <Item icon={FolderClosed} name="Upper body" info="4 exercises" end={more}/>
+          <Badge icon={CalendarPlus}>Schedule routine</Badge>
+          <Line label="Start date">Thu, Dec 24</Line>
+        </>}
+        {step===1 && <>
+          <Line label="Repeat weekly"><SquareCheck size={18}/></Line>
+          <div className="sample-days"><Choices options={['Mo','Tu','We','Th','Fr','Sa','Su']} selected={3}/></div>
+          <Line label="End date (optional)">—</Line>
+          <Badge icon={Check} primary>Save schedule</Badge>
+        </>}
+        {step===2 && <>
+          <div className="sample-row"><b>Upper body</b><Badge icon={CalendarDays}>Reschedule</Badge></div>
+          <Line label="Thu, Dec 24">Only this workout</Line>
+          <Line label="New date">Sat, Dec 26</Line>
+          <Badge icon={Check} primary>Save changes</Badge>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function Insights({step}:Step) {
+  return <Example context={<Panel title="Exercise trends">
+    <Item icon={TrendingUp} name="Bench press" info="105 lb · 8 reps"/>
+    <Item name="Dumbbell row" info="45 lb · 10 reps"/>
+  </Panel>}>
+    <Panel title={['Training insights','Exercise trends','Group frequency'][step]}>
+      <Sample>
+        {step===0 && <>
+          <Choices options={['Weekly','Monthly']}/>
+          <Line label="Dec 21–25">vs Dec 14–18</Line>
+          <Line label="Workouts">3 vs 2</Line>
+          <Line label="Sets">32 vs 28</Line>
+        </>}
+        {step===1 && <>
+          <div className="sample-row"><b>Dumbbell row</b><small>10 reps</small></div>
+          <div className="sample-values">
+            {['Dec 7','Dec 14','Dec 21'].map(day=><span key={day}><small>{day}</small><b>45 lb</b></span>)}
+          </div>
+          <Badge icon={Dumbbell}>Possible plateau</Badge>
+        </>}
+        {step===2 && <>
+          <Line label="Back">2 days · 12 sets</Line>
+          <Line label="Chest">2 days · 8 sets</Line>
+          <Line label="Shoulders">1 day · 4 sets</Line>
+          <Line label="Show progression ideas"><SquareCheck size={18}/></Line>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function Goals({step}:Step) {
+  return <Example context={<Panel title="Milestones">
+    <Item icon={Flame} name="4-week streak" info="3 training days this week" end={null}/>
+    <Line label="First workout"><CircleCheck size={17}/></Line>
+    <Line label="10 training days"><CircleCheck size={17}/></Line>
+    <Line label="4-week streak"><CircleCheck size={17}/></Line>
+  </Panel>}>
+    <Panel title={step===2?'Milestones':'Personal goals'}>
+      <Sample>
+        {step===0 && <>
+          <div className="sample-row"><b>December lifts</b><Badge icon={Plus} primary>New goal</Badge></div>
+          <Line label="What counts">Workouts</Line>
+          <Line label="Target">16</Line>
+          <Line label="Target date (optional)">Dec 31</Line>
+        </>}
+        {step===1 && <>
+          <Line label="December lifts"><Pencil size={16}/></Line>
+          <div className="sample-score">
+            <div className="sample-row"><b>12 / 16 workouts</b>75%</div>
+            <span><i style={{width:'75%'}}/></span>
+            <small>Dec 1–31 · 4 workouts to go</small>
+          </div>
+        </>}
+        {step===2 && <>
+          <div className="sample-row"><b>4-week streak</b><Badge icon={Pencil}>Edit streak</Badge></div>
+          <Line label="Training days per week">3</Line>
+          <Line label="View badges">3 of 6 earned <ChevronDown size={15}/></Line>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function Measurements({step}:Step) {
+  return <Example context={<Panel title="Measurement history">
+    <Item icon={CalendarDays} name="Dec 24" info="Body weight · Waist"/>
+    <Item icon={CalendarDays} name="Dec 17" info="Body weight"/>
+    <Item icon={CalendarDays} name="Dec 10" info="Body weight"/>
+  </Panel>}>
+    <Panel title={['Body measurements','Log measurements','Measurement history'][step]}>
+      <Sample>
+        {step===0 && <>
+          <Badge icon={Plus} primary>Log measurements</Badge>
+          <Line label="Date">Thu, Dec 24</Line>
+          <Line label="Body weight">162 lb</Line>
+          <Line label="Waist">32 in</Line>
+        </>}
+        {step===1 && <>
+          <Item icon={ShieldCheck} name="Private photo" info="Optional" end={null}/>
+          <div className="sample-row">
+            <Badge icon={Camera}>Add photo</Badge>
+            <Badge icon={Check} primary>Save measurements</Badge>
+          </div>
+        </>}
+        {step===2 && <>
+          <Choice value="Body weight"/>
+          <div className="sample-values">
+            {['160','161','162'].map((lb,i)=><span key={lb}><small>Dec {10+7*i}</small><b>{lb} lb</b></span>)}
+          </div>
+          <div className="sample-row"><b>Dec 24 <Pencil size={14}/></b><Badge icon={Camera}>View photo</Badge></div>
+        </>}
+      </Sample>
+    </Panel>
+  </Example>
+}
+
+function Customize({step}:Step) {
+  return <Example context={<>
+    <Panel title="Home"><Item icon={Flame} name="4-week streak" info="3 training days this week" end={null}/></Panel>
+    <SampleCalendar/>
+  </>}>
+    <Panel title={<><SlidersHorizontal size={18}/>Customize Home</>}>
+      <Sample>
+        {step===0 && <>
+          <Line label="Workout calendar"><SquareCheck size={18}/></Line>
+          <Line label="Milestones"><SquareCheck size={18}/></Line>
+          <Line label="Recent activity"><Square size={18}/></Line>
+        </>}
+        {step===1 && <>
+          <div className="sample-order"><GripVertical size={17}/>Milestones<ArrowDown size={16}/></div>
+          <div className="sample-order"><GripVertical size={17}/>Workout calendar<ArrowUp size={16}/></div>
+          <Badge icon={Check} primary>Save layout</Badge>
+        </>}
+        {step===2 && <>
+          <Line label="Recent activity"><SquareCheck size={18}/></Line>
+          <div className="sample-row"><b className="sample-blue">Restore defaults</b><Badge icon={Check} primary>Save layout</Badge></div>
         </>}
       </Sample>
     </Panel>
@@ -345,7 +545,8 @@ function Settings({step}:Step) {
 }
 
 const examples={exercises:Exercises,routines:Routines,history:History,cardio:Cardio,
-  progress:Progress,challenges:Challenges,friends:Friends,settings:Settings}
+  progress:Progress,challenges:Challenges,friends:Friends,settings:Settings,
+  tools:WorkoutTools,planning:Planning,insights:Insights,goals:Goals,measurements:Measurements,customize:Customize}
 
 export default function MiniExamples({tab,step}:{tab:MiniTab,step:number}) {
   const Content=examples[tab]

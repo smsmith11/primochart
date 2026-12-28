@@ -2,7 +2,12 @@
 // “Don’t show again” stays opted out even if that particular tip is revised.
 export const featureTips = {
   calendar: {title:'Calendar', revision:1, text:'Tap the year to jump to an earlier one, then pick a month. Progress follows your selection.'},
-  repeat: {title:'Repeat workout', revision:1, text:'Search by exercise to find a workout or routine. You can also search past workouts by date.'},
+  repeat: {title:'Repeat workout', revision:2, text:'Search by exercise or date. For a past strength workout, turn on Copy previous sets to bring back editable, unchecked sets.'},
+  groupedSets: {title:'Grouped sets', revision:1, text:'For four identical sets of 25, enter 4 in Matching sets and 25 in Reps. Choose Edit by set to change just one.'},
+  warmups: {title:'Warm-ups', revision:1, text:'Warm-ups count toward workout totals. Only working sets count toward records and comparisons. You can change the set type in History.'},
+  scheduled: {title:'Scheduled workouts', revision:1, text:'Start a scheduled workout from Home on its training day. You can reschedule one date without moving the rest of a weekly plan.'},
+  progression: {title:'Progression ideas', revision:1, text:'Turn on Show progression ideas for suggestions based on recent working sets. Your targets stay the same.'},
+  sharing: {title:'Activity sharing', revision:1, text:'Friends you select can react to this summary. Your notes, body measurements and photos stay private.'},
   groups: {title:'Exercise groups', revision:1, text:'Select as many groups as you like. A group you create here is selected automatically.'},
   zones: {title:'Heart rate', revision:1, text:'Use your watch’s time in each zone. An average heart rate can’t tell you how long you spent in a zone.'},
   comparison: {title:'Exercise comparison', revision:1, text:'Tap or drag across the chart to compare weeks. A gap means there’s no matching entry for that week.'},
@@ -10,7 +15,7 @@ export const featureTips = {
 } as const
 
 export type Feature = keyof typeof featureTips
-export const release = 'training-insights-1'
+export const release = 'expanded-tutorials-1'
 export type Preferences = { suggestions:boolean, tips:boolean, updates:boolean }
 type StorageAccess = Pick<Storage, 'getItem'|'setItem'|'removeItem'>
 

@@ -26,9 +26,11 @@
 .guidance-release{display:grid;gap:20px;min-width:0}
 .guidance-release section{display:flex;gap:13px;align-items:start}
 .guidance-release section>svg{
-  width:36px;height:36px;color:var(--brand);padding:8px;background:var(--tint);border-radius:11px
+  flex-shrink:0;width:36px;height:36px;color:var(--brand);padding:8px;background:var(--tint);border-radius:11px
 }
 .guidance-release h3{margin-bottom:4px;font-size:1rem}
+.guidance-archive summary{min-height:44px;line-height:1.5}
+.guidance-archive strong{color:var(--ink)}
 .modal :is(.guidance-release p,.guidance-description,.guidance-confirm p){
   font-size:.88rem;line-height:1.5;color:var(--muted);margin:0
 }
@@ -46,6 +48,7 @@
   min-height:34px;font-weight:610;text-align:left
 }
 .home-calendar .feature-tip,.exercise-groups .feature-tip,.exercise-comparison .feature-tip{margin-block:8px}
+.insight-footer .feature-tip{max-width:54ch;margin-block:8px}
 @media(pointer:coarse){
   .feature-tip button,.guidance-news{min-height:44px}
 }

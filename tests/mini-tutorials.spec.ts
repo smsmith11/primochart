@@ -4,6 +4,7 @@ import { button, heading, nav, signIn } from './social-fixtures'
 const desktop = {width:1280, height:800}
 const phone = {width:390, height:844}
 const subjects = ['Exercises','Routines','History','Cardio','Progress','Challenges','Friends','Settings']
+const helpGuides = ['Workout tools','Workout planning','Training insights','Personal goals','Body measurements','Customize Home']
 
 async function checkStep(page:Page, name:string, step:number) {
   const dialog = page.getByRole('dialog',{name:name+' tutorial',exact:true})
@@ -23,7 +24,7 @@ async function checkStep(page:Page, name:string, step:number) {
   return dialog
 }
 
-test('all eight three-step tutorials can be completed and replayed without creating a workout',async ({page,request})=>{
+test('all eight page tutorials can be completed and replayed without creating a workout',async ({page,request})=>{
   await page.setViewportSize(desktop)
   await signIn(page,request,'Kai')
   await button(page,'Help & Tutorials').click()
@@ -48,6 +49,42 @@ test('all eight three-step tutorials can be completed and replayed without creat
   const replay = await checkStep(page,'Exercises',1)
   await button(replay,'All tutorials').click()
   await expect(count).toHaveAttribute('aria-valuenow','8')
+  await button(nav(page),'Home').click()
+  await expect(button(page,'Start workout')).toBeVisible()
+  await expect(button(page,'Resume workout')).toHaveCount(0)
+})
+
+test('six sample guides stay in Help when skipped, resumed, completed and replayed',async ({page,request})=>{
+  await page.setViewportSize(desktop)
+  await signIn(page,request,'Sam')
+  await button(page,'Help & Tutorials').click()
+  const directory = heading(page,'Help & Tutorials')
+  const count = page.getByRole('progressbar',{name:'Completed tutorials'})
+  await expect(count).toHaveAttribute('aria-valuemax',String(subjects.length+helpGuides.length))
+  for (const [index,name] of helpGuides.entries()) {
+    await button(page,'Start '+name+' tutorial').click()
+    const guide = await checkStep(page,name,1)
+    await expect(page.locator('.mini-sample[inert] [data-mini-target]')).toHaveCount(1)
+    await button(guide,'Next').click()
+    await checkStep(page,name,2)
+    await page.setViewportSize(index % 2 ? desktop : phone)
+    await checkStep(page,name,2)
+    await button(guide,'Skip tutorial').click()
+    await expect(directory).toBeVisible()
+    await expect(count).toHaveAttribute('aria-valuenow',String(index))
+    await button(page,'Resume '+name+' tutorial').click()
+    await checkStep(page,name,2)
+    await button(guide,'Next').click()
+    await checkStep(page,name,3)
+    await button(guide,'Got it').click()
+    await expect(directory).toBeVisible()
+    await expect(count).toHaveAttribute('aria-valuenow',String(index+1))
+    await button(page,'Replay '+name+' tutorial').click()
+    await checkStep(page,name,1)
+    await button(guide,'All tutorials').click()
+    await expect(directory).toBeVisible()
+    await expect(count).toHaveAttribute('aria-valuenow',String(index+1))
+  }
   await button(nav(page),'Home').click()
   await expect(button(page,'Start workout')).toBeVisible()
   await expect(button(page,'Resume workout')).toHaveCount(0)
@@ -94,7 +131,9 @@ test('an in-page guide preserves a running workout, paused rest and the selected
   const rest = timers.getByRole('timer',{name:'Rest remaining'})
   const remaining = await rest.innerText()
   await button(nav(page),'Progress').click()
-  await button(page,'Show me').click()
+  await expect(heading(page,'Progress')).toBeVisible()
+  await expect(button(page,'Show me')).toHaveCount(0)
+  await button(page,'Guide Progress tutorial').click()
   const guide = await checkStep(page,'Progress',1)
   await button(guide,'Next').click()
   await checkStep(page,'Progress',2)

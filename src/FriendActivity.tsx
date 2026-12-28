@@ -3,6 +3,7 @@ import {Activity, BicepsFlexed, Dumbbell, HandHeart, Heart, LockKeyhole, Send, T
 import {today} from '../domain.js'
 import {entryTotals,latestFirst,shortDate} from './reportData'
 import {Confirm,Sheet} from './TrainingControls'
+import {FeatureTip} from './FeatureTip'
 import {activitySummary,audienceLimit,cheers,feedLimit,feedRows} from './friendActivityData'
 import {updateActivity} from './friendActivityStore'
 import type {Contact,FeedPost} from './socialTypes'
@@ -75,6 +76,7 @@ function ShareActivity({uid,state,friends,close,done}:Props & {close:()=>void,do
           <small>What friends will see beside your name</small>
           <ActivityLabel post={preview}/>
         </div>}
+        {preview && <FeatureTip topic="sharing"/>}
         <fieldset className="feed-people">
           <legend>Choose up to {audienceLimit} friends</legend>
           {friends.map(person=>{

@@ -45,6 +45,8 @@
 .sample-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 3px}
 .sample-chips span{font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;color:var(--muted);background:var(--bg);font-weight:570}
 .sample-chips .sample-chosen,.sample-dates .sample-chosen{font-weight:660;color:var(--brand);background:var(--tint)}
+.sample-days .sample-chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.sample-days .sample-chips span{text-align:center;padding-inline:0}
 .sample-calendar .sample-chips{margin:0;gap:2px;background:var(--bg);padding:3px;border-radius:10px}
 .sample-calendar .sample-chips span{padding:5px 9px}
 .sample-calendar .sample-row{font-size:12px}
@@ -77,6 +79,17 @@
 .sample-plot i{position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);background:var(--brand);border-radius:50%}
 .sample-plot i.sample-diamond{background:var(--sample-violet);border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
 .sample-weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;padding-left:26px;font-size:11px;color:var(--muted)}
+.sample-clocks,.sample-values{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));font-variant-numeric:tabular-nums}
+.sample-values{grid-template-columns:repeat(3,minmax(0,1fr));margin-block:10px;text-align:center}
+.sample-clocks>span,.sample-values>span{padding:10px 4px;background:var(--bg);border:1px solid var(--border);border-radius:10px}
+.sample-clocks>span{display:grid;grid-template-columns:1fr auto;align-items:center;padding-inline:10px}
+.sample-clocks b{font-size:17px}
+.sample-clocks>span>svg{grid-area:1/2/3/3;color:var(--brand)}
+.sample-values small{font-size:11px;margin-bottom:4px}
+.sample-values b{font-size:15px}
+.sample-order{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;min-height:42px}
+.sample-order+.sample-order{border-top:1px solid var(--border);margin-bottom:6px}
+.sample-order svg{color:var(--brand)}
 @media(max-width:880px){
   .mini-example{grid-template-columns:minmax(0,1fr);font-size:13px}
   .mini-example .sample-context{display:none}
@@ -102,6 +115,8 @@
 @media(max-height:690px){
   .sample-area{padding:6px 8px}
   .sample-line{min-height:29px}
+  .sample-order{min-height:32px}
+  .sample-values>span,.sample-clocks>span{padding-block:6px}
   .sample-item{padding-block:6px}
   .sample-dates b{width:19px;height:19px;font-size:12px}
   .sample-chips span{padding:4px 7px}
