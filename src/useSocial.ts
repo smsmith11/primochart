@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {
   onSnapshot, doc, runTransaction, type DocumentData, type SnapshotMetadata, type Unsubscribe,
 } from 'firebase/firestore'
@@ -177,7 +177,9 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   const [scoreError,setScoreError]=useState('')
   const [day,setDay]=useState(()=>today())
   const pending=useRef(Promise.resolve())
-  const [plan]=useState(createScorePlanner)
+  // Release the planner's history references when the final room goes away.
+  const canScore=!!feed.profile && !feed.error && feed.challenges.length>0
+  const plan=useMemo(()=>canScore ? createScorePlanner() : null,[canScore])
   useEffect(()=>watch(uid,setFeed),[uid,attempt])
   useEffect(()=>{
     if (!feed.profile) return
@@ -188,7 +190,7 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   },[feed.profile])
   useEffect(()=>{
     const {profile,challenges}=feed
-    if (!profile || waiting || feed.error || !challenges.length) return
+    if (!profile || waiting || !plan) return
     let current=true
     pending.current=pending.current.then(async ()=>{
       if (!current) return

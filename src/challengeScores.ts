@@ -98,7 +98,6 @@ export function createScorePlanner() {
     const {workouts,cardio,exercises}=state
     if (!previous || previous.workouts!==workouts || previous.cardio!==cardio || previous.exercises!==exercises) {
       cache.clear()
-      previous={workouts,cardio,exercises}
     }
     const active = new Map<string,Score>()
     const updates:ScoreUpdate[] = []
@@ -112,6 +111,7 @@ export function createScorePlanner() {
       if (!matchesScore(mine,profile.name,score)) updates.push({id:c.id,end:c.end,score})
     }
     cache=active
+    previous=active.size ? {workouts,cardio,exercises} : undefined
     return updates
   }
 }

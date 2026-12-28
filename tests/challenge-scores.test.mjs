@@ -30,6 +30,10 @@ test('plan writes only for changed active scores, reusing history across rooms, 
   assert.equal(plan(state,me,[caughtUp],end)[0].score.total,650)
   assert.equal(plan(state,me,[{...caughtUp,metric:'reps'}],end)[0].score.total,15)
   assert.equal(plan(state,me,[{...caughtUp,exercises:['Other']}],end)[0].score.total,0)
+  const beforeLeaving=scans
+  assert.deepEqual(plan(state,me,[{...caughtUp,status:'ended'}],end),[])
+  assert.equal(plan(state,me,[{...caughtUp,exercises:['Other']}],end)[0].score.total,0)
+  assert.equal(scans,beforeLeaving+1)
   assert.equal(plan({...state,workouts:[]},me,[caughtUp],end)[0].score.total,0)
   assert.deepEqual(plan(state,me,[caughtUp],'2026-01-03'),[])
 })
