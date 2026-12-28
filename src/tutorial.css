@@ -2,6 +2,24 @@
 .tutorial-page>.page-title{justify-content:flex-start;gap:0}
 .tutorial-page>.page-title button{margin-left:-12px}
 .tutorial-page>.page-title svg{width:22px;height:22px}
+.tutorial-page .help-search input[type=search]{min-height:46px;padding:10px 45px 10px 42px}
+.help-search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.help-result-count{font-size:14px;color:var(--muted)}
+.help-result-count:empty{display:none}
+.tutorial-page .help-answers h2{font-size:16px;margin-bottom:10px}
+.help-answers details{padding:0 15px;background:var(--panel);border-inline:1px solid var(--border)}
+.help-answers details:first-of-type{border-top:1px solid var(--border);border-radius:14px 14px 0 0}
+.help-answers details:last-of-type{border-bottom:1px solid var(--border);border-bottom-left-radius:14px;border-bottom-right-radius:14px}
+.help-answers summary{padding-block:13px;overflow-wrap:anywhere}
+.help-answers summary::marker,.help-answers details[open] summary{color:var(--brand)}
+.help-answers p{font-size:14px;line-height:1.55;padding:0 0 12px}
+.help-answers p strong{color:var(--ink);font-weight:600}
+@media(max-width:380px){
+  .tutorial-page>.page-title h1{font-size:20px}
+  .tutorial-page .help-search input[type=search]{padding-left:34px}
+  .tutorial-page .help-search input::placeholder{font-size:14px}
+  .tutorial-page .help-search>svg{left:10px}
+}
 .tutorial-start{display:grid;gap:13px;background:linear-gradient(120deg,var(--tint),var(--panel))}
 .tutorial-start .row>svg{color:var(--brand)}
 .tutorial-start h2{font-size:19px}

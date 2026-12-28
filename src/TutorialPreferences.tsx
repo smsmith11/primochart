@@ -1,8 +1,9 @@
 import {useContext, useState} from 'react'
-import {ArrowRight, BookOpen, ChartSpline, ChevronRight, Lightbulb, Megaphone, RotateCcw, SlidersHorizontal} from 'lucide-react'
+import {ArrowRight, BookOpen, ChevronRight, Lightbulb, Megaphone, RotateCcw, Search, SlidersHorizontal} from 'lucide-react'
 import {Modal} from './Help'
 import {GuidanceContext} from './FeatureTip'
 import type {Preferences} from './guidance'
+import {miniTabs} from './miniTutorials'
 import './guidance.css'
 
 const options = [
@@ -76,19 +77,23 @@ export function WhatsNew({home=false}:{home?:boolean}) {
     </button>
     {open && <Modal title={newsTitle} close={() => setOpen(false)}>
       <div className="guidance-release">
-        <section><ChartSpline/><div><h3>Training insights</h3>
-          <p>Open Progress for weekly and monthly summaries, exercise trends and training frequency by group. Turn on progression ideas if you want suggestions.</p></div></section>
-        <section><Lightbulb/><div><h3>Tips when you need them</h3>
-          <p>Switch the Home calendar to Year or open Repeat Workout to see a tip the first time you use it. Tips stay out of active workouts.</p></div></section>
-        <section><BookOpen/><div><h3>Eight mini tutorials</h3>
-          <p>Explore a feature in three steps with sample data. Skip to save your place or replay a guide whenever you need it.</p></div></section>
-        <section><SlidersHorizontal/><div><h3>Choose what you see</h3>
-          <p>In Settings, open Tutorial preferences to turn suggestions, tips and updates on or off, or reset your progress.</p></div></section>
+        <section><BookOpen aria-hidden="true"/><div><h3>{miniTabs.length} mini tutorials</h3>
+          <p>Six new guides cover workout tools, planning, training insights, personal goals, body measurements and customizing Home. Try them with sample data.</p></div></section>
+        <section><Search aria-hidden="true"/><div><h3>Search Help &amp; Tutorials</h3>
+          <p>Try “warm-ups” or “schedule” to find guides, tips and answers in one place.</p></div></section>
+        <section><Lightbulb aria-hidden="true"/><div><h3>New tips between workouts</h3>
+          <p>Learn how to copy previous sets, edit a group of sets or share an activity with selected friends. Tips stay hidden while you have a workout draft.</p></div></section>
       </div>
       <button className="button primary" type="button" onClick={() => {setOpen(false);guidance.openHelp()}}>
         Explore tutorials<ArrowRight size={17}/>
       </button>
-      <details><summary>Version 2.0 · Earlier features</summary><p>Private workout sync, editable history, workout and rest timers, routine folders, and progress reports.</p></details>
+      <div className="guidance-archive">
+        <details><summary>Earlier updates</summary>
+          <p><strong>Training insights.</strong> Open Progress to compare weekly or monthly totals, review exercise trends and see how often you train each group. Turn on progression ideas for optional suggestions.</p>
+          <p><strong>Guides and tips.</strong> Skip a three-step guide to save your place or replay it later. In Settings, open Tutorial preferences to control suggestions, tips and updates or reset your progress.</p>
+        </details>
+        <details><summary>Version 2.0 · Earlier features</summary><p>Private workout sync, editable history, workout and rest timers, routine folders, and progress reports.</p></details>
+      </div>
     </Modal>}
   </>
 }

@@ -2,6 +2,7 @@ import {useState, type FormEvent} from 'react'
 import {CalendarDays, CalendarPlus, Repeat2} from 'lucide-react'
 import {newId} from '../domain.js'
 import {useCalendar} from './CalendarProvider'
+import {FeatureTip} from './FeatureTip'
 import {Confirm, Sheet} from './TrainingControls'
 import {offsetDay, shortDate, weekdayIndex} from './reportData'
 import {addSchedule, moveOccurrence, removeSchedule, type Occurrence, type Schedule} from './routineSchedule'
@@ -91,6 +92,7 @@ export default function ScheduleEditor({state,save,go,notify,routineId,date,item
         </button>
         <button type="button" className="button" disabled={busy} onClick={close}>Cancel</button>
       </div>
+      {!item && <FeatureTip topic="scheduled"/>}
       {item && <div className="actions plan-delete">
         <button type="button" disabled={busy} className="text-link danger" onClick={()=>setRemoval('one')}>
           {item.schedule.weekdays?'Skip this workout':'Remove from calendar'}</button>

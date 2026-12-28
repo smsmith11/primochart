@@ -4,6 +4,7 @@ import {formatDuration, MEASUREMENTS, newEffort, needsRepresentative} from '../d
 import {focusAddedRow} from './setEntry';
 import {separateSets, setCount, setRows, splitLimit} from './groupedSets';
 import {useEditGuard} from './EditGuard';
+import {FeatureTip} from './FeatureTip';
 import {CardioForm, Confirm, Sheet} from './TrainingControls';
 import {correctEntry, effortCardio, removePerformance, shortDate, type HistoryRow} from './reportData';
 import type {Log, ScreenProps} from './types';
@@ -164,6 +165,7 @@ export function HistoryEditor(props: EditorProps) {
           onBusyChange={setBusy} onCancel={close} onSave={item => submitChange({...state,cardio:state.cardio.map((cardio:any) =>
             cardio.id === item.id ? {...cardio,...item,heartZones:item.heartZones} : cardio)})} /> :
           <form className="stack history-correction" onSubmit={submit} ref={formRef} onChange={() => {setError(''); setInvalid('');}}>
+            {sets && <FeatureTip topic="groupedSets"/>}
             {setRows(input.efforts,[],sets).map(({effort,label},index) => {
               const cardio = effortCardio(input,effort);
               const count = setCount(effort);
