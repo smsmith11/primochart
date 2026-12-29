@@ -61,9 +61,9 @@ test('calendar schedules protect repeat and date edits on Back, Close and Escape
   await expect(heading(page,'Upper body')).toBeVisible()
   const schedule=page.getByRole('dialog',{name:'Schedule routine'})
   const confirm=page.getByRole('dialog',{name:'Discard changes?'})
-  for (const tab of ['Home','Progress']) {
+  for (const [tab,region] of [['Home','Workout calendar'],['Progress','Progress calendar']]) {
     await button(nav(page),tab).click()
-    await button(page.getByRole('region',{name:'Workout calendar'}),'Schedule routine').click()
+    await button(page.getByRole('region',{name:region}),'Schedule routine').click()
     const weekly=schedule.getByLabel('Repeat weekly')
     await weekly.check()
     await page.evaluate(()=>history.back())
