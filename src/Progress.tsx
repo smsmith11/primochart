@@ -2,7 +2,7 @@ import {PageTitle} from './PageTitle'
 import {useEffect, useMemo, useState} from 'react';
 import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
-import {CARDIO_ACTIVITIES, cardioDistance, formatDuration, today} from '../domain.js';
+import {CARDIO_ACTIVITIES, cardioDistance, formatDuration} from '../domain.js';
 import {
   cardioSeries, createExerciseProgress, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, measurementLabel,
   numberOfDays, offsetDay, periodSummary, shortDate, showEffort, weekStart, type HistoryRow,
@@ -28,7 +28,7 @@ const monthStart = (date:string) => date.slice(0,7) + '-01';
 const short = (date:string) => shortDate(date,{month:'short',day:'numeric'});
 
 function Summary({state}:{state:Log}) {
-  const end = today();
+  const {today:end} = useCalendar();
   const [period,setPeriod] = useState('Week');
   const [from,setFrom] = useState(offsetDay(end,-29));
   const [to,setTo] = useState(end);
@@ -105,7 +105,7 @@ export function ProgressDashboard(props:ScreenProps) {
     <PageTitle>Progress</PageTitle>
     <div className="progress-dashboard">
       <div className="calendar-pair">
-        <WorkoutCalendar screen="progress" state={state} go={go} save={props.save} notify={props.notify}/>
+        <WorkoutCalendar screen="progress" state={state} go={go} save={props.save} notify={props.notify} guardNavigation={props.guardNavigation}/>
         <WeeklyGoals {...props} lifts={lifts}/>
       </div>
       <ExerciseComparison lifts={lifts} today={end} unit={unit} request={request}/>
@@ -143,7 +143,8 @@ export function ProgressDashboard(props:ScreenProps) {
 
 function ExerciseRecords({state, exercise, go,progress}:Pick<ScreenProps,'state'|'go'> &
   {exercise:any, progress:ReturnType<typeof createExerciseProgress>}) {
-  const achievements = useMemo(() => getAchievements({...state,exercises:[exercise]}),[state.workouts,exercise]);
+  const {today:day} = useCalendar();
+  const achievements = useMemo(() => getAchievements({...state,exercises:[exercise]},day),[state.workouts,exercise,day]);
   const latest = progress(exercise.measures[0]).latest;
   const canonical = exercise.measures.length === 2 && exercise.measures.includes('reps') &&
     exercise.measures.some((key:string) => ['weight','assistance'].includes(key));
@@ -186,7 +187,8 @@ type DetailProps = ScreenProps & {options?:ChartOptions, onOptions:(options:Char
 
 export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:DetailProps) {
   const exercise = state.exercises.find((item:any) => item.id === id);
-  const progress = useMemo(()=>createExerciseProgress(state,exercise),[state.workouts,state.breaks,exercise]);
+  const {today:day} = useCalendar();
+  const progress = useMemo(()=>createExerciseProgress(state,exercise,day),[state.workouts,state.breaks,exercise,day]);
   const activity = CARDIO_ACTIVITIES.find(item => 'cardio:' + item.id === id);
   const cardio = activity ? state.cardio.filter((item:any) => item.activityId === activity.id) : [];
   const environments = [...new Set<string>(cardio.map((item:any) => item.environment))];
@@ -200,16 +202,16 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
   const entries = rows.filter(row => activity ? row.cardio?.activityId === activity.id : row.exercise?.id === id);
   const combined = exercise?.measures.length > 1;
   const config = options || {key:combined ? 'combined' : exercise?.measures[0] || 'duration',
-    range:'all',bars:false,from:offsetDay(today(),-29),to:today(),environment:''};
+    range:'all',bars:false,from:offsetDay(day,-29),to:day,environment:''};
   const fields = new Set<string>(cardio.flatMap((item:any)=>Object.keys(item.fields)));
   const available = activity ? ['duration',...(cardio.some(cardioDistance) ? ['distance','pace','speed'] : []),
     ...[...fields].filter(key => !['distance','distanceMeters'].includes(key))] : eligibleMeasurements(exercise);
   const key = config.key === 'combined' && combined || available.includes(config.key) ? config.key : available[0];
   const selected = key === 'combined' ? [...exercise.measures] : [key];
   if (selected.length === 2 && (selected[0] === 'reps' || selected[0] === 'time' && selected[1] === 'distance')) selected.reverse();
-  const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,environment) :
+  const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,environment,day) :
     exerciseSeries(state,exercise,name,key === 'combined',progress));
-  const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to));
+  const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to,day));
   const plots = plotted.length === 2 ? [plotted] : plotted.map(series=>[series]);
   const customDates = config.range === 'custom';
   const currentLoad = key === 'reps' && !activity && progress('reps').scope === 'load';

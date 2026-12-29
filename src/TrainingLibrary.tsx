@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, ChevronRight, Copy, Folder, Link2, Pencil, Plus, Search, Settings2, Star, Trash2, TrendingUp } from 'lucide-react'
 import { MEASUREMENTS, PRESETS, datedDraft, makeRoutine, newExercise, newId, preserveDraftUnits, today, updateExercise, validateRoutinePlan } from '../domain.js'
 import {blockName,cleanRoutinePlan,orderedBlocks,targetSummary,withEntries,type RoutineBlock} from './routinePlan'
-import {TargetInputs,GroupEditor,draftTargets,targetFromFields,type TargetEdits} from './RoutineTargets'
+import {TargetInputs,GroupEditor,draftTargets,targetChanged,targetFromFields,type TargetEdits} from './RoutineTargets'
 import ScheduleEditor, {scheduleSummary} from './ScheduleEditor'
 import type { Log, ScreenProps } from './types'
 import { ExerciseGroups } from './ExerciseGroups'
@@ -124,7 +124,7 @@ function ExerciseEditor({ existing: opened, copyOf, duplicate, defaultGroup, sta
   const dirty = name !== initial.name || measures.join() !== initial.measures.join() || tracking !== initial.tracking ||
     unit !== initial.unit || distanceUnit !== initial.distanceUnit || timeGoal !== initial.timeGoal ||
     state.groups.some(group => groupChoices.has(group.id) && groupChoices.get(group.id) !== memberships.includes(group.id))
-  const {requestClose, confirmation} = useEditGuard({dirty, busy, close: () => close(), guardNavigation, paused: !!action || manageGroups})
+  const {requestClose, confirmation, childNavigation} = useEditGuard({dirty, busy, close: () => close(), guardNavigation, paused: !!action || manageGroups})
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || stale) return
@@ -235,7 +235,7 @@ function ExerciseEditor({ existing: opened, copyOf, duplicate, defaultGroup, sta
       </div>
     </form>
     {confirmation}
-    {manageGroups && <ExerciseGroups state={state} save={save} notify={notify} close={() => setManageGroups(false)}
+    {manageGroups && <ExerciseGroups state={state} save={save} notify={notify} guardNavigation={childNavigation} close={() => setManageGroups(false)}
       onSaved={(id, created, members) => {
         if (created) setGroupsOpen(true)
         if (!existing && created) chooseGroup(id, true)
@@ -451,6 +451,16 @@ type RoutineProps = ScreenProps & {
   close: (id?: string) => void
 }
 
+function sameExercises(a:string[], b:string[]) {
+  return a === b || (a.length === b.length && a.every((id,i) => id === b[i]))
+}
+
+function sameBlocks(a:RoutineBlock[], b:RoutineBlock[]) {
+  // Updating a block can move it to the end of the list without changing the routine.
+  return a === b || (a.length === b.length && a.every(block => b.some(other =>
+    block.kind === other.kind && sameExercises(block.exerciseIds, other.exerciseIds))))
+}
+
 export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close, ...props }: RoutineProps) {
   const { state, save, notify } = props
   const [source] = useState(opened)
@@ -471,6 +481,14 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [createNew, setCreateNew] = useState(!source || !!duplicate)
+  const [initial] = useState(() => ({name, folder, createNew, order, blocks}))
+  const dirty = name !== initial.name || folder !== initial.folder || createNew !== initial.createNew ||
+    !sameExercises(order, initial.order) || !sameBlocks(blocks, initial.blocks) ||
+    order.some(id => edits[id] && targetChanged(state.exercises.find(ex => ex.id === id),
+      source?.targets?.find(target => target.exerciseId === id), edits[id]))
+  const {requestClose, confirmation, childNavigation} = useEditGuard({
+    dirty, busy, close: () => close(), guardNavigation: props.guardNavigation, paused: picker || !!group
+  })
   const current = source && state.routines.find(routine => routine.id === source.id)
   const stale = !createNew && !!source && JSON.stringify(source) !== JSON.stringify(current)
   const folders = [...new Set<string>(state.routines.map(routine => routine.folder).filter(Boolean))]
@@ -489,13 +507,15 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
       const draft = fromDraft ? { ...state.draft, routineId: item.id } : state.draft
       await save({ ...state, routines, draft }, createNew ? undefined : 'Before updating a routine')
       notify(createNew ? 'Routine saved.' : 'Routine updated.')
+      // Creating or duplicating a routine opens it before this sheet unmounts.
+      if (props.guardNavigation) props.guardNavigation.current = null
       close(item.id)
     } catch (problem) {
       setError((problem as Error).message)
       setBusy(false)
     }
   }
-  return <Sheet title={fromDraft ? 'Save routine' : duplicate ? 'Duplicate routine' : source ? 'Edit routine' : 'New routine'} close={() => { if (!busy) close() }}>
+  return <Sheet title={fromDraft ? 'Save routine' : duplicate ? 'Duplicate routine' : source ? 'Edit routine' : 'New routine'} close={() => requestClose()}>
     <form className="stack train-form" onSubmit={submit}>
       {source && fromDraft && <div className="train-segment">
         <button type="button" disabled={busy} aria-pressed={!createNew} onClick={() => { setCreateNew(false); setName(source.name) }}>Update original</button>
@@ -539,8 +559,9 @@ export function RoutineEditor({ source: opened, ids, fromDraft, duplicate, close
       <div className="actions"><button className="button primary" disabled={busy || stale || (createNew && !order.length)}>{busy ? 'Saving…' : createNew ? 'Save routine' : 'Update routine'}</button>
         <button type="button" className="button" disabled={busy} onClick={() => close()}>Cancel</button></div>
     </form>
-    {picker && <Picker {...props} used={order} close={() => setPicker(false)} add={ids => { setOrder([...order, ...ids]); setPicker(false) }} />}
-    {group && <GroupEditor ids={order} exercises={state.exercises} blocks={blocks}
+    {confirmation}
+    {picker && <Picker {...props} guardNavigation={childNavigation} used={order} close={() => setPicker(false)} add={ids => { setOrder([...order, ...ids]); setPicker(false) }} />}
+    {group && <GroupEditor ids={order} exercises={state.exercises} blocks={blocks} guardNavigation={childNavigation}
       editing={group==='new'?undefined:group} lockedOrder={fromDraft} close={()=>setGroup(undefined)}
       apply={(ids,next)=>{setOrder(ids); setBlocks(next); setGroup(undefined)}}/>}
   </Sheet>

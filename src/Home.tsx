@@ -35,8 +35,8 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const hour=new Date().getHours()
   const sessions = useMemo(()=>[...state.workouts, ...state.cardio.filter(item=>!item.workoutId)].sort(latestFirst),[state.workouts,state.cardio])
   const showRecords=!state.settings.homeLayout || state.settings.homeLayout.includes('records')
-  const records=useMemo(()=>showRecords ? getAchievements(state).filter(item=>item.kind!=='first') : [],
-    [state.workouts,state.exercises,showRecords])
+  const records=useMemo(()=>showRecords ? getAchievements(state,day).filter(item=>item.kind!=='first') : [],
+    [state.workouts,state.exercises,showRecords,day])
   const favorites=state.exercises.filter(e=>e.favorite && !e.archived)
   const draft=state.draft
   const plans=useMemo(()=>occurrences(state,day,day),[state.routines,state.workouts,draft?.plan,day])
@@ -72,7 +72,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
       {!state.routines.length && <p className="empty-copy">Save an exercise list to start your next session in one tap.</p>}
       <button className="text-link add-routine" onClick={()=>go('routines','new')}><Plus size={17}/>New routine</button>
     </section>,
-    calendar:<WorkoutCalendar state={state} screen="home" go={go} save={props.save} notify={notify}/>,
+    calendar:<WorkoutCalendar state={state} screen="home" go={go} save={props.save} notify={notify} guardNavigation={props.guardNavigation}/>,
     shortcuts:<section className="card home-shortcuts" aria-label="Training shortcuts">
       <button onClick={()=>go('routines')}><FolderOpen size={18}/>Saved routines<small>{state.routines.length}</small><ChevronRight size={16}/></button>
       <button onClick={()=>go('challenges')}><Trophy size={18}/>Active challenges<small>{challenges.length}</small><ChevronRight size={16}/></button>

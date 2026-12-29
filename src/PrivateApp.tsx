@@ -13,7 +13,7 @@ import {useTutorial} from './Tutorial'
 import {GuidanceContext} from './FeatureTip'
 import {CalendarProvider} from './CalendarProvider'
 import {Home} from './Home'
-import {Avatar, SecurityForm, Settings} from './Settings'
+import {Avatar, SecurityForm, Settings, useAccountActions} from './Settings'
 import {DraftRecovery} from './DraftRecovery'
 import type {CardioRequest} from './Training'
 import {RestAlarm} from './RestAlarm'
@@ -52,7 +52,7 @@ function RouteScroll({route}:{route:Route}) {
   return null
 }
 
-function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenProps['state'],store:ReturnType<typeof useLog>,firstSetup:boolean}) {
+function Workspace({account,log,store,firstSetup,request}:{account:Account,log:ScreenProps['state'],store:ReturnType<typeof useLog>,firstSetup:boolean,request:ReturnType<typeof useAccountActions>}) {
   const [cardio,setCardio]=useState<CardioRequest>()
   const [route,setRoute]=useState<Route>(first)
   const [notice,setNotice]=useState('')
@@ -215,6 +215,13 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
           resume={tab!=='workout' && tab!=='home'?()=>go('workout'):undefined}/>}
       </header>
       {store.copyUnavailable && <p className="problem card" role="alert">This browser couldn’t keep a recovery copy. Wait for the account save to finish before closing LiftFolio.</p>}
+      {request.interrupted && !request.busy && <div className="card stack" role="alert">
+        <p>Account deletion was interrupted. Some social data may have been removed. To finish, choose Delete account in Settings.</p>
+        <div className="actions">
+          {tab!=='settings' && <button className="button" onClick={()=>go('settings')}>Open Settings</button>}
+          <button className="text-link" onClick={()=>request.markCleanup(false)}>Dismiss reminder</button>
+        </div>
+      </div>}
       {deletion && deletion.undo.datasetId===log.datasetId && <DeletionRecovery {...props} key={deletion.key}
         undo={deletion.undo} dismiss={()=>setDeletion(undefined)} notice={!!notice}/>}
       {/* Keep editors mounted through unrelated updates. Only a replaced log or
@@ -240,7 +247,7 @@ function Workspace({account,log,store,firstSetup}:{account:Account,log:ScreenPro
             : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
                 open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')} cardio={()=>go('cardio')}/> :
           tab==='help'?tutorial.page:
-          tab==='settings'?<Settings {...props} account={account} saving={saving}
+          tab==='settings'?<Settings {...props} account={account} request={request} saving={saving}
             openHelp={tutorial.openHelp} showWelcome={tutorial.welcome}/>:
           tab==='history'||tab==='progress'?<Reports {...props}/>:
           <Training key={tab+':'+(id||'')} {...props} openCardio={setCardio}/>}
@@ -282,6 +289,7 @@ function SyncDialog({children}:{children:ReactNode}) {
 
 export default function PrivateApp({account}:{account:Account}) {
   const store=useLog(account.uid)
+  const request=useAccountActions(account.uid)
   const setupUid=useRef<string | null>(null)
   const {log,save,failure}=store
   useEffect(()=>{
@@ -290,16 +298,19 @@ export default function PrivateApp({account}:{account:Account}) {
     else delete document.documentElement.dataset.theme
     return ()=>{delete document.documentElement.dataset.theme}
   },[log?.settings.appearance])
+  if(request.busy && failure?.closing) return <AccessFrame>
+    <p role="status">Deleting your account… Keep LiftFolio open until this finishes.</p>
+  </AccessFrame>
   const problem=failure && <>
     <header><h1>{failure.closing?'Finish account deletion':failure.conflict?'Your log changed':'Couldn’t sync your log'}</h1><p role="alert">{failure.message}</p></header>
     <div className="stack">
-      {failure.closing?<SecurityForm action="delete" account={account} done={()=>{}}/>:<>
+      {failure.closing?<SecurityForm action="delete" account={account} request={request} done={()=>{}}/>:<>
         {failure.damaged && !log && <RepairLog account={account} damaged={failure.damaged} retry={store.retry}/>}
         {log && <button className="button" onClick={()=>exportLog(log)}>Download this copy</button>}
         {failure.conflict?<button className="button primary" onClick={store.reload}>Discard unsynced edits and use cloud copy</button>:
           <button className="button primary" onClick={store.retry}>Retry</button>}
       </>}
-      <button className="text-link" onClick={()=>signOut()}>Sign out</button>
+      <button className="text-link" disabled={request.busy} onClick={()=>signOut()}>Sign out</button>
     </div>
   </>
   if(failure && (!log?.settings.onboarded || failure.closing || failure.confirmedAction))return <AccessFrame>{problem}</AccessFrame>
@@ -309,7 +320,7 @@ export default function PrivateApp({account}:{account:Account}) {
     return save(next)
   }}/>
   return <DraftRecovery uid={account.uid} log={log} save={save} saving={store.saving}>
-    <Workspace key={account.uid} account={account} store={store} log={log} firstSetup={setupUid.current===account.uid}/>
+    <Workspace key={account.uid} account={account} request={request} store={store} log={log} firstSetup={setupUid.current===account.uid}/>
     {problem && <SyncDialog>{problem}</SyncDialog>}
   </DraftRecovery>
 }

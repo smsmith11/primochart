@@ -5,7 +5,7 @@ import {
   newDraft, newEffort, newExercise, preserveDraftUnits, progressFor, updateExercise,
 } from '../domain.js'
 import {
-  cardioSeries, correctEntry, exerciseSeries, filterSeries, getAchievements, historyRows,
+  cardioSeries, correctEntry, createExerciseProgress, exerciseSeries, filterSeries, getAchievements, historyRows,
   periodSummary, removePerformance,
 } from '../src/reportData.ts'
 
@@ -19,6 +19,27 @@ function record(log, date, values, exerciseId = bench) {
   log.workouts.push(workout)
   return workout
 }
+
+test('future entries stay in history without replacing current loads, bests or the 30-day reps chart', () => {
+  const log = createState()
+  const day = '2026-01-08', tomorrow = '2026-01-09'
+  const exercise = log.exercises.find(item => item.id === bench)
+  record(log, '2026-01-01', [set(90, 10)])
+  const current = record(log, day, [set(100, 10)])
+  const later = record(log, tomorrow, [set(125, 10)])
+  const progress = createExerciseProgress(log, exercise, day)
+  assert.equal(getAchievements(log,day).find(item=>item.measure==='weight').workoutId,current.id)
+  assert.equal(progress('weight').best.value,100)
+  assert.equal(progress('weight').latest.value,100)
+  const reps = exerciseSeries(log,exercise,'reps',false,progress)
+  assert.deepEqual(filterSeries(reps,'30','','',day).points.map(item=>item.workoutId),[current.id])
+  assert.equal(progressFor(log,bench,'reps','30',day).latest.workoutId,current.id)
+  assert.equal(historyRows(log).length,3)
+  assert.equal(getAchievements(log,tomorrow).find(item=>item.measure==='weight').workoutId,later.id)
+  assert.equal(createExerciseProgress(log,exercise,tomorrow)('weight').latest.value,125)
+  log.breaks = [{date:tomorrow,exerciseId:bench}]
+  assert.equal(progressFor(log,bench,'reps','all',day).latest.workoutId,current.id)
+})
 
 test('new sets carry editable reps and load without inheriting completion or matching sets', () => {
   const previous = {

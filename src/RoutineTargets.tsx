@@ -2,8 +2,9 @@ import {useState} from 'react'
 import {Layers, Link2} from 'lucide-react'
 import {formatMeasurement} from '../domain.js'
 import {Sheet} from './TrainingControls'
+import {useEditGuard} from './EditGuard'
 import type {RoutineBlock, RoutineTarget} from './routinePlan'
-import type {Log} from './types'
+import type {Log, ScreenProps} from './types'
 import './routineTargets.css'
 
 export type TargetFields = {sets?:string,reps?:string,weight?:string,restSeconds?:string}
@@ -56,12 +57,23 @@ export function draftTargets(draft:Log,exercises:Log[]):TargetEdits {
   return edits
 }
 
+function displayedTarget(exercise:Log,target:RoutineTarget|undefined,key:keyof TargetFields) {
+  return key==='weight' ? displayLoad(target?.weight,exercise) : String(target?.[key] ?? '')
+}
+
+// Compare the text in the form, including unfinished input, against the
+// original displayed units without rounding or validating the saved values.
+export function targetChanged(exercise:Log|undefined,target:RoutineTarget|undefined,edits:TargetFields) {
+  if (!exercise) return true // A remote deletion can leave locally edited fields.
+  return (Object.keys(edits) as (keyof TargetFields)[]).some(key=>edits[key]!==displayedTarget(exercise,target,key))
+}
+
 export function TargetInputs({exercise,target,edits={},change}:{
   exercise:Log,target?:RoutineTarget,edits?:TargetFields,change:(fields:TargetFields)=>void
 }) {
   const mass=massKey(exercise)
   function field(key:keyof TargetFields,label:string) {
-    const value=edits[key] ?? (key==='weight' ? displayLoad(target?.weight,exercise) : target?.[key]) ?? ''
+    const value=edits[key] ?? displayedTarget(exercise,target,key)
     return <label>{label}<input type="text" inputMode={key==='weight'?'decimal':'numeric'}
       maxLength={key==='weight'?32:5} value={value} placeholder="—"
       onChange={e=>change({...edits,[key]:e.target.value.replace(',','.')})}/></label>
@@ -74,15 +86,18 @@ export function TargetInputs({exercise,target,edits={},change}:{
   </div>
 }
 
-export function GroupEditor({ids,exercises,blocks,editing,apply,close,lockedOrder}:{
+export function GroupEditor({ids,exercises,blocks,editing,apply,close,lockedOrder,guardNavigation}:{
   ids:string[],exercises:Log[],blocks:RoutineBlock[],editing?:RoutineBlock,
   apply:(ids:string[],blocks:RoutineBlock[])=>void,close:()=>void,lockedOrder?:boolean
+  guardNavigation?:ScreenProps['guardNavigation']
 }) {
   const [kind,setKind]=useState<RoutineBlock['kind']>(editing?.kind ?? 'superset')
   const [selected,setSelected]=useState<string[]>(editing?.exerciseIds ?? [])
   const others=blocks.filter(b=>b!==editing)
   const free=ids.filter(id=>!others.some(b=>b.exerciseIds.includes(id)))
   const members=ids.filter(id=>selected.includes(id))
+  const dirty=kind!==(editing?.kind ?? 'superset') || JSON.stringify(members)!==JSON.stringify(editing?.exerciseIds ?? [])
+  const {requestClose,confirmation}=useEditGuard({dirty,busy:false,close,guardNavigation})
   const first=ids.indexOf(members[0])
   const adjacent=members.every((id,i)=>ids[first+i]===id)
   const ready=members.length>=2 && (kind==='circuit' || members.length===2) && (!lockedOrder || adjacent)
@@ -91,7 +106,7 @@ export function GroupEditor({ids,exercises,blocks,editing,apply,close,lockedOrde
     order.splice(first,0,...members)
     apply(order,[...others,{kind,exerciseIds:members}])
   }
-  return <Sheet title="Superset or circuit" close={close}>
+  return <Sheet title="Superset or circuit" close={()=>requestClose()}>
     <div className="stack">
       <div className="train-segment">
         {(['superset','circuit'] as const).map(type=>
@@ -115,5 +130,6 @@ export function GroupEditor({ids,exercises,blocks,editing,apply,close,lockedOrde
         <button type="button" className="button" onClick={close}>Cancel</button>
       </div>
     </div>
+    {confirmation}
   </Sheet>
 }

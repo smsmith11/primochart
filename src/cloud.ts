@@ -187,13 +187,18 @@ export const markLegacyImported = (uid: string) => forOwner(uid, () => local.mar
 export const listRecoveries = (uid: string) => forOwner(uid, () => local.listRecoveries(uid))
 export const loadRecovery = (uid: string, id: string) => forOwner(uid, () => local.loadRecovery(uid, id))
 
-export async function deleteAccount(currentPassword: string) {
+export async function deleteAccount(currentPassword: string, markCleanup:(pending:boolean)=>void) {
   const user = await reauthenticate(currentPassword)
   const uid = user.uid
   if (user.emailVerified) {
     const marker = doc(db, 'users', uid)
     const header = doc(logRef(uid), 'manifest')
-    if (!(await getDocFromServer(marker)).exists()) await cleanupSocial(db,uid)
+    if (!(await getDocFromServer(marker)).exists()) {
+      // Social cleanup spans several retryable writes before the closing marker.
+      active(uid)
+      markCleanup(true)
+      await cleanupSocial(db,uid)
+    }
     await runTransaction(db, async tx => {
       if ((await tx.get(marker)).exists()) return
       // A profile recreated on another device requires a fresh cleanup before closing.
@@ -206,6 +211,8 @@ export async function deleteAccount(currentPassword: string) {
       for (const item of records.docs) tx.delete(item.ref)
       tx.set(marker, { closed: true })
     })
+    // The server marker now directs this account to the finish-deletion screen.
+    markCleanup(false)
   }
   try {
     await local.clearDeviceData(uid)
