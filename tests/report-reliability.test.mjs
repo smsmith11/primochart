@@ -11,6 +11,16 @@ const run = (date, duration, distance, fields = {}) => makeCardio({
   date, duration, activityId: 'running', fields: {distance, ...fields},
 })
 
+test('cardio charts use the same report day for times, rates and optional fields', () => {
+  const state = createState()
+  state.cardio = [run(day,600,1,{heartRate:120}),run('2025-02-02',900,2,{heartRate:145})]
+  for (const key of ['duration','pace','heartRate']) {
+    assert.deepEqual(cardioSeries(state,'running',key,'',day).points.map(point=>point.date),[day])
+    assert.equal(cardioSeries(state,'running',key,'','2025-02-02').points.length,2)
+  }
+  assert.equal(historyRows(state).length,2)
+})
+
 test('same pace and speed stay equal after mile and kilometer conversions', () => {
   for (const [unit, miles, later, minutes, laterMinutes] of [
     ['mi',1.1,3.3,10,30], ['mi',1.4,4.2,10,30], ['km',2.5 / 1.609344,3.5 / 1.609344,25,35],

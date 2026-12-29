@@ -41,6 +41,22 @@ test.beforeEach(async ({page, request}) => {
   await saved(page)
 })
 
+test('focusing a field and applying without editing keeps the original rest deadline', async ({page}) => {
+  const {bar, remaining, open, minutes, seconds, choose} = timers(page)
+  const start = Date.now()
+  await page.clock.setFixedTime(start)
+  await button(bar, 'Start rest timer').click()
+  await page.clock.setFixedTime(start + 10000)
+  await expect(remaining).toHaveText('01:20')
+  await open()
+  await minutes.focus()
+  await seconds.focus()
+  await page.clock.setFixedTime(start + 20000)
+  await expect(seconds).toHaveJSProperty('valueAsNumber', 10)
+  await choose('Apply time')
+  await expect(remaining).toHaveText('01:10')
+})
+
 test('the top bar opens an editable rest on a phone without starting either timer', async ({page}) => {
   const {bar, remaining, elapsed, editor, open, minutes, seconds, choose} = timers(page)
   await button(page, 'Add exercises').click()

@@ -82,7 +82,7 @@ export function RestTimerEditor({draft,seconds,restSeconds,running,controlTimer,
           <label>
             {key==='minutes'?'Minutes':'Seconds'}
             <input type="number" inputMode="numeric" min="0" max={key==='minutes'?60:59} step="1" value={values[key]}
-              onFocus={event=>{setEdit(values); event.currentTarget.select()}}
+              onFocus={event=>event.currentTarget.select()}
               onChange={event=>update({...values,[key]:event.target.value})}/>
           </label>
         </Fragment>)}

@@ -264,6 +264,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const [captured, setCaptured] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [pendingLeave, setPendingLeave] = useState<() => void>()
+  const [discarded, setDiscarded] = useState(false)
   const splitInput = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
   const attach = !separate && (linked || !!item?.workoutId)
@@ -289,22 +290,30 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const gps = !item && outdoorTracking.has(activityId) && environment === 'Outdoor'
   const motion = !item && stepTracking.has(activityId)
   const [textChanged,setTextChanged] = useState(false)
+  // Compare against the fields as opened, including the displayed distance
+  // unit and linked workout date. Reverting an edit should clear its warning.
+  const [initial] = useState(() => ({date, environment, duration, values, heartZones}))
+  const dirty = textChanged || date !== initial.date || duration !== initial.duration ||
+    // Saving a preset already preserves a new activity's environment choice.
+    (environment !== initial.environment && (!!item || !saved)) ||
+    JSON.stringify(heartZones) !== JSON.stringify(initial.heartZones) ||
+    Object.keys(values).some(key => String(values[key]) !== String(initial.values[key] ?? ''))
   useLayoutEffect(()=>{
     onChildChange?.(editingZones || importingSteps)
   },[onChildChange,editingZones,importingSteps])
-  useLayoutEffect(()=>{
-    if (!onDirtyChange || !item) return
-    onDirtyChange(textChanged || date!==item.date || environment!==item.environment ||
-      duration!==formatDuration(item.duration) || JSON.stringify(heartZones)!==JSON.stringify(item.heartZones) ||
-      Object.keys(values).some(key=>String(values[key])!==String((key==='distance'?displayDistance:item.fields[key])??'')))
-  },[onDirtyChange,item,textChanged,date,environment,duration,heartZones,values,displayDistance])
+  useLayoutEffect(() => { onDirtyChange?.(dirty) }, [onDirtyChange, dirty])
 
-  // Keep a recording in this form until it is saved or explicitly discarded.
-  // Intercept the app's navigation and let the browser warn on reload/close.
-  const protect = !busy && (tracking || captured || zonesChanged || editingZones)
+  // History owns its editor confirmation. New and workout activities share
+  // the same navigation protection as live recordings, including on reload.
+  const protect = !busy && !discarded && (tracking || captured || zonesChanged || editingZones ||
+    (!onDirtyChange && (dirty || importingSteps)))
   useLayoutEffect(() => {
     if (!protect) return
     const guard = (leave: () => void) => {
+      if (importingSteps) {
+        setImportingSteps(false)
+        return
+      }
       if (editingZones) {
         if (!monitorBusy) setEditingZones(false)
         return
@@ -323,7 +332,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
       if (guardNavigation?.current === guard) guardNavigation.current = null
       window.removeEventListener('beforeunload', warn)
     }
-  }, [protect, guardNavigation, tracker.pause,editingZones,monitorBusy])
+  }, [protect, guardNavigation, tracker.pause, editingZones, monitorBusy, importingSteps])
 
   function applyRecording() {
     const totals = tracker.finish()
@@ -385,10 +394,11 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     try { return elapsedSeconds(duration) }
     catch { return 0 }
   }
-  return <><form onSubmit={submit} className="stack train-form" onChange={onDirtyChange ? event=>{
+  return <><form onSubmit={submit} className="stack train-form" onChange={event=>{
+    if (!(event.target instanceof HTMLElement && event.target.matches('input[name="name"],textarea'))) return
     setTextChanged(Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[name="name"],textarea'))
       .some(field=>field.value!==field.defaultValue))
-  }:undefined}>
+  }}>
     {!item && presets && <div className="train-title">
       <small>{activity.name} · {environment}</small>
       <button className="button quiet" type="button" disabled={busy || tracking} onClick={() => presets.set(preset, !saved)}>
@@ -440,7 +450,8 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     </Sheet>}
     {pendingLeave && <Sheet title="Leave this activity?" close={() => setPendingLeave(undefined)}>
       <div className="stack">
-        <p>{tracking ? 'Tracking is paused. You can continue or review the totals before saving.' : 'Your totals have not been saved yet.'}</p>
+        <p>{tracking ? 'Tracking is paused. You can continue or review the totals before saving.' :
+          captured || zonesChanged ? 'Your totals have not been saved yet.' : 'Your changes to this activity haven’t been saved.'}</p>
         {tracker.elapsedSeconds > 0 && <strong>{formatDuration(tracker.elapsedSeconds)} · {tracker.mode === 'gps'
           ? (tracker.distanceMeters / (km ? 1000 : 1609.344)).toFixed(2) + (km ? ' km' : ' mi')
           : tracker.steps + ' steps'}</strong>}
@@ -451,6 +462,8 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
           }}>Resume tracking</button> : <button className="button" onClick={() => setPendingLeave(undefined)}>Keep editing</button>}
           {tracker.elapsedSeconds > 0 && <button className="button primary" onClick={reviewRecording}>Use tracked totals</button>}
           <button className="button danger" onClick={() => {
+            // Browser history moves asynchronously. Don't guard that move again.
+            setDiscarded(true)
             if (guardNavigation) guardNavigation.current = null
             tracker.reset()
             setCaptured(false)

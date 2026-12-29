@@ -81,7 +81,7 @@ function periodTitle(view:CalendarView,date:string,today:string,start:string,end
 }
 
 type Props = Pick<ScreenProps,'state'|'go'> & (
-  ({screen:'home'|'progress'} & Pick<ScreenProps,'save'|'notify'>) |
+  ({screen:'home'|'progress'} & Pick<ScreenProps,'save'|'notify'|'guardNavigation'>) |
   {screen:'history', days:Map<string,CalendarDay>, select:(date:string)=>void}
 )
 

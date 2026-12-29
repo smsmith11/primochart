@@ -635,6 +635,9 @@ export function progressFor(state, exerciseId, key, range = 'all', at = today())
     && exercise.measures.includes('time') && exercise.measures.includes('distance'));
   if (!supported) return { points: [], best: null, latest: null, unit: '', scope, sessionCount: 0, span: 0 };
   const all = state.workouts.flatMap(workout => {
+    // Choose the current load from completed history through the report day.
+    // Filtering only the plotted points lets a later load hide the entire series.
+    if (workout.date > at) return [];
     const entry = workout.entries.find(item => item.exerciseId === exerciseId);
     if (!entry?.tracking || !hasWorkingEffort(entry) || !sameMeasures(exercise.measures, entry.measures)
         || (entry.measures.includes('time') && exercise.timeGoal !== entry.timeGoal)) return [];
@@ -642,7 +645,7 @@ export function progressFor(state, exerciseId, key, range = 'all', at = today())
     return ratio ? [{ ...workout, values: entry.values, ratio, entry }] : [];
   }).sort(compareChronology);
 
-  const breaks = (state.breaks || []).filter(event => !event.exerciseId || event.exerciseId === exerciseId);
+  const breaks = (state.breaks || []).filter(event => event.date <= at && (!event.exerciseId || event.exerciseId === exerciseId));
   const phase = all.filter(item => item.entry.configurationId === exercise.configurationId
     && breaks.every(event => pastBreak(item, event)));
   const mass = exercise.measures.find(item => MASS.includes(item));
@@ -679,7 +682,7 @@ export function progressFor(state, exerciseId, key, range = 'all', at = today())
 
 export function cardioProgressFor(state, activityId, key = 'time', range = 'all', at = today()) {
   const exercise = { measures: ['distance', 'time'], distanceUnit: activityId === 'swimming' || activityId === 'rowing' ? 'm' : 'mi', timeGoal: 'longer' };
-  const all = state.cardio.filter(item => item.activityId === activityId).map(item => {
+  const all = state.cardio.filter(item => item.activityId === activityId && item.date <= at).map(item => {
     const values = { time: { quantity: String(item.duration), unit: 's' } };
     const distance = cardioDistance(item);
     if (distance) values.distance = distance;
@@ -874,6 +877,7 @@ function validateDraft(draft, exercises, routineIds) {
     requireBackup(entry.selectedEffortId == null || effortIds.includes(entry.selectedEffortId));
     for (const effort of entry.efforts) {
       requireBackup(optionalFlag(effort.done) && optionalFlag(effort.planned) && optionalFlag(effort.warmup)
+        && (effort.roundStart == null || (Number.isSafeInteger(effort.roundStart) && effort.roundStart > 0))
         && (effort.count == null || inputValue(effort.count))
         && (effort.timeParts == null || (Array.isArray(effort.timeParts)
           && effort.timeParts.length === 3 && effort.timeParts.every(inputValue))));

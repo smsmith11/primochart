@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Confirm, Reorder, Sheet, exerciseMeasures, moved } from './TrainingControls'
+import { useEditGuard } from './EditGuard'
 import { deleteGroup, saveGroup } from './groupMembership'
 import type { ScreenProps } from './types'
 
 type Group = { id: string, name: string }
-type Props = Pick<ScreenProps, 'state' | 'save' | 'notify'> & {
+type Props = Pick<ScreenProps, 'state' | 'save' | 'notify' | 'guardNavigation'> & {
   close: () => void
   onSaved?: (id: string, created: boolean, members: ReadonlySet<string>) => void
 }
 
-function GroupEditor({ state, save, close, group, onSaved }: Omit<Props, 'notify'> & { group?: Group }) {
+function GroupEditor({ state, save, close, group, onSaved, guardNavigation }: Omit<Props, 'notify'> & { group?: Group }) {
   const [name, setName] = useState(group?.name ?? '')
   const [query, setQuery] = useState('')
   const [selectedOnly, setSelectedOnly] = useState(false)
@@ -25,6 +26,9 @@ function GroupEditor({ state, save, close, group, onSaved }: Omit<Props, 'notify
   ), [state.exercises, group])
   const selected = new Set<string>(state.exercises.filter(item =>
     choices.get(item.id) ?? members.has(item.id)).map(item => item.id))
+  const dirty = name !== (group?.name ?? '') || selected.size !== members.size ||
+    [...selected].some(id => !members.has(id))
+  const {requestClose, confirmation} = useEditGuard({dirty, busy, close, guardNavigation})
   const exercises = useMemo(() => [...state.exercises].sort((a,b) =>
     Number(!!a.archived) - Number(!!b.archived) || a.name.localeCompare(b.name)), [state.exercises])
   const term = query.trim().toLocaleLowerCase()
@@ -58,7 +62,7 @@ function GroupEditor({ state, save, close, group, onSaved }: Omit<Props, 'notify
       setError((problem as Error).message)
     }
   }
-  return <Sheet title={group ? 'Edit group' : 'New group'} close={() => { if (!busy) close() }}>
+  return <Sheet title={group ? 'Edit group' : 'New group'} close={() => requestClose()}>
     <form className="group-form" onSubmit={submit}>
       <label>Group name<input value={name} maxLength={60} required disabled={busy} placeholder="e.g. Push day"
         onChange={event => { setName(event.target.value); setError('') }} /></label>
@@ -95,10 +99,11 @@ function GroupEditor({ state, save, close, group, onSaved }: Omit<Props, 'notify
         <button className="button primary" disabled={busy || stale}>{busy ? 'Saving…' : group ? 'Save changes' : 'Create group'}</button>
       </div>
     </form>
+    {confirmation}
   </Sheet>
 }
 
-export function ExerciseGroups({ state, save, close, notify, onSaved }: Props) {
+export function ExerciseGroups({ state, save, close, notify, onSaved, guardNavigation }: Props) {
   const [editor, setEditor] = useState<Group | 'new' | null>(null)
   const [remove, setRemove] = useState<Group | null>(null)
   const counts = useMemo(() => {
@@ -123,7 +128,8 @@ export function ExerciseGroups({ state, save, close, notify, onSaved }: Props) {
         <button className="icon-button" aria-label={'Delete ' + group.name} onClick={() => setRemove(group)}><Trash2 /></button>
       </div>
     })}</div>
-    {editor && <GroupEditor state={state} save={save} onSaved={onSaved} group={editor === 'new' ? undefined : editor} close={() => setEditor(null)} />}
+    {editor && <GroupEditor state={state} save={save} onSaved={onSaved} guardNavigation={guardNavigation}
+      group={editor === 'new' ? undefined : editor} close={() => setEditor(null)} />}
     {remove && <Confirm title={'Remove ' + remove.name + '?'} action="Delete group" close={() => setRemove(null)}
       accept={() => {
         if (!state.groups.some(group => group.id === remove.id && group.name === remove.name)) {

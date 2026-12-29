@@ -78,29 +78,58 @@ export function routineDraft(routine:Log, exercises:Log[], plan?:PlanRef):Log {
   return {...draft, name:routine.name, entries, ...(blocks.length ? {blocks}:{}), ...(plan ? {plan}:{})}
 }
 
+type Round = {entry:Log,effort:Log}[]
+
+// Targets and individual sets line up by position until Add round starts a
+// fresh group. Its shared marker keeps previously shorter exercises from
+// filling old rounds, even after a split, removal or draft restore.
+function blockRounds(block:RoutineBlock, entries:Log[]) {
+  const groups = new Map<number,Round[]>()
+  let latest = 0
+  for (const id of block.exerciseIds) {
+    const entry = entries.find(e=>e.exerciseId===id)!
+    let start = 0, offset = 0
+    for (const effort of entry.efforts) {
+      if (effort.roundStart > start) {
+        start = effort.roundStart
+        latest = Math.max(latest,start)
+        offset = 0
+      }
+      const group = groups.get(start) ?? []
+      if (offset===0) groups.set(start,group)
+      const round = group[offset++] ??= []
+      round.push({entry,effort})
+    }
+  }
+  const rounds = [...groups].sort(([a],[b])=>a-b).flatMap(([,group])=>group)
+  return {rounds,latest}
+}
+
 export function roundStatus(block:RoutineBlock, entries:Log[]) {
-  const members = block.exerciseIds.map(id=>entries.find(e=>e.exerciseId===id)!)
-  const rounds = Math.max(...members.map(entry=>entry.efforts.length))
+  const {rounds} = blockRounds(block,entries)
   let next: {entry:Log,effort:Log,index:number}|undefined
   let completed = 0
-  for (let index=0;index<rounds;index++) {
-    const pending = members.find(entry=>entry.efforts[index] && !entry.efforts[index].done)
+  for (const [index,round] of rounds.entries()) {
+    const pending = round.find(row=>!row.effort.done)
     if (!pending) completed++
-    else if (!next) next={entry:pending,effort:pending.efforts[index],index}
+    else if (!next) next={...pending,index}
   }
-  return {next,rounds,completed}
+  return {next,rounds:rounds.length,completed}
 }
 
 export function endsRound(block:RoutineBlock, entries:Log[], exerciseId:string, index:number) {
-  return entries.every(entry=>entry.exerciseId===exerciseId || !block.exerciseIds.includes(entry.exerciseId)
-    || !entry.efforts[index] || entry.efforts[index].done)
+  const effort = entries.find(entry=>entry.exerciseId===exerciseId)?.efforts[index]
+  const round = blockRounds(block,entries).rounds.find(rows=>rows.some(row=>row.effort===effort))
+  return !!round && round.every(row=>row.effort===effort || row.effort.done)
 }
 
 export function addRound(block:RoutineBlock, entries:Log[], exercises:Log[]) {
+  // A deleted round can still be restored with Undo. Avoid reusing its key.
+  const roundStart = Math.max(Date.now(),blockRounds(block,entries).latest + 1)
   return entries.map(entry=>{
     if (!block.exerciseIds.includes(entry.exerciseId)) return entry
     const exercise = exercises.find(e=>e.id===entry.exerciseId)
     const effort = newEffort(entry.efforts.at(-1),exercise?.measures)
-    return {...entry,efforts:[...entry.efforts,{...effort,planned:true}]}
+    return {...entry,efforts:[...entry.efforts,{...effort,planned:true,roundStart}]}
   })
 }

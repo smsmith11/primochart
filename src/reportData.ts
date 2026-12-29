@@ -139,13 +139,14 @@ export function createHistorySearch(rows: HistoryRow[]) {
   };
 }
 
-export function getAchievements(state: Log): Achievement[] {
+export function getAchievements(state: Log, at = today()): Achievement[] {
   const records: Achievement[] = [];
   const byExercise = new Map<string,any[]>();
   for (const exercise of state.exercises) {
     if (exercise.tracking) byExercise.set(exercise.id,[]);
   }
   for (const workout of state.workouts) {
+    if (workout.date > at) continue;
     for (const entry of workout.entries) {
       const rows = byExercise.get(entry.exerciseId);
       if (rows && entry.tracking && hasWorkingEffort(entry)) rows.push({workout,entry});
@@ -188,11 +189,11 @@ export function eligibleMeasurements(exercise: any) {
 
 // The chart, current load and comparable bests all need the same measurements.
 // Share a single calculation per key for one exercise and one log snapshot.
-export function createExerciseProgress({workouts,breaks}:Log, exercise:Log) {
+export function createExerciseProgress({workouts,breaks}:Log, exercise:Log, at = today()) {
   const source = {workouts,breaks,exercises:[exercise]};
   const results = new Map<string,ReturnType<typeof progressFor>>();
   return (key:string) => {
-    if (!results.has(key)) results.set(key,progressFor(source,exercise.id,key));
+    if (!results.has(key)) results.set(key,progressFor(source,exercise.id,key,'all',at));
     return results.get(key)!;
   };
 }
@@ -224,8 +225,8 @@ export function exerciseSeries(state: Log, exercise: any, key: string, combined:
   return {key, name:measurementLabel(key), unit:result.unit || '', points, lowerIsBetter:direction(key,exercise.timeGoal) < 0};
 }
 
-export function cardioSeries(state: Log, activityId: string, key: string, environment = ''): Series {
-  const rows = state.cardio.filter((entry: any) => entry.activityId === activityId &&
+export function cardioSeries(state: Log, activityId: string, key: string, environment = '', at = today()): Series {
+  const rows = state.cardio.filter((entry: any) => entry.activityId === activityId && entry.date <= at &&
     (!environment || entry.environment === environment)).sort(compareChronology);
   const activityById = new Map<string,any>(rows.map((row: any) => [row.id,row]));
   const measure = key === 'duration' ? 'time' : key;
@@ -234,7 +235,7 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
   const distanceUnit = state.settings.distanceUnit === 'km' ? 'km' : 'mi';
   const unit = ({distance:distanceUnit, duration:'min:sec', pace:'min:sec/' + distanceUnit, speed:distanceUnit + '/h'})[key] ??
     CARDIO_FIELDS[key]?.unit ?? '';
-  const source = useRates ? cardioProgressFor({...state,cardio:rows},activityId,measure).points :
+  const source = useRates ? cardioProgressFor({...state,cardio:rows},activityId,measure,'all',at).points :
     rows.filter((entry: any) => Number.isFinite(entry.fields[key])).map((entry: any) => ({
       date:entry.date, workoutId:entry.id, value:entry.fields[key],
     }));
@@ -268,10 +269,10 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
   return {key, name:measurementLabel(key), unit, points, lowerIsBetter:key === 'pace', neutral};
 }
 
-export function filterSeries(series: Series, window: string, from: string, to: string): Series {
+export function filterSeries(series: Series, window: string, from: string, to: string, at = today()): Series {
   if (window === 'all') return series;
-  const first = window === 'custom' ? from : offsetDay(today(), 1 - Number(window));
-  const last = window === 'custom' ? to : today();
+  const first = window === 'custom' ? from : offsetDay(at, 1 - Number(window));
+  const last = window === 'custom' ? to : at;
   return {...series, points:series.points
     .filter(point => (!first || point.date >= first) && (!last || point.date <= last))
     .map((point,index) => ({...point, comparisonOutsideRange:index === 0 && point !== series.points[0]}))};

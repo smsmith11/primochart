@@ -3,6 +3,7 @@ import {CalendarDays, CalendarPlus, Repeat2} from 'lucide-react'
 import {newId} from '../domain.js'
 import {useCalendar} from './CalendarProvider'
 import {FeatureTip} from './FeatureTip'
+import {useEditGuard} from './EditGuard'
 import {Confirm, Sheet} from './TrainingControls'
 import {offsetDay, shortDate, weekdayIndex} from './reportData'
 import {addSchedule, moveOccurrence, removeSchedule, type Occurrence, type Schedule} from './routineSchedule'
@@ -16,11 +17,11 @@ export function scheduleSummary(rule:Schedule) {
     shortDate(rule.start)+(rule.until?' – '+shortDate(rule.until):' onward')
 }
 
-type Props = Pick<ScreenProps,'state'|'save'|'notify'|'go'> & {
+type Props = Pick<ScreenProps,'state'|'save'|'notify'|'go'|'guardNavigation'> & {
   routineId?:string, date?:string, item?:Occurrence, close:()=>void
 }
 
-export default function ScheduleEditor({state,save,go,notify,routineId,date,item,close}:Props) {
+export default function ScheduleEditor({state,save,go,notify,routineId,date,item,close,guardNavigation}:Props) {
   const calendar=useCalendar()
   const {today}=calendar
   const available=state.routines.filter((r:Log)=>state.exercises.some(e=>!e.archived && r.exerciseIds.includes(e.id)))
@@ -32,6 +33,9 @@ export default function ScheduleEditor({state,save,go,notify,routineId,date,item
   const selected=days ?? (start ? [weekdayIndex(start)] : [])
   const [removal,setRemoval]=useState<'one'|'series'>()
   const [busy,setBusy]=useState(false)
+  const [initial]=useState(()=>({id,start}))
+  const dirty=weekly || id!==initial.id || start!==initial.start
+  const {requestClose,confirmation}=useEditGuard({dirty,busy,close,guardNavigation,paused:!!removal})
   const [error,setError]=useState('')
   const routine=available.find(r=>r.id===id)
   const range={min:'1900-01-01',max:'2100-12-31'}
@@ -56,7 +60,7 @@ export default function ScheduleEditor({state,save,go,notify,routineId,date,item
     }
   }
   const endSeries=removal==='series'
-  return <Sheet title={item?'Reschedule workout':'Schedule routine'} close={()=>{if (!busy) close()}}>
+  return <Sheet title={item?'Reschedule workout':'Schedule routine'} close={()=>requestClose()}>
     {!item && !available.length ? <div className="stack">
       <p>Save a routine with at least one active exercise to add it to your calendar.</p>
       <button className="button primary" onClick={()=>{close();go('routines','new')}}>New routine</button>
@@ -99,6 +103,7 @@ export default function ScheduleEditor({state,save,go,notify,routineId,date,item
         {item.schedule.weekdays && <button type="button" disabled={busy} className="text-link danger" onClick={()=>setRemoval('series')}>Remove series</button>}
       </div>}
     </form>}
+    {confirmation}
     {item && removal && <Confirm title={endSeries?'Remove this series?':'Remove this planned workout?'}
       action={endSeries?'Remove series':'Remove workout'} close={()=>setRemoval(undefined)} accept={async()=>{
         const next=endSeries || !item.schedule.weekdays ? removeSchedule(state,item) : moveOccurrence(state,item,null)

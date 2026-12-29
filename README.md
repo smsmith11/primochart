@@ -38,13 +38,21 @@ Review the zone times and save the cardio entry. Linked cardio counts when its w
 
 Health imports process files locally. LiftFolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
 
+## Account deletion
+
+Keep LiftFolio open while deleting your account. If deletion stops during social cleanup, a reminder in this browser points you back to **Settings → Delete account**. Some social data may already be gone. Retrying requires confirmation and a fresh sign-in check. Dismissing the reminder leaves your account as it is.
+
 ## Correcting history and creating exercise variations
 
 In **History**, open an entry with its pencil. Use **Edit by set** to split a group of matching sets, then change the individual rows. **Undo** restores removed rows in order while you edit. Open the workout and choose **Edit workout** to correct its duration in whole minutes, m:ss or h:mm:ss. Clear the field for an untimed workout. A date change moves linked cardio with the workout and preserves each activity’s duration.
 
 In **Exercises**, use **Exercise settings → Duplicate exercise** to create an independent variation with the same measurements, units, tracking options and groups. A copy starts without history or favorite status. Matching names produce a warning because an exercise-specific challenge can count both. Filtering the library by group preselects that group on **New exercise**.
 
-With unsaved edits, closing the sheet, pressing Escape or using the browser’s Back control offers a chance to keep editing. **Cancel** explicitly abandons the form. Group changes saved in the separate group editor remain saved.
+Future-dated sessions remain editable in History. Home records, comparable bests, current loads and progress charts count sessions through today. A later workout will count when its date arrives.
+
+With unsaved edits to an exercise, group, routine or schedule, closing the sheet, pressing Escape or using the browser’s Back control offers a chance to keep editing. **Cancel** explicitly abandons these forms. Group changes saved in the separate group editor remain saved.
+
+Manual cardio entries also ask before you leave with unsaved changes, both inside a workout and on the Cardio page. Choose **Keep editing** to return to the form or **Discard and leave** to clear the changes.
 
 ## Workout shortcuts
 
@@ -57,7 +65,7 @@ With unsaved edits, closing the sheet, pressing Escape or using the browser’s 
 
 - Open **Home → Repeat Workout** to search previous workouts by name, exercise or date, or choose **Saved Routines**. Repeats start blank unless you choose **Copy previous sets**. Copied sets remain editable and unchecked. Cardio totals, notes and timers start fresh.
 - Use **Repeat** next to a recent workout to start with blank results. You can copy compatible sets into untouched exercises later.
-- On **Home → New routine**, add exercises and optional sets, reps, weight and rest targets. Use **Superset or circuit** to group exercises into rounds. Automatic rest waits for a round to finish. Routines without targets still open with blank sets.
+- On **Home → New routine**, add exercises and optional sets, reps, weight and rest targets. Use **Superset or circuit** to group exercises into rounds. **Add round** starts a new round even when exercises have different set counts. Automatic rest waits for the last required set of that round. Routines without targets still open with blank sets.
 - Choose **Schedule routine** on a saved routine or in the Home or Progress calendar. Pick a single date or choose **Repeat weekly**, training days and an optional end date. **Reschedule** moves just one workout. Home lists missed workouts for the past 30 days. For older ones, select the date on the calendar.
 - Start today’s plan on Home. Check off completed sets and edit the values as needed. Untouched targets are excluded from History, records and challenges. Edits during a workout leave your saved targets intact unless you explicitly update the routine.
 - Use **Start** next to a favorite exercise, **Add** to include it in the current workout or **Resume** if it is already there.
@@ -155,7 +163,7 @@ If LiftFolio cannot read a damaged log at startup, a verified owner can review a
 
 Choose **Week**, **Month** or **Year** on Home or Progress. These pages share a date and view, and the weekly goals follow that date. History opens in Month view. Pick a day to filter sessions or choose **Show all dates**. Use the arrows to move back and forward or choose an earlier year directly. Select a month to see its days, then a day to see the activities. Strength sessions with attached cardio count as one workout, and their cardio minutes still count toward the total.
 
-Opening Workout leaves the clock stopped. Tap the workout timer to start, pause or resume. The timers stay at the top as you move between screens. On Workout, use **−15s**, **Reset rest** or **+15s** for quick adjustments. In the workout bar, tap the time under **Rest** to choose a preset or enter minutes and seconds. Set the next rest without starting it, start immediately or adjust a countdown in progress. Check **Use as my default rest time** to change future rests too. The separate play and pause controls operate independently of the workout clock.
+Opening Workout leaves the clock stopped. Tap the workout timer to start, pause or resume. The timers stay at the top as you move between screens. On Workout, use **−15s**, **Reset rest** or **+15s** for quick adjustments. In the workout bar, tap the time under **Rest** to choose a preset or enter minutes and seconds. The countdown keeps running while you inspect the fields. Set the next rest without starting it, start immediately or adjust a countdown in progress. Check **Use as my default rest time** to change future rests too. The separate play and pause controls operate independently of the workout clock.
 
 **Discard Workout** asks for confirmation before removing an unfinished workout. **Keep workout** returns to your entries.
 

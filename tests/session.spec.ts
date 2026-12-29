@@ -415,6 +415,7 @@ test('manage several exercises in one group without changing their other members
   await button(page,'Edit Strength day').click()
   await name.fill('Another name')
   await page.keyboard.press('Escape')
+  await button(page,'Discard changes').click()
   await expect(editor).toHaveCount(0)
   await button(page,'Edit Strength day').click()
   await expect(name).toHaveValue('Strength day')

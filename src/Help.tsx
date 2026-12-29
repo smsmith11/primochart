@@ -2,15 +2,15 @@ import {isValidElement, useRef, useState, type ReactNode, useEffect} from 'react
 import {CircleHelp, Copy, ExternalLink, Share, X} from 'lucide-react'
 import {diagnostics} from './diagnostics'
 
-export function Modal({title,close,children}:{title:string,close:()=>void,children:ReactNode}) {
+export function Modal({title,close,children,busy=false}:{title:string,close:()=>void,children:ReactNode,busy?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const node=ref.current!
     node.showModal()
     return ()=>node.close()
   },[])
-  return <dialog ref={ref} aria-label={title} className="modal" onCancel={event=>{event.preventDefault();close()}}>
-    <header className="row"><h2>{title}</h2><button type="button" className="icon-button" onClick={close} aria-label="Close"><X/></button></header>
+  return <dialog ref={ref} aria-label={title} className="modal" onCancel={event=>{event.preventDefault();if(!busy)close()}}>
+    <header className="row"><h2>{title}</h2><button type="button" className="icon-button" onClick={close} disabled={busy} aria-label="Close"><X/></button></header>
     <div className="stack">{children}</div>
   </dialog>
 }

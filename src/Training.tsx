@@ -113,7 +113,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     setError('')
     const efforts = entry.efforts.map(current => current.id === effort.id ?
       { ...current, done:false, ...(effort.planned && !('done' in fields) ? {planned:false}:{}), ...fields } : current)
-    const roundFinished=!block || endsRound(block,state.draft.entries,entry.exerciseId,entry.efforts.indexOf(effort))
+    const roundFinished=!startRest || !block || endsRound(block,state.draft.entries,entry.exerciseId,entry.efforts.indexOf(effort))
     const restSeconds=startRest && roundFinished && state.settings.autoRest!==false ?
       state.draft.restReadySeconds ?? restTime : undefined
     const selectedEffortId=fields.warmup && entry.selectedEffortId===effort.id ? null : entry.selectedEffortId
@@ -390,7 +390,7 @@ type TrainingProps = ScreenProps & { openCardio: (request:CardioRequest) => void
 
 // This dialog belongs to the session, not to the remotely refreshed workout
 // screen. Read the newest draft when adding totals, without replacing its sets.
-export function WorkoutCardio({state, save, request, close, notify}:ScreenProps & {request:CardioRequest, close:()=>void}) {
+export function WorkoutCardio({state, save, request, close, notify, guardNavigation}:ScreenProps & {request:CardioRequest, close:()=>void}) {
   const [selected,setSelected] = useState<ActivityChoice>({activityId: request.activityId})
   const presets = cardioPresets({state, save, notify})
   const [saving, setSaving] = useState(false)
@@ -400,6 +400,14 @@ export function WorkoutCardio({state, save, request, close, notify}:ScreenProps 
     if (guard.current) guard.current(close)
     else close()
   }
+  // Browser Back dismisses the top sheet first, just like its Close button.
+  useLayoutEffect(() => {
+    if (!guardNavigation) return
+    guardNavigation.current = requestClose
+    return () => {
+      if (guardNavigation.current === requestClose) guardNavigation.current = null
+    }
+  })
   const activity = activities.find(item => item.id === selected.activityId)
   const {draft} = state
   const {original} = request

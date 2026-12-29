@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createState, makeRoutine, exportBackup, importBackup, makeWorkout, withValidatedDraft,
+  createState, makeRoutine, exportBackup, importBackup, makeWorkout, newEffort, withValidatedDraft,
   hasValidDraftEffort, effortStarted, updateExercise
 } from '../domain.js'
 import {addRound, cleanRoutinePlan, endsRound, orderedBlocks, roundStatus, routineDraft, targetSummary, withEntries} from '../src/routinePlan.ts'
 import {addSchedule,moveOccurrence,occurrences,planRef,plannedStartId,resolvePlannedStart,removeSchedule,validSchedules} from '../src/routineSchedule.ts'
 import {packLog, unpackLog} from '../src/log-parts.ts'
 import {workoutTotals} from '../src/workoutTotals.ts'
+import {separateSets} from '../src/groupedSets.ts'
 
 const monday='2027-01-04', tuesday='2027-01-05', friday='2027-01-08'
 const days=(state,from=monday,to='2027-01-15')=>occurrences(state,from,to).map(o=>o.date)
@@ -94,6 +95,75 @@ test('round order, rest boundaries and additional rounds work in supersets and c
     assert.equal(more[2].efforts.length,kind==='superset'?4:5)
     assert.doesNotThrow(()=>withValidatedDraft(log,withEntries(draft,entries.slice(1))))
   }
+})
+
+test('adding to unequal supersets and circuits preserves completed rounds, Next and automatic rest after restore',async()=>{
+  for (const kind of ['superset','circuit']) {
+    const log=create()
+    const routine=log.routines[0]
+    const ids=kind==='superset'?members.slice(0,2):members
+    routine.blocks=[{kind,exerciseIds:ids}]
+    const sets=[2,1,3]
+    routine.targets.forEach((target,i)=>{target.sets=sets[i]})
+    const draft=routineDraft(routine,log.exercises)
+    const block=draft.blocks[0]
+    const done=Math.max(...sets.slice(0,ids.length))
+    for (const entry of draft.entries.slice(0,ids.length)) {
+      for (const effort of entry.efforts) effort.done=true
+    }
+    draft.entries[1].efforts[0].values.reps='17'
+    const before=structuredClone(draft.entries)
+    const extended=addRound(block,draft.entries,log.exercises)
+    assert.deepEqual(draft.entries,before)
+    assert.equal(extended[1].efforts.at(-1).values.reps,'17')
+    for (const [i,entry] of extended.entries()) {
+      assert.deepEqual(i<ids.length?entry.efforts.slice(0,-1):entry.efforts,before[i].efforts)
+    }
+    const saved=withValidatedDraft(log,withEntries(draft,extended))
+    const {hashes,parts}=await packLog(restore(saved))
+    const {draft:resumed}=await unpackLog({hashes,revision:'1'},parts)
+    const entries=resumed.entries
+    assert.equal(makeWorkout(resumed,log.exercises).entries[1].efforts.length,1)
+    for (const [i,id] of ids.entries()) {
+      const {completed,rounds,next}=roundStatus(block,entries)
+      assert.equal(completed,done)
+      assert.equal(rounds,done+1)
+      assert.equal(next.index,done)
+      assert.equal(next.entry.exerciseId,id)
+      assert.equal(next.effort,entries[i].efforts.at(-1))
+      assert.equal(endsRound(block,entries,id,entries[i].efforts.length-1),i===ids.length-1)
+      next.effort.done=true
+    }
+    assert.equal(roundStatus(block,entries).completed,done+1)
+    assert.equal('roundStart' in makeWorkout(resumed,log.exercises).entries[1].efforts.at(-1),false)
+    entries[1].efforts.at(-1).roundStart=-1
+    assert.throws(()=>withValidatedDraft(log,resumed))
+  }
+})
+
+test('manual sets, split warmups and removal with undo leave later added rounds together',()=>{
+  const log=create()
+  const draft=routineDraft(log.routines[0],log.exercises)
+  const [block]=draft.blocks
+  const [a,b]=block.exerciseIds
+  draft.entries[0].efforts=[{...newEffort(),done:true,warmup:true,count:2}]
+  draft.entries[1].efforts=[{...newEffort(),done:true}]
+  const first=addRound(block,draft.entries,log.exercises)
+  first[0].efforts.push({...newEffort(),done:true})
+  const entries=addRound(block,first,log.exercises)
+  const [left,right]=entries.map(entry=>entry.efforts)
+  left.splice(0,1,...separateSets(left[0]))
+  assert.equal(roundStatus(block,entries).next.index,2)
+  const [removed]=left.splice(2,1)
+  assert.equal(roundStatus(block,entries).next.effort,right[1])
+  assert.equal(endsRound(block,entries,b,1),true)
+  left.splice(2,0,removed)
+  assert.equal(endsRound(block,entries,b,1),false)
+  left[2].done=right[1].done=true
+  assert.equal(roundStatus(block,entries).next.index,4)
+  assert.equal(endsRound(block,entries,b,2),false)
+  right[2].done=true
+  assert.equal(endsRound(block,entries,a,4),true)
 })
 
 test('reordering and archiving keep exercise identity and release split blocks',()=>{
