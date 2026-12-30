@@ -148,10 +148,12 @@
 .report-point-grid > div, .report-stat-grid > div { display: grid; align-content: start; gap: .25rem; }
 .report-point-grid strong, .report-stat-grid strong { font-size: 1.15rem; letter-spacing: -.025em; }
 .report-point-grid span { font-size: .84rem; font-weight: 550; }
-.report-chart { display: grid; gap: .85rem; }
+.report-chart { display: grid; grid-template-columns: minmax(0,1fr); gap: .85rem; }
 .report-chart + .report-chart { padding-top: .85rem; border-top: 1px solid var(--border); }
-.report-chart-canvas { overflow: auto; max-width: 100%; min-width: 0; }
-.report-chart-canvas svg { display: block; max-width: none; }
+.report-chart-canvas { overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; }
+.report-chart-canvas svg { display: block; position: sticky; left: 0; max-width: none; }
+.report-page-picker { margin-block: .5rem; max-width: 27rem; }
+.report-page-picker select { text-overflow: ellipsis; }
 .report-chart svg text { font-size: 11px; font-weight: 520; fill: var(--muted); }
 .report-chart svg .rp-label { fill: currentColor; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; font-weight: 750; }
 .report-chart-legend { flex-wrap: wrap; gap: .45rem 1rem; color: var(--ink); font-size: .84rem; font-weight: 600; }

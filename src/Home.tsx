@@ -1,13 +1,13 @@
 import {PageTitle} from './PageTitle'
 import {WhatsNew} from './TutorialPreferences'
-import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Activity, ArrowRight, ChevronRight, Dumbbell, FolderOpen, Medal, Plus, Repeat2, SlidersHorizontal, Star, Trophy } from 'lucide-react'
 import { formatDuration } from '../domain.js'
 import { getAchievements, latestFirst, shortDate } from './reportData'
 import { WorkoutCalendar } from './WorkoutCalendar'
 import { useCalendar } from './CalendarProvider'
 import { ActionButton } from './ActionButton'
-import { Data } from './Data'
+import { hasLegacy } from './cloud'
 import { InstallHelp } from './Help'
 import type { ScreenProps } from './types'
 import type { Account } from './auth'
@@ -15,14 +15,29 @@ import type { Social } from './socialTypes'
 import { startFavorite } from './repeatWorkout'
 import { useSessionStart } from './useSessionStart'
 import { occurrences, plannedStartId } from './routineSchedule'
-import { MilestoneSummary } from './Milestones'
 import './workoutShortcuts.css'
 import './homeLayout.css'
 
 const RepeatPicker = lazy(() => import('./RepeatPicker'))
 const HomeLayout = lazy(() => import('./HomeLayout'))
-const ActiveChallenges = lazy(() => import('./Challenges').then(module=>({default:module.ActiveChallenges})))
+const ActiveChallenges = lazy(() => import('./ActiveChallenges'))
+const MilestoneSummary = lazy(() => import('./Milestones').then(module=>({default:module.MilestoneSummary})))
+const Data = lazy(() => import('./Data').then(module=>({default:module.Data})))
 const ReplaceDraft = lazy(() => import('./TrainingControls').then(module => ({default: module.Confirm})))
+
+// Keep the import and recovery interface out of the normal Home download.
+function LegacyPrompt(props:ScreenProps & {account:Account}) {
+  const uid=props.account.uid
+  const [available,setAvailable]=useState(false)
+  useEffect(()=>{
+    let active=true
+    hasLegacy(uid).then(found=>{if(active)setAvailable(found)}).catch(()=>{
+      // Settings handles device storage errors and offers backup import.
+    })
+    return ()=>{active=false}
+  },[uid])
+  return available && <Suspense fallback={null}><Data {...props} promptOnly/></Suspense>
+}
 
 export function Home(props:ScreenProps & {account:Account,social:Social}) {
   const {state,go,notify}=props
@@ -109,7 +124,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
     challenges:props.social.profile && <Suspense fallback={null}>
       <ActiveChallenges social={props.social} open={id=>go('challenges',id)}/>
     </Suspense>,
-    milestones:<MilestoneSummary state={state} day={day}/>
+    milestones:<Suspense fallback={null}><MilestoneSummary state={state} day={day}/></Suspense>
   }
   const layout:(keyof typeof cards)[]|undefined=state.settings.homeLayout
   return <div className="stack home">
@@ -123,7 +138,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
         </div>
       </div>
       <PageTitle>{greeting}{name?', '+name:''}</PageTitle></header>
-    <Data {...props} promptOnly/>
+    <LegacyPrompt {...props}/>
     <InstallHelp compact/>
     {layout ? <div className="dash-grid custom-home">
       {hero}

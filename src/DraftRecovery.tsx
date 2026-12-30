@@ -2,7 +2,7 @@ import {useEffect, useState, type ReactNode} from 'react'
 import {draftSummary} from './backupReview'
 import {CARDIO_FIELDS, formatDuration, effortStarted} from '../domain.js'
 import {AccessFrame} from './Access'
-import {download, exportLog} from './Data'
+import {download, exportLog} from './download'
 import {forgetCheckpoint, pendingDrafts, recoverDraft} from './pendingDraft'
 import type {Log, ScreenProps} from './types'
 

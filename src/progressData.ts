@@ -109,10 +109,13 @@ export function progressLifts(state:Log, today:string):ProgressLift[] {
     order.set(workout.id, order.size)
     for (const entry of workout.entries) {
       if (!entry.tracking || entry.cardio || entry.efforts.some((row:Log)=>row.cardio)) continue
-      const efforts=entry.efforts.filter((effort:Log)=>!effort.warmup)
-      if (!efforts.length) continue
+      // Keep the original working sets unless a warm-up needs removing.
+      const working = entry.efforts.some((effort:Log)=>effort.warmup)
+        ? {...entry,efforts:entry.efforts.filter((effort:Log)=>!effort.warmup)}
+        : entry
+      if (!working.efforts.length) continue
       const rows = history.get(entry.exerciseId) ?? []
-      rows.push({workout,entry:{...entry,efforts},week})
+      rows.push({workout,entry:working,week})
       history.set(entry.exerciseId,rows)
     }
   }

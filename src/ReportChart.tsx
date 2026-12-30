@@ -1,100 +1,109 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {memo, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight, ChevronRight as Open} from 'lucide-react';
-import {formatDuration} from '../domain.js';
 import {shortDate, type Point, type Series} from './reportData';
-
-const tickNumber = new Intl.NumberFormat('en-US',{maximumSignificantDigits:4});
-
-function axis(series: Series, bars: boolean) {
-  const integer = series.key === 'reps';
-  const seconds = ['time','duration','pace'].includes(series.key);
-  let min = Infinity;
-  let max = 0;
-  for (const point of series.points) {
-    min = Math.min(min, point.value);
-    max = Math.max(max, point.value);
-  }
-  const pad = Math.max((max - min) * .2, max * .05, seconds ? 2 : .05);
-  const bottom = bars ? 0 : integer ? 1 : Math.max(0, min - pad);
-  const top = integer ? max + 1 : max + pad;
-  const hours = seconds && top >= 360000;
-  const label = (value: number) => seconds && !hours ? formatDuration(value) :
-    tickNumber.format(hours ? value / 3600 : value);
-  // Extremely large imported counts use sampled integer ticks to keep rendering bounded.
-  const ticks = integer && top <= 120 ? Array.from({length:top}, (_,i) => i+1) :
-    Array.from({length:5}, (_,i) => integer ? 1 + Math.round((top - 1) * i / 4) : bottom + (top - bottom) * i / 4);
-  return {bottom, top, label, ticks, unit:hours ? 'h' : series.unit};
-}
+import {chartAxis, chartLayout} from './chartLayout';
 
 function pointNote(point:Point) {
   const change = point.status === 'improved' ? 'Improved' : point.status === 'declined' ? 'Declined' : '';
   return [change, point.changeLabel,point.comparisonOutsideRange && 'Previous entry outside range'].filter(Boolean).join(' · ');
 }
 
-function PlottedWorkouts({points,description,open}:{points:Point[],description:string[],open:(id:string)=>void}) {
-  const [expanded,setExpanded] = useState(false);
-  return <details onToggle={event=>setExpanded(event.currentTarget.open)}>
-    <summary>Plotted workouts ({points.length})</summary>
-    {expanded && [...points].reverse().map((point,i) =>
-      <button key={point.workoutId} className="report-data-row" onClick={() => open(point.workoutId)}>
-        <span>{description[points.length - 1 - i]}<small>{point.context}</small></span><ChevronRight size={16} />
-      </button>)}
-  </details>;
+function describe(series:Series[], i:number) {
+  return [shortDate(series[0].points[i].date), ...series.map(item => {
+    const point = item.points[i];
+    return item.name + ' ' + point.formatted + ', ' + pointNote(point);
+  })].join(' · ');
 }
 
-export function ReportChart({series, bars, open}: {series:Series[], bars:boolean, open:(id:string) => void}) {
+type WorkoutsProps = {series:Series[],open:(id:string)=>void};
+const pageSize = 25;
+const PlottedWorkouts = memo(function PlottedWorkouts({series,open}:WorkoutsProps) {
+  const [expanded,setExpanded] = useState(false);
+  const [page,setPage] = useState(0);
+  const points = series[0].points;
+  const pages = Math.ceil(points.length / pageSize);
+  const current = Math.min(page,pages-1);
+  const end = points.length - current * pageSize;
+  return <details onToggle={event=>setExpanded(event.currentTarget.open)}>
+    <summary>Plotted workouts ({points.length})</summary>
+    {expanded && <>
+      {pages>1 && <label className="report-page-picker">Plotted workout range
+        <select value={current} onChange={event=>setPage(Number(event.target.value))}>
+          {Array.from({length:pages}, (_,i)=>{
+            const last = points.length - i * pageSize;
+            const first = Math.max(0,last-pageSize);
+            return <option value={i} key={i}>{i*pageSize+1}–{points.length-first} · {shortDate(points[last-1].date)} – {shortDate(points[first].date)}</option>;
+          })}
+        </select>
+      </label>}
+      {points.slice(Math.max(0,end-pageSize),end).reverse().map((point,i) =>
+        <button key={point.workoutId} className="report-data-row" onClick={() => open(point.workoutId)}>
+          <span>{describe(series,end-1-i)}<small>{point.context}</small></span><ChevronRight size={16} />
+        </button>)}
+    </>}
+  </details>;
+});
+
+export function ReportChart({series, bars, open}: WorkoutsProps & {bars:boolean}) {
   const scroll = useRef<HTMLDivElement>(null);
   const stripeId = useId();
-  const [width, setWidth] = useState(500);
-  const [picked, pick] = useState<string>();
+  const clipId = useId();
+  const [width, setWidth] = useState(320);
+  const [offset,setOffset] = useState(0);
+  const [picked, pick] = useState<{id:string,index:number}>();
   const first = series[0].points;
-  const description = useMemo(()=>first.map((point,i) => [
-    shortDate(point.date),...series.map(item => item.name + ' ' + item.points[i].formatted + ', ' + pointNote(item.points[i]))
-  ].join(' · ')),[series,first]);
   const total = first.length;
-  const found = first.findIndex(point => point.workoutId === picked);
-  const current = found < 0 ? total - 1 : found;
   const dual = series.length === 2;
-  const size = Math.max(width, 250, (total - 1) * (dual || bars ? 38 : 27) + 120);
-  useEffect(() => {
+  const current = useMemo(()=>{
+    if (picked && first[picked.index]?.workoutId === picked.id) return picked.index;
+    const found = picked ? first.findIndex(point => point.workoutId === picked.id) : -1;
+    return found < 0 ? total - 1 : found;
+  },[first,picked,total]);
+  const axes = useMemo(()=>series.map(item => chartAxis(item,bars)),[series,bars]);
+  const layout = useMemo(()=>chartLayout(total,width,dual,bars),[total,width,dual,bars]);
+  useLayoutEffect(() => {
     const node = scroll.current;
     if (!node) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    function measure() {
+      if (node?.clientWidth) setWidth(node.clientWidth);
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   },[total]);
-  useEffect(() => {
-    if (!scroll.current || !total) return;
-    const coordinate = total === 1 ? size / 2 : 58 + (size - 116) * current / (total - 1);
-    const visibleStart = scroll.current.scrollLeft;
-    const visibleEnd = visibleStart + scroll.current.clientWidth;
-    if (coordinate > visibleEnd - 45 || coordinate < visibleStart + 45) {
-      scroll.current.scrollLeft = coordinate - scroll.current.clientWidth / 2;
-    }
-  },[total,current,size]);
+  useLayoutEffect(() => {
+    const node = scroll.current;
+    if (!node || !total) return;
+    node.scrollLeft = layout.reveal(current,node.scrollLeft);
+    setOffset(node.scrollLeft);
+  },[total,current,layout]);
   if (!total) return <p className="report-empty">No entries in this date range.</p>;
-  const axes = series.map(item => axis(item,bars));
   const upper = 22;
-  const baseline = Math.max(199, ...axes.map(item => item.ticks.length * 18 + 28));
+  const baseline = 199;
   const height = baseline + 34;
-  const left = 59;
-  const right = size - (dual ? 59 : 27);
-  const center = (index:number) => total === 1 ? (right+left)/2 : left + (right-left) * index / (total-1);
+  const {left,right,step} = layout;
+  const {start,end,x:center} = layout.windowAt(offset);
   const ordinate = (value:number, index:number) => baseline -
     (value - axes[index].bottom) / (axes[index].top - axes[index].bottom) * (baseline - upper);
-  const every = Math.max(1, Math.ceil(80 * (total - 1) / (right - left)));
+  const every = Math.max(1, Math.ceil(84 / step));
   const spansYears = first[0].date.slice(0,4) !== first[total-1].date.slice(0,4);
-  const changeIndex = (index:number) => pick(first[Math.max(0, Math.min(index,total - 1))].workoutId);
+  const changeIndex = (index:number) => pick({index,id:first[index].workoutId});
+  const summary = total <= 3 ? first.map((_,i)=>describe(series,i)).join('. ') :
+    total+' workouts from '+shortDate(first[0].date)+' to '+shortDate(first[total-1].date)+
+    '. Selected workout '+(current+1)+'. '+describe(series,current)+'. Open Plotted workouts for individual entries.';
   return <section className="report-chart">
     <div className="report-chart-legend">
       {series.map((item,index) => <span key={item.key}><i className={index ? 'r-diamond' : 'r-circle'} />
         {item.name} {axes[index].unit && axes[index].unit !== 'reps' && '(' + axes[index].unit + ')'}
       </span>)}
     </div>
-    <div className="report-chart-canvas" ref={scroll}>
-      <svg role="img" width={size} height={height}
-        aria-label={series.map(s => s.name).join(' and ') + ' by workout. ' + description.join('. ')}>
+    <div className="report-chart-canvas" ref={scroll} onScroll={event=>setOffset(event.currentTarget.scrollLeft)}>
+      <div style={{width:layout.track}}>
+      <svg role="img" width={width} height={height}
+        aria-label={series.map(s => s.name).join(' and ') + ' by workout. ' + summary}>
         <defs>
+          <clipPath id={clipId}><rect x={left-12} width={right-left+24} height={height}/></clipPath>
           <pattern id={stripeId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
             <rect width="2" height="5" fill="var(--panel)" opacity=".56" />
           </pattern>
@@ -108,12 +117,15 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
             </g>;
           })}
         </g>)}
-        <line x1={center(current)} x2={center(current)} y1={upper} y2={baseline} stroke="var(--brand)" opacity=".4" />
+        <g clipPath={'url(#'+clipId+')'}>
+        {current>=start && current<end &&
+          <line x1={center(current)} x2={center(current)} y1={upper} y2={baseline} stroke="var(--brand)" opacity=".4" />}
         {series.map((item,index) => <g key={item.key}>
-          {item.points.map((point,i) => {
+          {item.points.slice(start,end).map((point,local) => {
+            const i = start + local;
             const x = center(i);
             const y = ordinate(point.value,index);
-            const showValue = i === current || (i % every === 0 && Math.abs(i-current) >= every);
+            const showValue = x>=left && x<=right && (i === current || (i % every === 0 && Math.abs(i-current) >= every));
             const barWidth = dual ? 10 : 16;
             const barLeft = x + (dual ? index ? 1 : -11 : -8);
             return <g key={point.workoutId} className={'rp-' + point.status}>
@@ -126,22 +138,27 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
                 {index ? <rect x={x-4} y={y-4} width="8" height="8" fill="currentColor" transform={'rotate(45 '+x+' '+y+')'} /> :
                   <circle cx={x} cy={y} r={current === i ? 5.5 : 4} fill="currentColor" />}
               </>}
-              {showValue && <text x={x} y={index ? y+17 : y-10} textAnchor="middle" className="rp-label">{axes[index].label(point.value)}</text>}
+              {showValue && <text x={x} y={index ? y+17 : y-10}
+                textAnchor={x<left+22?'start':x>right-22?'end':'middle'} className="rp-label">{axes[index].label(point.value)}</text>}
             </g>;
           })}
         </g>)}
-        {first.map((point,i) => {
+        </g>
+        {first.slice(start,end).map((point,local) => {
+          const i = start + local;
+          const x = center(i);
+          if (x<left || x>right) return null;
           const showDate = i === total-1 || (i % every === 0 && total - 1 - i >= every);
-          const column = total === 1 ? right-left : (right-left)/(total-1);
           return <g key={point.workoutId}>
-            {showDate && <text x={center(i)} y={baseline+30} textAnchor={i === 0 && total > 1 ? 'start' : i === total-1 && total>1 ? 'end' : 'middle'}>
+            {showDate && <text x={Math.min(x,width-36)} y={baseline+30} textAnchor="middle">
               {shortDate(point.date,{month:'short',day:'numeric',year:spansYears ? '2-digit' : undefined})}
             </text>}
-            <rect x={center(i)-column/2} width={column} height={height} fill="transparent" style={{cursor:'pointer'}}
-              onClick={() => changeIndex(i)}><title>{description[i]}</title></rect>
+            <rect x={x-step/2} width={step} height={height} clipPath={'url(#'+clipId+')'} fill="transparent" style={{cursor:'pointer'}}
+              onClick={() => changeIndex(i)}><title>{describe(series,i)}</title></rect>
           </g>;
         })}
       </svg>
+      </div>
     </div>
     <div className="report-inspector">
       <button className="icon-button" aria-label="Previous data point" disabled={current === 0} onClick={() => changeIndex(current-1)}><ChevronLeft /></button>
@@ -159,6 +176,6 @@ export function ReportChart({series, bars, open}: {series:Series[], bars:boolean
         <><span className="rp-improved">Improved</span><span className="rp-declined">Declined</span></>}
       <span className="rp-equal">No change</span><span className="rp-first">First or changed conditions</span>
     </div>
-    <PlottedWorkouts points={first} description={description} open={open}/>
+    <PlottedWorkouts series={series} open={open}/>
   </section>;
 }

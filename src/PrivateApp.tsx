@@ -3,7 +3,7 @@ import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useStat
 import {AccessFrame, Brand, Launch, Welcome} from './Access'
 import {signOut, type Account} from './auth'
 import {ArrowLeft, ChartNoAxesCombined, CircleCheck, CircleHelp, Clock3, Dumbbell, House, Plus, Settings as Gear} from 'lucide-react'
-import {exportLog, RepairLog} from './Data'
+import {exportLog} from './download'
 import {useLog} from './useLog'
 import {useSocial} from './useSocial'
 import {ChallengeNotifications} from './ChallengeNotifications'
@@ -13,7 +13,7 @@ import {useTutorial} from './Tutorial'
 import {GuidanceContext} from './FeatureTip'
 import {CalendarProvider} from './CalendarProvider'
 import {Home} from './Home'
-import {Avatar, SecurityForm, Settings, useAccountActions} from './Settings'
+import {Avatar, SecurityForm, useAccountActions} from './AccountControls'
 import {DraftRecovery} from './DraftRecovery'
 import type {CardioRequest} from './Training'
 import {RestAlarm} from './RestAlarm'
@@ -25,6 +25,8 @@ import {DeletionRecovery} from './DeletionRecovery'
 import type {Tab, ScreenProps, ActionTarget, Log} from './types'
 import './management.css'
 
+const Settings = lazy(() => import('./Settings').then(module => ({default:module.Settings})))
+const RepairLog = lazy(() => import('./Data').then(module => ({default:module.RepairLog})))
 const Training = lazy(() => import('./Training').then(module => ({default:module.Training})))
 const WorkoutCardio = lazy(() => import('./Training').then(module => ({default:module.WorkoutCardio})))
 const Reports = lazy(() => import('./Reports').then(module => ({default:module.Reports})))
@@ -302,7 +304,9 @@ export default function PrivateApp({account}:{account:Account}) {
     {!(request.busy && failure.closing) && <header><h1>{failure.closing?'Finish account deletion':failure.conflict?'Your log changed':'Couldn’t sync your log'}</h1><p role="alert">{failure.message}</p></header>}
     <div className="stack">
       {failure.closing?<SecurityForm action="delete" account={account} request={request} done={()=>{}}/>:<>
-        {failure.damaged && !log && <RepairLog account={account} damaged={failure.damaged} retry={store.retry}/>}
+        {failure.damaged && !log && <Suspense fallback={<p role="status">Loading recovery options…</p>}>
+          <RepairLog account={account} damaged={failure.damaged} retry={store.retry}/>
+        </Suspense>}
         {log && <button className="button" onClick={()=>exportLog(log)}>Download this copy</button>}
         {failure.conflict?<button className="button primary" onClick={store.reload}>Discard unsynced edits and use cloud copy</button>:
           <button className="button primary" onClick={store.retry}>Retry</button>}
