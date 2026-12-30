@@ -68,3 +68,15 @@ test('short histories fit without scrolling and the single workout is centered',
   assert.equal(few.reveal(3,3000),0)
   assert.equal(few.windowAt(0).x(3),few.right)
 })
+
+test('fractional spacing at phone and desktop widths keeps the last tap target inside the chart',()=>{
+  for (const dual of [true,false]) {
+    for (const width of [252,320,375,442,540,621,948,1088]) {
+      for (let count=2;count<=38;count++) {
+        const layout=chartLayout(count,width,dual,false)
+        const offset=layout.reveal(count-1,0)
+        assert.equal(layout.windowAt(offset).x(count-1),layout.right)
+      }
+    }
+  }
+})

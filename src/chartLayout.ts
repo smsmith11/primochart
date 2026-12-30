@@ -45,7 +45,13 @@ export function chartLayout(count:number, width:number, dual:boolean, bars:boole
   const span = right - left
   const step = Math.max(dual || bars ? 38 : 27, span / Math.max(1, count - 1))
   const excess = Math.max(0, Math.round((count - 1) * step - span))
-  const coordinate = (index:number) => count === 1 ? left + span / 2 : left + index * step
+  function coordinate(index:number) {
+    if (count === 1) return left + span / 2
+    // A fractional spacing can round just beyond the right edge, which
+    // would exclude the final date and its tap target from the viewport.
+    if (index === count - 1) return right + excess
+    return left + index * step
+  }
   const clamp = (offset:number) => Math.max(0, Math.min(offset, excess))
   function windowAt(scrollLeft:number) {
     const offset = clamp(scrollLeft)
