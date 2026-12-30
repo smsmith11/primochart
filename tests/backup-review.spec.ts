@@ -30,10 +30,13 @@ test('startup repair requires a verified owner, a reviewed backup, a salvage dow
   expect(response.ok()).toBe(true)
   const {localId}=await response.json()
   expect(localId).toBeTruthy()
-  // A single orphaned history part in the demo project, with no manifest.
+  // An orphaned history part and a damaged upload record, with no manifest.
   const url='http://127.0.0.1:8080/v1/projects/demo-primochart/databases/(default)/documents/users/'+localId+'/log/workouts-0'
   const orphan=await request.patch(url,{headers:owner,data:{fields:{payload:{stringValue:'sample incomplete history'}}}})
   expect(orphan.ok(),await orphan.text()).toBe(true)
+  const guardUrl=url.replace('workouts-0','current-999')
+  const damaged=await request.patch(guardUrl,{headers:owner,data:{fields:{payload:{stringValue:'incomplete reservation'}}}})
+  expect(damaged.ok(),await damaged.text()).toBe(true)
   await page.context().route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort())
   await page.goto('/')
   await page.getByLabel('Email address',{exact:true}).fill(email)
@@ -50,10 +53,12 @@ test('startup repair requires a verified owner, a reviewed backup, a salvage dow
   await button(page,'Download damaged copy').click()
   const json=JSON.parse(await readFile(await (await download).path(),'utf8'))
   expect(json['workouts-0'].payload).toBe('sample incomplete history')
+  expect(json['current-999'].payload).toBe('incomplete reservation')
   await expect(button(page,'Replace workout log')).toBeDisabled()
   await modal.getByRole('checkbox').check()
   await button(page,'Replace workout log').click()
   await expect(button(page,'Resume workout')).toBeVisible()
+  expect((await request.get(guardUrl,{headers:owner})).status()).toBe(404)
   await page.reload()
   await button(page,'Resume workout').click()
   await expect(page.getByLabel('Weight (lb)',{exact:true}).first()).toHaveValue('60')

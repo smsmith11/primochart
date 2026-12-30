@@ -179,7 +179,8 @@ export function errorMessage(error: unknown): string {
     case 'log/conflict': return 'Your log changed on another device. Review the latest copy before continuing.'
     case 'log/invalid': return 'The cloud log is incomplete or damaged. Retry or restore a saved backup.'
     case 'log/large': return 'This log exceeds the size limit. Export a backup before continuing.'
-    case 'log/delete-incomplete': return 'Your cloud log was removed. Retry account deletion to finish removing your sign-in and local copies.'
+    case 'log/busy': return 'A large transfer is still in progress. Keep that device connected and try again once it finishes.'
+    case 'log/delete-incomplete': return 'Account deletion was interrupted. Confirm again to finish removing your cloud log, sign-in and local copies.'
     default: return 'Couldn’t complete that request. Please try again.'
   }
 }

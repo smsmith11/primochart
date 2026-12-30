@@ -19,6 +19,7 @@ type Failure = {message:string, conflict:boolean, closing?:boolean, confirmedAct
 // bases for writes. Edits during a transaction go into the next batch.
 export function useLog(uid:string) {
   const [log,setLog] = useState<Log|null>(null)
+  const [progress,setProgress] = useState('')
   const [copyUnavailable,setCopyUnavailable] = useState(false)
   const [saving,setSaving] = useState(false)
   const [failure,setFailure] = useState<Failure|null>(null)
@@ -29,6 +30,7 @@ export function useLog(uid:string) {
   const session = useRef<{save:Save,flush:()=>void,retry:()=>void,reload:()=>void}|null>(null)
   useEffect(()=>{
     const key = checkpointKey(uid)
+    setProgress('')
     let revision:string|undefined
     let base:Log|undefined
     let disposed = false
@@ -39,9 +41,10 @@ export function useLog(uid:string) {
     let timer:number
     let wake: (()=>void)|undefined
     let newerCopy:{log:Log, revision:string}|undefined
-    const timeout = window.setTimeout(()=>{
-      if (revision === undefined) setFailure({message:'Still waiting for your workout log. Check your connection and try again.',conflict:false})
+    const startTimeout = () => window.setTimeout(()=>{
+      if (!disposed && revision === undefined) setFailure({message:'Still waiting for your workout log. Check your connection and try again.',conflict:false})
     },12000)
+    let timeout = startTimeout()
     function fail(error:unknown, damaged?:DamagedLog) {
       if (disposed) return
       window.clearTimeout(timeout)
@@ -100,7 +103,12 @@ export function useLog(uid:string) {
         return
       }
       receive(data,version)
-    },fail)
+    },fail,message=>{
+      if(disposed || revision!==undefined) return
+      window.clearTimeout(timeout)
+      timeout = startTimeout()
+      setProgress(message)
+    })
 
     async function flush() {
       window.clearTimeout(timer)
@@ -191,6 +199,7 @@ export function useLog(uid:string) {
         setFailure(null)
         reconnect(number=>number+1)
       } else {
+        if (next.reason && base) setLog(base)
         setFailure(null)
         blocked = false
         setSaving(true)
@@ -238,5 +247,5 @@ export function useLog(uid:string) {
   },[uid,attempt])
   const save:Save = useCallback((data,reason)=>session.current?.save(data,reason) ??
     Promise.reject(new Error('Sign in again to save.')),[])
-  return {log, save, saving, copyUnavailable, failure, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion, workoutVersion, resetVersion}
+  return {log, save, saving, copyUnavailable, failure, progress, reload:()=>session.current?.reload(), retry:()=>session.current?.retry(), remoteVersion, workoutVersion, resetVersion}
 }

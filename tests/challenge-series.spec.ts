@@ -90,6 +90,20 @@ test('repeating challenges preview each invitation and count only completed roun
     await button(friend,'Invitations').click()
     await expect(invites.getByRole('button')).toHaveCount(1)
     await expect(button(invites,second)).toBeVisible()
+
+    await test.step('Opening a completed round after reload restores its standings and honours withdrawal',async()=>{
+      await friend.reload()
+      await button(nav(friend),'Challenges').click()
+      await button(friend.getByRole('group',{name:'Show challenges'}),'History').click()
+      await button(friend,first).click()
+      await expect(friend.getByRole('progressbar',{name:'Ari progress'})).toHaveAttribute('value','1')
+      await button(friend,'Leave challenge').click()
+      await button(friend.getByRole('dialog',{name:'Leave this challenge?'}),'Leave challenge').click()
+      await expect(stats.locator('dd')).toHaveText(['1','1','0','0'])
+      await button(main,first).click()
+      await expect(heading(page,'Leaderboard')).toBeVisible()
+      await expect(main.getByRole('progressbar',{name:'Brett progress'})).toHaveCount(0)
+    })
   } finally {
     await desktop.close()
   }

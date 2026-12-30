@@ -6,6 +6,7 @@ import {today} from '../domain.js'
 import {active} from './auth'
 import {confirmedLog, db} from './cloud'
 import {contacts, dayString, inbox, participants, player, room, seat, socialActions} from './socialStore'
+import {observeChallenge, type Room} from './challengeFeed'
 import {createScorePlanner, matchesScore, type ScoreUpdate} from './challengeScores'
 import type {Challenge, Contact, Member, Profile, Social} from './socialTypes'
 import type {Log} from './types'
@@ -14,6 +15,7 @@ type Feed = Pick<Social,'profile'|'contacts'|'challenges'|'loading'|'error'>
 const initial:Feed = {profile:null,contacts:[],challenges:[],loading:true,error:''}
 const fresh = (s:{metadata:SnapshotMetadata})=>!s.metadata.fromCache && !s.metadata.hasPendingWrites
 const options = {includeMetadataChanges:true}
+const utcDay = ()=>Math.floor(Date.now()/86400000)
 
 function member(data:DocumentData):Member {
   const daily = Object.fromEntries(Object.entries<number>(data.daily).filter(([date,n])=>
@@ -31,19 +33,19 @@ function watch(uid:string, receive:(value:Feed)=>void) {
   let stopLists:Unsubscribe|undefined
   let peopleReady = false, roomsReady = false
   const people = new Map<string,{person:Contact,stop:Unsubscribe}>()
-  type RoomState = {mine:Member, data?:DocumentData, members?:Member[], stop:Unsubscribe, roster?:Unsubscribe}
-  const rooms = new Map<string,RoomState>()
+  const rooms = new Map<string,ReturnType<typeof observeChallenge>>()
+  let day=today(), utc=utcDay(), view:string|undefined
   function emit() {
     if (disposed) return
     const challenges:Challenge[] = []
     let loading = !initialized || (!!profile && (!roomsReady || !peopleReady))
-    for (const [id,info] of rooms) {
-      const c = info.data
-      if (!c) { loading=true; continue }
-      if (c.closed) continue
-      const members = (info.members ?? [info.mine]).map(m=>m.status==='invited' ?
+    for (const info of rooms.values()) {
+      const c = info.value()
+      if (c===undefined) { loading=true; continue }
+      if (!c) continue
+      const members = c.members.map(m=>m.status==='invited' ?
         {...m,name:people.get(m.uid)?.person.name || 'Invited friend'} : m)
-      challenges.push({...c,id,start:dayString(c.start),end:dayString(c.end),members} as Challenge)
+      challenges.push({...c,members})
     }
     challenges.sort((a,b)=>b.start.localeCompare(a.start) || a.title.localeCompare(b.title))
     receive({profile,contacts:Array.from(people.values(),v=>({...v.person})),challenges,loading,error:failure})
@@ -85,42 +87,34 @@ function watch(uid:string, receive:(value:Feed)=>void) {
       roomsReady=true
       const ids = new Set(list.docs.map(d=>d.get('room')))
       for (const [id,entry] of rooms) if (!ids.has(id)) {
-        entry.stop(); entry.roster?.(); rooms.delete(id)
+        entry.stop(); rooms.delete(id)
       }
       for (const d of list.docs) {
         const id = d.get('room')
         const mine = member(d.data())
         const entry = rooms.get(id)
-        if (entry && entry.mine.status===mine.status) { entry.mine=mine; continue }
-        entry?.stop(); entry?.roster?.()
-        const observeError = (error:{code:string})=>{
-          if (error.code!=='permission-denied') return fail()
-          // A removed member immediately loses access, including to cached standings.
-          info.roster?.()
-          info.members=undefined
-          info.data={closed:true}
-          emit()
-        }
-        const info:RoomState = {mine,stop:onSnapshot(room(db,id),options,s=>{
-          if (!fresh(s) || !s.exists()) return
-          info.data=s.data()
-          if (mine.status==='joined' && !info.roster && !s.get('closed')) {
-            info.roster=onSnapshot(participants(db,id,s.get('owner')===uid),options,roster=>{
-              if (!fresh(roster)) return
-              info.members=roster.docs.map(item=>member(item.data()))
-              emit()
-            },observeError)
-          }
-          emit()
-        },observeError)}
+        if (entry && entry.status===mine.status) { entry.updateMine(mine); continue }
+        entry?.stop()
+        const info=observeChallenge(mine,{
+          room:(next,problem)=>onSnapshot(room(db,id),options,s=>{
+            if (!fresh(s)) return
+            if (!s.exists() || s.get('closed')) return next(null)
+            const data=s.data()
+            next({...data,id,start:dayString(data.start),end:dayString(data.end)} as Room)
+          },problem),
+          members:(owner,next,problem)=>onSnapshot(participants(db,id,owner),options,roster=>{
+            if (fresh(roster)) next(roster.docs.map(item=>member(item.data())))
+          },problem),
+        },emit,fail)
         rooms.set(id,info)
+        info.update(day,utc,view)
       }
       emit()
     },fail)
     return ()=>{
       stopContacts(); stopInbox()
       people.forEach(entry=>entry.stop()); people.clear()
-      rooms.forEach(entry=>{ entry.stop(); entry.roster?.() }); rooms.clear()
+      rooms.forEach(entry=>entry.stop()); rooms.clear()
       peopleReady=false; roomsReady=false
     }
   }
@@ -132,7 +126,17 @@ function watch(uid:string, receive:(value:Feed)=>void) {
     if (!profile) { stopLists?.(); stopLists=undefined }
     emit()
   },fail)
-  return ()=>{ disposed=true; stop(); stopLists?.() }
+  return {
+    stop:()=>{ disposed=true; stop(); stopLists?.() },
+    update:(localDay:string,now:number,requested?:string)=>{
+      if (localDay===day && now===utc && requested===view) return
+      day=localDay
+      utc=now
+      view=requested
+      rooms.forEach(entry=>entry.update(day,utc,view))
+      if (rooms.size) emit()
+    }
+  }
 }
 
 async function publishScores(profile:Profile, challenges:Challenge[], day:string, plan:ReturnType<typeof createScorePlanner>) {
@@ -176,14 +180,23 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   const [attempt,setAttempt]=useState(0)
   const [scoreError,setScoreError]=useState('')
   const [day,setDay]=useState(()=>today())
+  const [utc,setUtc]=useState(utcDay)
+  const [view,viewResults]=useState<string>()
+  const watcher=useRef<ReturnType<typeof watch>|null>(null)
   const pending=useRef(Promise.resolve())
   // Release the planner's history references when the final room goes away.
   const canScore=!!feed.profile && !feed.error && feed.challenges.length>0
   const plan=useMemo(()=>canScore ? createScorePlanner() : null,[canScore])
-  useEffect(()=>watch(uid,setFeed),[uid,attempt])
+  useEffect(()=>{
+    const current=watch(uid,setFeed)
+    watcher.current=current
+    return current.stop
+  },[uid,attempt])
+  useEffect(()=>watcher.current?.update(day,utc,view),[uid,attempt,day,utc,view])
   useEffect(()=>{
     if (!feed.profile) return
-    const refresh=()=>setDay(today())
+    const refresh=()=>{setDay(today());setUtc(utcDay())}
+    refresh()
     const timer=window.setInterval(refresh,60000)
     window.addEventListener('focus',refresh)
     return ()=>{ clearInterval(timer); window.removeEventListener('focus',refresh) }
@@ -203,6 +216,6 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
     })
     return ()=>{ current=false }
   },[feed,day,log,waiting,plan])
-  return {uid,...feed,scoreError,...socialActions(db,uid,feed.profile,feed.contacts),
+  return {uid,...feed,scoreError,viewResults,...socialActions(db,uid,feed.profile,feed.contacts),
     retry:()=>{ setFeed(initial); setScoreError(''); setAttempt(n=>n+1) }}
 }

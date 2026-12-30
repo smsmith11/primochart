@@ -153,6 +153,12 @@ Open LiftFolio in the **same browser or installed web app on the same device and
 
 In **Settings → Data and backups**, export a full JSON backup to keep an independent copy, or choose a CSV summary for a spreadsheet. Importing a JSON backup and restoring a recovery copy follow the same replacement review. Existing backups are still compatible. Device recovery copies are specific to the browser and account.
 
+Settings keeps a small summary alongside each device copy. The first visit can take longer while LiftFolio builds summaries for older copies. Choosing a copy loads the full log for review.
+
+When opening a large log, LiftFolio requests recent activity first and shows loading progress while it checks the remaining history. Editing, reports and scoring wait for the complete log. Later changes reuse verified pages that stayed the same.
+
+Large replacements upload in batches. The previous log stays active until the final save checks its version and switches to the replacement. If a connection drops during an upload, reopen LiftFolio and retry. A tab closed mid-upload can leave a reservation for about 15 minutes. Refresh older tabs on your other devices after an app update before restoring a large backup.
+
 If another device saves changes while you review a backup, LiftFolio pauses the replacement. Check the updated counts and current draft. Choose **I reviewed the updated log** to continue, or **Cancel** to keep the latest data. If a recovery copy is unreadable, you can still review the other copies or import a JSON backup.
 
 Review the backup timestamp, workout counts and incoming draft before replacing your log. On restore, a running timer pauses at the snapshot time. For an older copy without a reliable capture time, only previously accumulated timer segments are kept.

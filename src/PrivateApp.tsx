@@ -298,11 +298,8 @@ export default function PrivateApp({account}:{account:Account}) {
     else delete document.documentElement.dataset.theme
     return ()=>{delete document.documentElement.dataset.theme}
   },[log?.settings.appearance])
-  if(request.busy && failure?.closing) return <AccessFrame>
-    <p role="status">Deleting your account… Keep LiftFolio open until this finishes.</p>
-  </AccessFrame>
   const problem=failure && <>
-    <header><h1>{failure.closing?'Finish account deletion':failure.conflict?'Your log changed':'Couldn’t sync your log'}</h1><p role="alert">{failure.message}</p></header>
+    {!(request.busy && failure.closing) && <header><h1>{failure.closing?'Finish account deletion':failure.conflict?'Your log changed':'Couldn’t sync your log'}</h1><p role="alert">{failure.message}</p></header>}
     <div className="stack">
       {failure.closing?<SecurityForm action="delete" account={account} request={request} done={()=>{}}/>:<>
         {failure.damaged && !log && <RepairLog account={account} damaged={failure.damaged} retry={store.retry}/>}
@@ -314,7 +311,7 @@ export default function PrivateApp({account}:{account:Account}) {
     </div>
   </>
   if(failure && (!log?.settings.onboarded || failure.closing || failure.confirmedAction))return <AccessFrame>{problem}</AccessFrame>
-  if(!log)return <Launch><span role="status">Loading your workouts…</span></Launch>
+  if(!log)return <Launch><span role="status">{store.progress || 'Loading your workouts…'}</span></Launch>
   if(!log.settings.onboarded)return <Welcome account={account} state={log} save={next=>{
     setupUid.current=account.uid
     return save(next)

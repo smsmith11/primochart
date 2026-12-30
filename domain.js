@@ -93,7 +93,7 @@ export function today(date = new Date()) {
   return [parts.year, parts.month, parts.day].join('-');
 }
 
-function validDate(value) {
+export function validDate(value) {
   if (!text(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T12:00:00Z');
   return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
@@ -904,6 +904,14 @@ export function withValidatedDraft(state, draft) {
     validateDraft(next, state.exercises, state.routines.map(item => item.id));
   }
   return { ...state, draft: next };
+}
+
+// Settings have no references into the workout history. Keep the validated
+// snapshot isolated from nested fields the editor may change after saving.
+export function withValidatedSettings(state, settings) {
+  const next = settings == null ? settings : copy(settings);
+  validateSettings(next);
+  return { ...state, settings: next };
 }
 
 function validateCardio(entries, workoutIds) {
