@@ -1,5 +1,5 @@
 import {PageTitle} from './PageTitle'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowLeft, CalendarCheck, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
   Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users,
@@ -9,6 +9,7 @@ import { Confirm } from './TrainingControls'
 import { FeatureTip } from './FeatureTip'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
+import { needsOpponents } from './challengeFeed'
 import { LifetimeStats, RepeatOptions, SeriesReview } from './ChallengeSeries'
 import { roundSchedule, type Frequency } from './challengeSeriesData'
 import { defaultRates, heartPoints, validRates, zoneLabels } from './heartRate.js'
@@ -162,9 +163,19 @@ function Back({ back }: Pick<Props, 'back'>) {
 export function Challenges(props: Props) {
   const { id, social, back, open, friends } = props
   const [tab, setTab] = useState<'Active'|'Invitations'|'History'>('Active')
+  const view = id==='new' ? undefined : id ?? (tab==='History' ? 'history' : undefined)
+  const {viewResults}=social
+  useEffect(()=>{
+    if (!view) return
+    viewResults(view)
+    return ()=>viewResults(undefined)
+  },[view,viewResults])
   if (id === 'new') return <Builder {...props}/>
   if (id) {
     const challenge = social.challenges.find(c => c.id === id)
+    if (challenge?.standingsPending && !active(challenge)) return <div className="stack challenges">
+      <Back back={back}/><p role="status">Loading challenge results…</p>
+    </div>
     if (challenge && memberFor(challenge, social.uid)) return <Detail key={id} {...props} c={challenge}/>
     if (social.loading) return <p role="status">Loading challenge…</p>
     return <div className="stack challenges"><Back back={back}/><h1>Challenge unavailable</h1>
@@ -194,7 +205,9 @@ export function Challenges(props: Props) {
           {key}{key === 'Invitations' && !!groups[key].length && <span className="challenge-badge">{groups[key].length}</span>}
         </button>)}
     </div>
-    {tab==='History' && <LifetimeStats challenges={groups.History} uid={social.uid}/>}
+    {tab==='History' && (social.loading || groups.History.some(c=>c.standingsPending && needsOpponents(c,today()))
+      ? <p role="status">Loading lifetime stats…</p>
+      : <LifetimeStats challenges={groups.History} uid={social.uid}/>)}
     <section className="card train-list" aria-label={tab}>
       {groups[tab].map(c => <ChallengeLink key={c.id} c={c} open={open} uid={social.uid}/>)}
       {!groups[tab].length && <p className="muted">{empty[tab]}</p>}

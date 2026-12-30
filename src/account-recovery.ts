@@ -43,7 +43,30 @@ type RecoverySummary = {
 }
 
 const prefix = (uid: string) => 'account:' + encodeURIComponent(uid) + ':'
+// A separate key keeps reading a summary from cloning the entire log, including
+// photos. Older versions can still open the original immutable snapshot.
+const summaryKey = (id: string) => 'summary:' + id
 const range = (start: string) => IDBKeyRange.bound(start, start + '\uffff')
+const limit = 30
+
+function summary(id: string, record: {savedAt: string, reason: string, data: Log}): RecoverySummary | null {
+  const { savedAt, reason, data } = record ?? {}
+  if (!Array.isArray(data?.workouts) || !Array.isArray(data.cardio) || !Array.isArray(data.routines)) return null
+  return {
+    id,
+    savedAt: typeof savedAt === 'string' && Number.isFinite(Date.parse(savedAt)) ? savedAt : '',
+    reason: typeof reason === 'string' && reason.trim() ? reason : 'Recovery copy',
+    workouts: data.workouts.length,
+    cardio: data.cardio.length,
+    routines: data.routines.length
+  }
+}
+
+function validSummary(id: string, item: RecoverySummary | undefined) {
+  return item?.id === id && typeof item.savedAt === 'string' && (!item.savedAt || Number.isFinite(Date.parse(item.savedAt))) &&
+    typeof item.reason === 'string' && !!item.reason.trim() &&
+    [item.workouts, item.cardio, item.routines].every(count => Number.isSafeInteger(count) && count >= 0)
+}
 
 // Keep device recovery copies separate from the online account data.
 async function localData<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, done: (value: T) => void) => void) {
@@ -61,53 +84,74 @@ export function writeRecovery(uid: string, data: Log, reason: string) {
   return localData<void>('readwrite', store => {
     const savedAt = new Date().toISOString()
     const key = prefix(uid) + savedAt + ':' + crypto.randomUUID()
-    store.put({ savedAt, reason, data }, key)
+    const record = { savedAt, reason, data }
+    store.put(record, key)
+    store.put(summary(key, record), summaryKey(key))
     const scan = store.openKeyCursor(range(prefix(uid)), 'prev')
     let count = 0
     scan.onsuccess = () => {
       const cursor = scan.result
       if (!cursor) return
-      if (++count > 30) store.delete(cursor.primaryKey)
+      if (++count > limit) {
+        store.delete(cursor.primaryKey)
+        store.delete(summaryKey(String(cursor.primaryKey)))
+      }
       cursor.continue()
     }
   })
 }
 
-export function listRecoveries(uid: string) {
-  return localData<{copies:RecoverySummary[], skipped:number}>('readonly', (store, done) => {
+function readSummaries(uid: string, cache: boolean) {
+  return localData<{copies:RecoverySummary[], skipped:number}>(cache ? 'readwrite' : 'readonly', (store, done) => {
     const result = { copies: [] as RecoverySummary[], skipped: 0 }
-    const guest = store.get('state')
-    guest.onsuccess = () => {
-      const prefixes = [prefix(uid)]
-      if (guest.result?.legacyOwner === uid) prefixes.push('recovery:')
-      for (const start of prefixes) {
-        const scan = store.openCursor(range(start), 'prev')
-        scan.onsuccess = () => {
-          const cursor = scan.result
-          if (!cursor) return
-          // One damaged snapshot must not abort the cursor and hide all the
-          // other copies. Validate the full log only when a copy is opened.
-          const { savedAt, reason, data } = cursor.value ?? {}
-          if (Array.isArray(data?.workouts) && Array.isArray(data.cardio) && Array.isArray(data.routines)) {
-            result.copies.push({ id: String(cursor.key),
-              savedAt: typeof savedAt === 'string' && Number.isFinite(Date.parse(savedAt)) ? savedAt : '',
-              reason: typeof reason === 'string' && reason.trim() ? reason : 'Recovery copy',
-              workouts: data.workouts.length, cardio: data.cardio.length, routines: data.routines.length })
-          } else result.skipped++
-          cursor.continue()
+    function collect(start: string) {
+      // Only show snapshots that still exist, even if a previous app version
+      // has removed one without removing its summary.
+      const scan = store.openKeyCursor(range(start), 'prev')
+      scan.onsuccess = () => {
+        const cursor = scan.result
+        if (!cursor) return
+        const id = String(cursor.primaryKey)
+        const saved = store.get(summaryKey(id))
+        saved.onsuccess = () => {
+          if (validSummary(id, saved.result)) {
+            result.copies.push(saved.result)
+            cursor.continue()
+            return
+          }
+          // Backfill older copies one at a time so a first visit never queues
+          // 30 large logs in memory. Full validation still happens at Review.
+          const snapshot = store.get(id)
+          snapshot.onsuccess = () => {
+            const item = summary(id, snapshot.result)
+            if (item) {
+              result.copies.push(item)
+              if (cache) store.put(item, summaryKey(id))
+            } else result.skipped++
+            cursor.continue()
+          }
         }
       }
-      done(result)
     }
-  }).then(({copies,skipped}) => ({copies: copies.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 30), skipped}))
+    collect(prefix(uid))
+    const legacy = store.count(range('recovery:'))
+    legacy.onsuccess = () => {
+      if (!legacy.result) return
+      const guest = store.get('state')
+      guest.onsuccess = () => { if (guest.result?.legacyOwner === uid) collect('recovery:') }
+    }
+    done(result)
+  }).then(({copies,skipped}) => ({copies: copies.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, limit), skipped}))
+}
+
+export function listRecoveries(uid: string) {
+  // A full device can still read older copies even if it cannot add metadata.
+  return readSummaries(uid, true).catch(() => readSummaries(uid, false))
 }
 
 export function loadRecovery(uid: string, id: string) {
   return localData<Log | null>('readonly', (store, done) => {
-    const guest = store.get('state')
-    guest.onsuccess = () => {
-      const ownLegacy = guest.result?.legacyOwner === uid && id.startsWith('recovery:')
-      if (!ownLegacy && !id.startsWith(prefix(uid))) return done(null)
+    function read() {
       const record = store.get(id)
       record.onsuccess = () => {
         if (!record.result?.data) return done(null)
@@ -115,6 +159,10 @@ export function loadRecovery(uid: string, id: string) {
         done(log)
       }
     }
+    if (id.startsWith(prefix(uid))) return read()
+    if (!id.startsWith('recovery:')) return done(null)
+    const guest = store.get('state')
+    guest.onsuccess = () => guest.result?.legacyOwner === uid ? read() : done(null)
   }).then(log => log && importBackup(exportBackup(log)))
 }
 
@@ -123,11 +171,13 @@ export function clearDeviceData(uid: string) {
   clearChallengeNotices(uid)
   return localData<void>('readwrite', store => {
     store.delete(range(prefix(uid)))
+    store.delete(range(summaryKey(prefix(uid))))
     const guest = store.get('state')
     guest.onsuccess = () => {
       if (guest.result?.legacyOwner !== uid) return
       store.delete('state')
       store.delete(range('recovery:'))
+      store.delete(range(summaryKey('recovery:')))
     }
   })
 }
