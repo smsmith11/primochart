@@ -1,14 +1,18 @@
 import {PageTitle} from './PageTitle'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, CalendarCheck, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
-  Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users,
+  ArrowLeft, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
+  Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { today } from '../domain.js'
 import { Confirm } from './TrainingControls'
 import { FeatureTip } from './FeatureTip'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
+import {
+  ChallengeLink, active, byStart, dateRange, format, memberFor, modes, phase, scored,
+  type Links, type Rules,
+} from './ActiveChallenges'
 import { needsOpponents } from './challengeFeed'
 import { LifetimeStats, RepeatOptions, SeriesReview } from './ChallengeSeries'
 import { roundSchedule, type Frequency } from './challengeSeriesData'
@@ -17,16 +21,8 @@ import type { Challenge, ChallengeInput, Member, Metric, Social } from './social
 import type { Log } from './types'
 import './challenges.css'
 
-type Links = { social: Social, open: (id?: string) => void }
 type Props = Links & { state: Log, id?: string, back: () => void, friends: () => void, workout: () => void, cardio: () => void }
 type Mode = ChallengeInput['mode']
-type Rules = Omit<ChallengeInput, 'players'>
-const modes = {
-  race: { name: 'Competitive', icon: Trophy, description: 'Compete for the highest individual score.' },
-  duel: { name: 'Team vs. Team', icon: Swords, description: 'Compete in two or three teams.' },
-  habit: { name: 'Accountability', icon: CalendarCheck, description: 'Each person works toward the same goal.' },
-  team: { name: 'Cooperative', icon: Users, description: 'Combine everyone’s scores to reach one goal.' },
-}
 const metricHelp: Record<Metric, string> = {
   volume: 'Weight × reps, converted to pounds. Assisted sets do not count.',
   days: 'Each day with a saved workout or cardio session counts once per person.',
@@ -36,21 +32,7 @@ const metricHelp: Record<Metric, string> = {
   heartRate: 'Log time in Cardio → Heart rate zones. Your personal zone chart is in Progress. Only points are shared with other players. Your heart rate and time in each zone stay private.',
 }
 const defaultGoals = { volume: 10000, days: 4, reps: 250, cardio: 120, steps: 50000, heartRate: 500 }
-const format = (value: number) => value.toLocaleString(undefined, {maximumFractionDigits: 2})
-const scored = (value:number, metric:Metric) =>
-  format(value)+' '+(value===1 ? units[metric].replace(/s$/, '') : units[metric])
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
-const dateRange = (c: Rules) => shortDate(c.start) + ' – ' + shortDate(c.end)
-const active = (c: Challenge) => c.status === 'active' && c.end >= today()
-// Keep live rounds in view ahead of scheduled ones, with the next start first.
-function byStart(challenges:Challenge[]) {
-  const day = today()
-  return challenges.sort((a,b) => a.start>day && b.start>day ? a.start.localeCompare(b.start)
-    : Number(a.start>day)-Number(b.start>day))
-}
-const phase = (c: Challenge) => c.status === 'cancelled' ? 'Cancelled' : !active(c) ? 'Ended'
-  : c.start > today() ? 'Scheduled' : 'Active'
-const memberFor = (c: Challenge, uid: string) => c.members.find(m => m.uid === uid)
 const friendsOnly = (social: Social) => social.contacts.filter(f => f.status === 'friends')
 const goalLabel = (c: Rules) => c.mode === 'team' ? 'Shared goal' : c.mode !== 'duel' ? 'Individual goal'
   : c.method === 'average' ? 'Goal per team average' : 'Goal per team'
@@ -122,38 +104,6 @@ function ChallengeRules({ rules: c, showDates=true }: { rules: Rules, showDates?
     {c.metric === 'heartRate' && c.rates && <HeartScoring rates={c.rates}/>}
     {!!c.exercises.length && <small>Only these exercises count by name · {c.exercises.join(', ')}</small>}
   </div>
-}
-
-function ChallengeLink({ c, open, uid }: { c: Challenge, open: Links['open'], uid: string }) {
-  const Icon = modes[c.mode].icon
-  const me = memberFor(c, uid)
-  return <button className="list-link" aria-label={c.title} onClick={() => open(c.id)}>
-    <span className="link-info"><Icon/><span>
-      <strong>{c.title}</strong>
-      <small>{modes[c.mode].name} · {metricLabels[c.metric]} · {phase(c)} · {dateRange(c)}</small>
-      {me?.status === 'joined' && <small>Your score · {scored(me.total,c.metric)}</small>}
-    </span></span><ChevronRight size={18}/>
-  </button>
-}
-
-export function ActiveChallenges({ social, open }: Links) {
-  if (!social.profile) return null
-  const current = byStart(social.challenges.filter(active))
-  const joined = current.filter(c => memberFor(c, social.uid)?.status === 'joined')
-  const invites = current.filter(c => memberFor(c, social.uid)?.status === 'invited')
-  return <section className="card">
-    <div className="row"><h2>Active Challenges</h2>
-      <button className="text-link" aria-label="View all challenges" onClick={() => open()}>View all <ChevronRight size={16}/></button>
-    </div>
-    {social.scoreError && <p className="problem">{social.scoreError}</p>}
-    {joined.slice(0, 3).map(c => <ChallengeLink key={c.id} c={c} uid={social.uid} open={open}/>)}
-    {invites.length > 0 && <button className="list-link" onClick={() => open(invites[0].id)}>
-      Invitation · {invites[0].title}<ChevronRight size={18}/>
-    </button>}
-    {!joined.length && !invites.length && <button className="text-link" onClick={() => open('new')}>
-      <Plus size={17}/> Start a challenge
-    </button>}
-  </section>
 }
 
 function Back({ back }: Pick<Props, 'back'>) {

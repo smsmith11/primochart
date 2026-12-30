@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArchiveRestore, Download, FileUp, History} from 'lucide-react'
-import {exportBackup, formatDuration, today} from '../domain.js'
+import {formatDuration, today} from '../domain.js'
+import {download, exportLog} from './download'
 import {hasLegacy, listRecoveries, loadLegacy, loadRecovery, markLegacyImported, repairLog, type DamagedLog} from './cloud'
 import { upgradeStarterGroups } from './groupMembership'
 import {errorMessage, type Account} from './auth'
@@ -10,17 +11,6 @@ import {photoCount} from './bodyLog'
 import {Modal} from './Help'
 import type {Log, ScreenProps} from './types'
 
-export function download(name:string, data:string, type:string) {
-  const link=document.createElement('a')
-  const url=URL.createObjectURL(new Blob([data],{type}))
-  link.href=url
-  link.download=name
-  link.click()
-  window.setTimeout(()=>URL.revokeObjectURL(url),10000)
-}
-export function exportLog(log:Log) {
-  download('LiftFolio-'+today()+'.json',exportBackup(log),'application/json')
-}
 function summary(log:Log) {
   const fields = ['Date','Workout','Exercises','Sets','Cardio seconds','Notes']
   const durations=new Map<string,number>()
@@ -64,7 +54,8 @@ function SnapshotDetails({review}:{review:Review}) {
 }
 
 export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRestored}:DataProps) {
-  const [legacy,setLegacy]=useState(false)
+  // The Home prompt mounts only after checking this account for a legacy log.
+  const [legacy,setLegacy]=useState(promptOnly)
   const [claim,setClaim]=useState(false)
   const [{copies,skipped},setCopies]=useState<Awaited<ReturnType<typeof listRecoveries>>>({copies:[],skipped:0})
   const [recoveryVersion,refreshRecoveries]=useState(0)
@@ -78,7 +69,7 @@ export function Data({state,save,account,notify,promptOnly=false,damaged,onLogRe
   const uid=account.uid
   useEffect(()=>{
     let active=true
-    if(!damaged) hasLegacy(uid).then(available=>{if(active)setLegacy(available)}).catch(()=>setProblem('Unable to read this device’s previous log.'))
+    if(!damaged && (!promptOnly || recoveryVersion)) hasLegacy(uid).then(available=>{if(active)setLegacy(available)}).catch(()=>setProblem('Unable to read this device’s previous log.'))
     if(!promptOnly) listRecoveries(uid).then(items=>{if(active)setCopies(items)}).catch(()=>setProblem('Recovery copies are unavailable on this device.'))
     return ()=>{active=false}
   },[uid,promptOnly,recoveryVersion,damaged])

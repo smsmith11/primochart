@@ -94,19 +94,28 @@ export function cardioStats(cardio: any, unit = 'mi') {
   };
 }
 
-export function historyRows(state: Log) {
-  const catalog = new Map<string,any>(state.exercises.map((exercise: any) => [exercise.id, exercise]));
+// Build only the rows used by an exercise or cardio detail view. Keep the
+// parent workout for linked cardio so its ordering and edit context match History.
+export function historyRows(state: Log, scope?:{exerciseId:string}|{activityId:string}) {
+  const byActivity = !!scope && 'activityId' in scope;
+  const byExercise = !!scope && 'exerciseId' in scope;
+  const catalog = new Map<string,any>();
+  if (!byActivity) for (const exercise of state.exercises) {
+    if (!byExercise || exercise.id === scope.exerciseId) catalog.set(exercise.id,exercise);
+  }
   const parents = new Map<string,any>();
   const rows: HistoryRow[] = [];
   for (const workout of state.workouts) {
-    parents.set(workout.id,workout);
+    if (!byExercise) parents.set(workout.id,workout);
+    if (byActivity) continue;
     for (const entry of workout.entries) {
       const exercise = catalog.get(entry.exerciseId);
       if (!exercise) continue;
       rows.push({id:entry.id, date:workout.date, name:exercise.name, notes:entry.notes, workout, entry, exercise});
     }
   }
-  for (const cardio of state.cardio) {
+  if (!byExercise) for (const cardio of state.cardio) {
+    if (byActivity && cardio.activityId !== scope.activityId) continue;
     rows.push({id:cardio.id, date:cardio.date, name:cardio.name, notes:cardio.notes, workout:parents.get(cardio.workoutId), cardio});
   }
   return rows.sort((a,b) => latestFirst(a.workout || a.cardio,b.workout || b.cardio));
@@ -163,11 +172,19 @@ export function getAchievements(state: Log, at = today()): Achievement[] {
     if (!recent) continue;
     for (const key of exercise.measures) {
       const {values} = recent.entry;
-      const compare = (a: any,b: any) => direction(key,exercise.timeGoal) *
-        compareRatio(metric(a.entry.values, key), metric(b.entry.values,key));
-      const past = history.slice(1).filter(item => comparisonContext(values,item.entry.values,exercise.measures,key));
-      const priorBest = past.reduce((best,item) => !best || compare(item,best) >= 0 ? item : best,null);
-      const rank = priorBest ? compare(recent,priorBest) : 0;
+      const sign = direction(key,exercise.timeGoal);
+      let priorBest, priorRatio;
+      for (let i=1; i<history.length; i++) {
+        const item = history[i];
+        if (!comparisonContext(values,item.entry.values,exercise.measures,key)) continue;
+        const ratio = metric(item.entry.values,key);
+        // Newest first, so a tie here keeps the original record holder.
+        if (!priorBest || sign * compareRatio(ratio,priorRatio) >= 0) {
+          priorBest = item;
+          priorRatio = ratio;
+        }
+      }
+      const rank = priorBest ? sign * compareRatio(metric(values,key),priorRatio) : 0;
       const best = !priorBest || rank > 0 ? recent : priorBest;
       records.push({
         exerciseId:exercise.id, exerciseName:exercise.name, measure:key,
@@ -227,16 +244,18 @@ export function exerciseSeries(state: Log, exercise: any, key: string, combined:
 
 export function cardioSeries(state: Log, activityId: string, key: string, environment = '', at = today()): Series {
   const rows = state.cardio.filter((entry: any) => entry.activityId === activityId && entry.date <= at &&
-    (!environment || entry.environment === environment)).sort(compareChronology);
-  const activityById = new Map<string,any>(rows.map((row: any) => [row.id,row]));
+    (!environment || entry.environment === environment));
+  const activityById = new Map<string,any>();
+  for (const row of rows) activityById.set(row.id,row);
   const measure = key === 'duration' ? 'time' : key;
   const useRates = ['distance','time','pace','speed'].includes(measure);
   const neutral = ['heartRate','poolLength','incline','cadence','strokeRate','resistance'].includes(key);
   const distanceUnit = state.settings.distanceUnit === 'km' ? 'km' : 'mi';
   const unit = ({distance:distanceUnit, duration:'min:sec', pace:'min:sec/' + distanceUnit, speed:distanceUnit + '/h'})[key] ??
     CARDIO_FIELDS[key]?.unit ?? '';
+  // The rate calculation already sorts its measurements chronologically.
   const source = useRates ? cardioProgressFor({...state,cardio:rows},activityId,measure,'all',at).points :
-    rows.filter((entry: any) => Number.isFinite(entry.fields[key])).map((entry: any) => ({
+    rows.filter((entry: any) => Number.isFinite(entry.fields[key])).sort(compareChronology).map((entry: any) => ({
       date:entry.date, workoutId:entry.id, value:entry.fields[key],
     }));
   const points: Point[] = [];
@@ -247,8 +266,11 @@ export function cardioSeries(state: Log, activityId: string, key: string, enviro
     const row = activityById.get(point.workoutId);
     const previous = points.at(-1);
     const priorRow = previous && activityById.get(previous.workoutId);
-    const distance = distanceIn(row,distanceUnit);
-    const value = ({distance, pace:row.duration / distance, speed:distance * 3600 / row.duration})[key] ?? point.value;
+    let value = point.value;
+    if (key === 'distance' || key === 'pace' || key === 'speed') {
+      const distance = distanceIn(row,distanceUnit);
+      value = key === 'distance' ? distance : key === 'pace' ? row.duration / distance : distance * 3600 / row.duration;
+    }
     const delta = previous ? value - previous.value : 0;
     const changed = previous && (priorRow.environment !== row.environment || priorRow.name !== row.name ||
       (key === 'duration' && priorRow.fields.floors !== row.fields.floors) || point.status === 'changed');
@@ -273,9 +295,13 @@ export function filterSeries(series: Series, window: string, from: string, to: s
   if (window === 'all') return series;
   const first = window === 'custom' ? from : offsetDay(at, 1 - Number(window));
   const last = window === 'custom' ? to : at;
-  return {...series, points:series.points
-    .filter(point => (!first || point.date >= first) && (!last || point.date <= last))
-    .map((point,index) => ({...point, comparisonOutsideRange:index === 0 && point !== series.points[0]}))};
+  const points:Point[] = [];
+  for (const point of series.points) {
+    if ((first && point.date < first) || (last && point.date > last)) continue;
+    const comparisonOutsideRange = !points.length && point !== series.points[0];
+    points.push(point.comparisonOutsideRange === comparisonOutsideRange ? point : {...point,comparisonOutsideRange});
+  }
+  return {...series,points};
 }
 
 // Preview files stored cardio on the effort and mirrored the representative

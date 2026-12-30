@@ -180,7 +180,7 @@ function WorkoutDetail(props:ReportProps) {
 
 export function Reports(props:ScreenProps) {
   const {state, tab, id} = props;
-  const needsRows = tab === 'history' || !!id;
+  const needsRows = tab === 'history';
   const rows = useMemo(() => needsRows ? historyRows(state) : [],[state.workouts,state.exercises,state.cardio,needsRows]);
   const [editing,edit] = useState<HistoryRow|null>(null);
   const [preferences,setPreferences] = useState<Record<string,ChartOptions>>({});
@@ -191,7 +191,7 @@ export function Reports(props:ScreenProps) {
     {tab === 'history' && !id && <HistoryList {...common} key={state.datasetId} />}
     {tab === 'history' && id && <WorkoutDetail key={id} {...common}/>}
     {tab === 'progress' && !id && <ProgressDashboard {...props} />}
-    {tab === 'progress' && id && <ProgressDetail key={id} {...common} options={preferences[id]}
+    {tab === 'progress' && id && <ProgressDetail key={id} {...props} edit={edit} options={preferences[id]}
       onOptions={options => setPreferences(current => ({...current,[id]:options}))} />}
     {editing && <HistoryEditor row={editing} {...props} close={() => edit(null)} />}
   </div>;

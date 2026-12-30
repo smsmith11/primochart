@@ -105,6 +105,11 @@ test('the release opens at the Pages subdirectory and installs with the correct 
     assert.equal(loaded.some(path => /\/(firestore|Reports|Training|PrivateApp)-.*\.js$/.test(path)), false,
       'Authenticated features should load after sign-in')
     assert.ok(loaded.some(path => /\/training-.*\.webp$/.test(path)), 'Optimized banner image')
+    const helpLoaded = () => loaded.some(path => /\/HelpArticles-.*\.js$/.test(path))
+    assert.equal(helpLoaded(),false,'The sign-in screen defers the help article index')
+    await page.getByRole('button',{name:'Help',exact:true}).click()
+    await page.getByRole('dialog',{name:'Help'}).getByText('Sign-in and verification',{exact:true}).waitFor()
+    assert.equal(helpLoaded(),true,'Help articles load on demand under the Pages path')
     // Exercise the production handler at the Pages subdirectory. Intercept
     // every navigation before it leaves this test browser.
     const handler = 'https://primochart-7e085.firebaseapp.com/__/auth/action'

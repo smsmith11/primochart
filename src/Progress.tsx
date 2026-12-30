@@ -1,10 +1,10 @@
 import {PageTitle} from './PageTitle'
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
 import {CARDIO_ACTIVITIES, cardioDistance, formatDuration} from '../domain.js';
 import {
-  cardioSeries, createExerciseProgress, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, measurementLabel,
+  cardioSeries, createExerciseProgress, eligibleMeasurements, exerciseSeries, filterSeries, getAchievements, historyRows, measurementLabel,
   numberOfDays, offsetDay, periodSummary, shortDate, showEffort, weekStart, type HistoryRow,
 } from './reportData';
 import {ReportChart} from './ReportChart';
@@ -183,36 +183,76 @@ function ExerciseRecords({state, exercise, go,progress}:Pick<ScreenProps,'state'
 }
 
 type DetailProps = ScreenProps & {options?:ChartOptions, onOptions:(options:ChartOptions) => void,
-  rows:HistoryRow[], edit:(row:HistoryRow) => void};
+  edit:(row:HistoryRow) => void};
 
-export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:DetailProps) {
+const sessionPageSize = 25;
+function RecordedSessions({entries,activityId,datasetId,go,edit}:Pick<DetailProps,'go'|'edit'> &
+  {entries:HistoryRow[],activityId?:string,datasetId:string}) {
+  const prefix = useId();
+  const panel = useRef<HTMLElement>(null);
+  const [limit,setLimit] = useVisitState<number>('sessionLimit:'+datasetId,sessionPageSize);
+  function more() {
+    setLimit(limit+sessionPageSize);
+    requestAnimationFrame(() => panel.current?.querySelectorAll<HTMLButtonElement>('.report-line-item')[limit]?.focus());
+  }
+  return <section className="card" ref={panel} aria-labelledby={prefix}>
+    <h2 id={prefix}>Recorded sessions</h2>
+    {!entries.length && <div className="report-empty"><p>Log your first session to see it here.</p>
+      <button className="button primary" onClick={()=>activityId ? go('cardio',activityId) : go('workout')}>{activityId ? 'Log cardio' : 'Start workout'}</button></div>}
+    {entries.length > sessionPageSize && <div className="report-count" role="status">
+      Showing {Math.min(entries.length,limit)} of {entries.length} sessions
+    </div>}
+    {entries.slice(0,limit).map((row,i) => <div key={row.cardio?.id ?? row.workout.id} className="report-row-actions">
+      <button id={prefix+'-'+i} className="report-line-item" onClick={()=>go('history',row.cardio?.id ?? row.workout.id)}>
+        <span><strong>{shortDate(row.date)}</strong><small>{row.cardio ? formatDuration(row.cardio.duration)+' · '+row.cardio.environment :
+          row.entry.efforts.map((item:any) => (item.warmup?'Warm-up · ':'') + (item.count > 1 ? item.count+' × ' : '') + showEffort(item.values,row.exercise)).join(' / ')}</small></span>
+      </button>
+      <button className="button quiet" aria-describedby={prefix+'-'+i} onClick={()=>edit(row)}>Edit entry</button>
+    </div>)}
+    {limit < entries.length && <button className="button report-more-button" onClick={more}>Load older sessions</button>}
+  </section>;
+}
+
+export function ProgressDetail({state,id,back,go,options,onOptions,edit}:DetailProps) {
   const exercise = state.exercises.find((item:any) => item.id === id);
   const {today:day} = useCalendar();
   const progress = useMemo(()=>createExerciseProgress(state,exercise,day),[state.workouts,state.breaks,exercise,day]);
   const activity = CARDIO_ACTIVITIES.find(item => 'cardio:' + item.id === id);
-  const cardio = activity ? state.cardio.filter((item:any) => item.activityId === activity.id) : [];
-  const environments = [...new Set<string>(cardio.map((item:any) => item.environment))];
+  const activityId = activity ? String(activity.id) : undefined;
+  const entries = useMemo(()=>activityId ? historyRows(state,{activityId}) :
+    exercise ? historyRows(state,{exerciseId:exercise.id}) : [],[state.workouts,state.exercises,state.cardio,activityId,exercise]);
+  const {environments,available} = useMemo<{environments:string[],available:string[]}>(()=>{
+    if (!activityId) return {environments:[],available:exercise ? eligibleMeasurements(exercise) : []};
+    const cardio = state.cardio.filter((item:any) => item.activityId === activityId);
+    const fields = new Set<string>(cardio.flatMap((item:any)=>Object.keys(item.fields)));
+    return {
+      environments:[...new Set<string>(cardio.map((item:any) => item.environment))],
+      available:['duration',...(cardio.some(cardioDistance) ? ['distance','pace','speed'] : []),
+        ...[...fields].filter(key => !['distance','distanceMeters'].includes(key))],
+    };
+  },[state.cardio,activityId,exercise]);
   // An edit can remove the last activity matching a saved filter. Clear it
   // immediately and forget it so it cannot reappear on a later recording.
   const environment = options?.environment && environments.includes(options.environment) ? options.environment : '';
   useEffect(() => {
     if (options && options.environment !== environment) onOptions({...options,environment});
   },[environment,options,onOptions]);
-  if (!exercise && !activity) return <div className="report-empty">This chart is unavailable.<button className="button" onClick={back}>Back</button></div>;
-  const entries = rows.filter(row => activity ? row.cardio?.activityId === activity.id : row.exercise?.id === id);
   const combined = exercise?.measures.length > 1;
   const config = options || {key:combined ? 'combined' : exercise?.measures[0] || 'duration',
     range:'all',bars:false,from:offsetDay(day,-29),to:day,environment:''};
-  const fields = new Set<string>(cardio.flatMap((item:any)=>Object.keys(item.fields)));
-  const available = activity ? ['duration',...(cardio.some(cardioDistance) ? ['distance','pace','speed'] : []),
-    ...[...fields].filter(key => !['distance','distanceMeters'].includes(key))] : eligibleMeasurements(exercise);
   const key = config.key === 'combined' && combined || available.includes(config.key) ? config.key : available[0];
-  const selected = key === 'combined' ? [...exercise.measures] : [key];
-  if (selected.length === 2 && (selected[0] === 'reps' || selected[0] === 'time' && selected[1] === 'distance')) selected.reverse();
-  const allSeries = selected.map(name => activity ? cardioSeries(state,String(activity.id),name,environment,day) :
-    exerciseSeries(state,exercise,name,key === 'combined',progress));
-  const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to,day));
-  const plots = plotted.length === 2 ? [plotted] : plotted.map(series=>[series]);
+  const allSeries = useMemo(()=>{
+    if (activityId) return [cardioSeries(state,activityId,key,environment,day)];
+    if (!exercise || !exercise.tracking) return [];
+    const selected = key === 'combined' ? [...exercise.measures] : [key];
+    if (selected.length === 2 && (selected[0] === 'reps' || selected[0] === 'time' && selected[1] === 'distance')) selected.reverse();
+    return selected.map(name => exerciseSeries(state,exercise,name,key === 'combined',progress));
+  },[activityId,state.cardio,state.settings.distanceUnit,environment,day,key,exercise,progress]);
+  const plots = useMemo(()=>{
+    const plotted = allSeries.map(series => filterSeries(series,config.range,config.from,config.to,day));
+    return plotted.length === 2 ? [plotted] : plotted.map(series=>[series]);
+  },[allSeries,config.range,config.from,config.to,day]);
+  if (!exercise && !activity) return <div className="report-empty">This chart is unavailable.<button className="button" onClick={back}>Back</button></div>;
   const customDates = config.range === 'custom';
   const currentLoad = key === 'reps' && !activity && progress('reps').scope === 'load';
   function update(change:Partial<ChartOptions>) {onOptions({...config,...change});}
@@ -227,7 +267,7 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
     {(activity || exercise.tracking) && <section className="card stack">
       <div className="report-filterbar">
         <label>Measurement<select value={key} onChange={event=>update({key:event.target.value})}>
-          {combined && <option value="combined">{selected.length === 2 || exercise.measures.length === 2 ? exercise.measures.map(measurementLabel).join(' + ') : 'All measurements'}</option>}
+          {combined && <option value="combined">{exercise.measures.length === 2 ? exercise.measures.map(measurementLabel).join(' + ') : 'All measurements'}</option>}
           {available.map((item:string) => <option key={item} value={item}>{measurementLabel(item)}</option>)}
         </select></label>
         {environments.length > 1 && <label>Environment<select value={environment} onChange={event => update({environment:event.target.value})}>
@@ -249,17 +289,6 @@ export function ProgressDetail({state,id,back,go,options,onOptions,rows,edit}:De
     </section>}
     {exercise?.tracking && <LatestComparison state={state} exerciseId={exercise.id} go={go}/>}
     {exercise?.tracking && <ExerciseRecords state={state} exercise={exercise} go={go} progress={progress}/>}
-    <section className="card">
-      <h2>Recorded sessions</h2>
-      {!entries.length && <div className="report-empty"><p>Log your first session to see it here.</p>
-        <button className="button primary" onClick={()=>activity ? go('cardio',String(activity.id)) : go('workout')}>{activity ? 'Log cardio' : 'Start workout'}</button></div>}
-      {entries.map(row => <div key={row.id} className="report-row-actions">
-        <button className="report-line-item" onClick={()=>go('history',row.cardio?.id ?? row.workout.id)}>
-          <span><strong>{shortDate(row.date)}</strong><small>{row.cardio ? formatDuration(row.cardio.duration)+' · '+row.cardio.environment :
-            row.entry.efforts.map((item:any) => (item.warmup?'Warm-up · ':'') + (item.count > 1 ? item.count+' × ' : '') + showEffort(item.values,exercise)).join(' / ')}</small></span>
-        </button>
-        <button className="button quiet" onClick={() => edit(row)}>Edit entry</button>
-      </div>)}
-    </section>
+    <RecordedSessions key={state.datasetId} datasetId={state.datasetId} entries={entries} activityId={activityId} go={go} edit={edit}/>
   </div>;
 }

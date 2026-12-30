@@ -1,7 +1,7 @@
 import {useRef, useState} from 'react'
 import {Copy, Download, Share} from 'lucide-react'
 import {Sheet} from './TrainingControls'
-import {download} from './Data'
+import {download} from './download'
 import {shareTrainingText} from './shareTrainingText'
 import type {Log} from './types'
 import './shareTraining.css'
