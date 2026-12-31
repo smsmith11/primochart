@@ -1,5 +1,5 @@
 import {PageTitle} from './PageTitle'
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {zoneLabels} from './heartRate.js';
 import {Activity, ArrowLeft, CalendarDays, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
 import {CARDIO_FIELDS, formatDuration, hasWorkingEffort} from '../domain.js';
@@ -29,6 +29,7 @@ function legacyCardio(data:any) {
 type ReportProps = ScreenProps & {rows:HistoryRow[], edit:(row:HistoryRow) => void};
 
 export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportProps,'go'|'state'|'edit'> & {row:HistoryRow,full?:boolean}) {
+  const entryId = useId();
   const info = row.cardio && cardioStats(row.cardio,state.settings.distanceUnit);
   const [expanded,setExpanded] = useState(false);
   const details = [row.cardio?.environment,info?.formatted,row.cardio && formatDuration(row.cardio.duration)].filter(Boolean).join(' · ');
@@ -40,14 +41,14 @@ export function PerformanceRow({row, edit, go, state, full = false}:Pick<ReportP
   }
   return <div className="report-performance">
     <div className="report-row-actions">
-      <button className="report-line-item" onClick={open}>
+      <button className="report-line-item" id={entryId} onClick={open}>
         <span className="report-session-icon">{row.cardio ? <Activity size={18}/> : <Dumbbell size={18}/>}</span>
         <span><strong>{row.name}{row.exercise?.archived ? ' · Archived' : ''}</strong>
           <small>{row.cardio ? details : (hasWorkingEffort(saved)?'':'Warm-up · ')+showEffort(saved.values,row.exercise)}</small></span>
       </button>
-      <button className="icon-button" aria-label={'Edit entry for '+row.name+' on '+shortDate(row.date)} title="Edit entry" onClick={() => edit(row)}><Pencil size={17} /></button>
+      <button className="icon-button" aria-haspopup="dialog" aria-label={'Edit entry for '+row.name+' on '+shortDate(row.date)} title="Edit entry" onClick={() => edit(row)}><Pencil size={17} /></button>
     </div>
-    {!full && many && <button className="report-link report-more" aria-expanded={expanded}
+    {!full && many && <button className="report-link report-more" aria-expanded={expanded} aria-describedby={entryId}
       onClick={() => setExpanded(!expanded)}>{expanded ? 'Hide details' : 'View all sets'}</button>}
     {(full || expanded) && saved && <div className="report-efforts">
       {setRows(saved.efforts,[],saved.measures.includes('reps')).map(({effort,label}) => <div key={effort.id}>
@@ -105,7 +106,7 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
   }
   return <div className="stack">
     <div className="report-line"><PageTitle>History</PageTitle>
-      <button className="button" aria-pressed={calendar} onClick={() => {setCalendar(!calendar);setFilterHistory(false);}}>
+      <button className="button" aria-expanded={calendar} onClick={() => {setCalendar(!calendar);setFilterHistory(false);}}>
         <CalendarDays size={17} />{calendar ? 'Hide calendar' : 'Calendar'}
       </button>
     </div>
@@ -123,7 +124,7 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
       </div>
     </div>
     {selected.length > 0 ? <div ref={panel}>
-      <div className="report-count">Showing {Math.min(limit,selected.length)} of {selected.length} {selected.length === 1 ? 'entry' : 'entries'}</div>
+      <div className="report-count" role="status">Showing {Math.min(limit,selected.length)} of {selected.length} {selected.length === 1 ? 'entry' : 'entries'}</div>
       <div className="stack">{[...groups].map(([id,items]) => {
         const first = items[0];
         return <section key={id} className="card report-session">

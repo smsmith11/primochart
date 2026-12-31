@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {expect, test, type Locator, type Page} from '@playwright/test'
-import {createState, exportBackup, makeCardio, makeWorkout, newDraft, newExercise, today} from '../domain.js'
+import {exportBackup, makeCardio, makeWorkout, newDraft, newExercise, today} from '../domain.js'
+import {reportState} from './report-fixture'
 import {offsetDay} from '../src/reportData'
 
 const button=(scope:Page|Locator,name:string)=>scope.getByRole('button',{name,exact:true})
@@ -30,8 +31,9 @@ test.beforeEach(async ({page,request})=>{
 })
 
 async function loadHistory(page:Page){
-  const state=createState()
-  const assisted=newExercise({name:'Assisted pull-up',measures:['assistance','reps'],tracking:true})
+  const state=reportState()
+  const exercise={name:'Assisted pull-up',measures:['assistance','reps'],tracking:true}
+  const assisted=newExercise(exercise)
   state.exercises.push(assisted)
   const ids=['bench-press','leg-press','calf-raise','goblet-squat','dumbbell-row',assisted.id]
   const day=today()
@@ -105,11 +107,11 @@ test('gold outline medals distinguish records from Challenges on desktop and pho
   await button(page,'Open shortcuts menu').click()
   await expect(page.locator('[data-shortcut=challenges] .lucide-trophy')).toBeVisible()
   await button(page,'Close shortcuts menu').click()
-  await expect(medal).toHaveCSS('color','rgb(183, 118, 0)')
+  await expect(medal).toHaveCSS('color','rgb(153, 95, 0)')
   await records.locator('.record-row').first().click()
   await expect(records.locator('.record-highlight .lucide-medal')).toBeVisible()
   await button(page.getByRole('navigation',{name:'Main'}),'Home').click()
-  await expect(page.locator('.home .link-info .lucide-medal').first()).toHaveCSS('color','rgb(183, 118, 0)')
+  await expect(page.locator('.home .link-info .lucide-medal').first()).toHaveCSS('color','rgb(153, 95, 0)')
 })
 
 test('real weekly totals, chart controls and record histories work on desktop and phone',async({page})=>{
@@ -144,8 +146,13 @@ test('real weekly totals, chart controls and record histories work on desktop an
   await first.selectOption('bench-press')
   await metric.selectOption('volume')
   await expect(week).toHaveAttribute('aria-valuetext',/Bench press 6,000 lb.*Leg press 840 lb/)
+  await chart.getByText('Weekly values (8 weeks)',{exact:true}).click()
+  const values=chart.getByRole('table')
+  await expect(values.locator('tbody tr')).toHaveCount(8)
+  await expect(values.locator('tr[aria-current="true"]')).toContainText('6,000 lb')
   await button(chart,'Earlier chart week').click()
   await expect(week).toHaveAttribute('aria-valuetext',/Bench press 5,500 lb/)
+  await expect(values.locator('tr[aria-current="true"]')).toContainText('5,500 lb')
   await button(chart,'4 weeks').click()
   await expect(week).toHaveValue('3')
   await page.setViewportSize({width:320,height:690})
@@ -153,7 +160,9 @@ test('real weekly totals, chart controls and record histories work on desktop an
   await button(chart,'12 weeks').click()
   await week.press('Home')
   await expect(week).toHaveValue('0')
+  await expect(values.locator('tbody tr')).toHaveCount(12)
   await fits(page)
+  await chart.getByText('Weekly values (12 weeks)',{exact:true}).click()
   await button(records,'View all').click()
   await records.getByRole('button',{name:/^Bench press/}).click()
   await expect(records).toContainText('4 × 25 reps')

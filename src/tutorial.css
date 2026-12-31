@@ -131,7 +131,11 @@
   .tutorial-controls button{padding-inline:7px}
 }
 @media(max-height:300px){.tutorial-coach{overflow:auto}}
-@media(pointer:coarse){.tutorial-caption button{min-height:38px}}
+@media(any-pointer:coarse),(max-width:880px){
+  .tutorial-caption button,.tutorial-controls button,.tutorial-start .button,.tutorial-float .tutorial-close{
+    min-width:44px;min-height:44px
+  }
+}
 @media(prefers-reduced-motion:no-preference){
   .tutorial-float{animation:tutorial-show .17s ease-out}
   @keyframes tutorial-show{from{opacity:0}to{opacity:1}}

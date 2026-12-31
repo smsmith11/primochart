@@ -1,8 +1,22 @@
+import { today } from '../domain.js'
 import type { Log } from './types'
 import type { HistoryRow } from './reportData'
 
 export const calendarViews = ['Week','Month','Year'] as const
 export type CalendarView = typeof calendarViews[number]
+
+// The browser's midnight may be hours away from the workout date change.
+// Find the boundary using the same clock as saved workouts, even on a 25-hour day.
+export function trainingDay(now:Date) {
+  const date=today(now)
+  let sameDay=now.getTime(), nextDay=sameDay+26*60*60*1000
+  while (nextDay-sameDay>1) {
+    const middle=Math.floor((sameDay+nextDay)/2)
+    if (today(new Date(middle))===date) sameDay=middle
+    else nextDay=middle
+  }
+  return {date, nextMidnight:nextDay}
+}
 
 // Calendar keys are the saved training dates, independent of the viewer's time zone.
 function monthLength(month:string) {

@@ -10,7 +10,8 @@
 .cal-tools,.cal-foot,.cal-summary,.cal-months button,.cal-nav button{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
 }
-.cal-tools{margin-top:-2px}
+.cal-tools{margin-top:-2px;flex-wrap:wrap}
+.cal-tools .text-link{margin-left:auto}
 .cal-views{display:grid;grid-template-columns:1fr 1.08fr 1fr;min-width:0;gap:2px;background:var(--bg);border-radius:10px;padding:3px}
 .cal-views button{font-size:.75rem;padding:3px 10px;min-height:28px;border-radius:8px;color:var(--muted);font-weight:570}
 .cal-views [aria-pressed=true],.cal-months [aria-pressed=true],.cal-log [aria-pressed=true]{
@@ -39,7 +40,8 @@
 .cal-marks i{width:5px;height:5px;border-radius:50%;background:var(--strength)}
 .cal-marks .cardio{background:var(--cardio)}
 .cal-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.cal-months button{background:var(--bg);min-height:42px;border-radius:10px;justify-content:center;font-size:.8125rem}
+.cal-months button{background:var(--bg);min-height:42px;border-radius:10px;justify-content:center;flex-wrap:wrap;font-size:.8125rem}
+.cal-dates button:focus-visible,.cal-months button:focus-visible{outline-offset:-2px}
 .cal-months b{font-weight:600}
 .cal-months small{font-size:.6875rem;background:var(--panel);padding:2px 4px;border-radius:6px}
 .cal-foot{border-top:1px solid var(--border);margin:9px 0 -7px;padding-top:5px;gap:4px}
@@ -55,7 +57,7 @@
 .cal-totals small{display:block;margin-top:3px;font-size:.75rem}
 .cal-details,.cal-session+.cal-session{padding-top:12px;border-top:1px solid var(--border);margin-top:8px}
 .cal-details .row{margin:0 0 10px}
-.cal-session{overflow-wrap:anywhere}
+.cal-session,.cal-history-session{overflow-wrap:anywhere}
 .cal-title,.cal-entry{display:flex;gap:10px;align-items:center}
 .cal-title>svg:first-child{width:36px;height:36px;padding:9px;color:var(--brand);background:var(--tint);border-radius:11px}
 .cal-title>svg.lucide-activity{background:color-mix(in srgb,var(--cardio) 13%,var(--panel));color:var(--cardio)}
@@ -92,11 +94,11 @@
   }
   .cal-summary:hover,.goal-records button:hover,.cal-history .cal-title:hover,.home-shortcuts button:hover{color:var(--brand)}
 }
-@media(pointer:coarse){
-  .cal-views button{min-height:36px}
-  .cal-dates button,.cal-nav button,.cal-tools .text-link,.cal-year,.cal-log button{min-height:40px}
-  .cal-nav{grid-template-columns:40px minmax(0,1fr) 40px}
-  .cal-foot .text-link,.cal-summary{min-height:38px}
+@media(pointer:coarse),(max-width:680px){
+  .cal-views button,.cal-dates button,.cal-months button,.cal-nav button,.cal-year,.cal-log button,.cal-summary,
+  .home-calendar .text-link,.cal-history .text-link,.cal-filter .text-link,.home-calendar .calendar-plans summary{min-height:44px}
+  .cal-nav{grid-template-columns:44px minmax(0,1fr) 44px}
+  .cal-tools .text-link{min-width:44px}
 }
 @media(max-width:680px){
   .home-column{display:contents}
@@ -111,6 +113,7 @@
   .home-shortcuts small{margin-left:auto;font-size:.75rem}
   .home-recent{order:-1}
   .card.home-calendar{padding:12px}
+  .cal-dates{column-gap:0;margin-inline:-6px}
   .cal-foot{margin-top:7px;padding-top:3px}
   .calendar-pair{grid-template-columns:minmax(0,1fr);gap:12px}
   .cal-history{padding-block:8px}
@@ -120,6 +123,5 @@
 }
 @media(max-width:355px){
   .cal-views button{padding-inline:6px}
-  .cal-summary{font-size:.6875rem}
   .calendar-pair .goal-count,.calendar-pair .goal-count span{font-size:.875rem}
 }

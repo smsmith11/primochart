@@ -6,7 +6,9 @@ LiftFolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in,
 
 First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** for 14 optional mini tutorials grouped by task. Search across guides, quick tips and help articles. Try “warm-ups”, “4 × 25” or “backup”. The search uses the built-in help text and stays in this browser.
 
-Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. The eight page guides leave you on the page you were learning about. The guides for Workout tools, Workout planning, Training insights, Personal goals, Body measurements and Customize Home play inside Help. You can dismiss a suggestion and open its **Guide** later.
+Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. The eight page guides leave you on the page you were learning about. The guides for Workout tools, Workout planning, Training insights, Personal goals, Body measurements and Customize Home play inside Help. **All tutorials** clears the search and shows all 14 guides. You can dismiss a suggestion and open its **Tutorial** later.
+
+Tap the current main tab to scroll to the top of its list without clearing filters. In the phone shortcuts menu, use the arrow keys to move between tiles, Home or End to reach the first or last tile, and Escape to close the menu.
 
 Choose **Quick tips** (**Tips** on a phone) inside Help & Tutorials to browse individual tips or start, resume or replay the welcome tour. Choose **Welcome screen** in Settings to see the introduction again. Progress stays in this browser for the signed-in account. The examples do not create workouts, change your log, invite friends or start tracking.
 
@@ -201,7 +203,9 @@ To send a workout or routine outside the app, open its **…** menu, choose **Sh
 
 **Progress** shows your calendar, weekly goals, an exercise comparison and personal records. Goals start at 4 workouts, 48 sets and 90 cardio minutes. Edit them on the dashboard to update the recurring targets in your account and backups. Weeks begin on Monday. Cardio attached to a workout contributes time without adding another visit.
 
-Select two tracked exercises and choose weight, reps, volume or assistance. The 4, 8 and 12 week views use the preferred weight unit. Tap or drag across the chart to inspect a week. Missing weeks appear as gaps. A lower assistance value is an improvement.
+The calendar changes days at midnight in Chicago, matching the dates used for workout logs even when you travel. Browsing a past date keeps it selected.
+
+Select two tracked exercises and choose weight, reps, volume or assistance. The 4, 8 and 12 week views use the preferred weight unit. Tap or drag across the chart to inspect a week, or open **Weekly values** for a table with the selected week highlighted. Missing weeks appear as gaps. A lower assistance value is an improvement.
 
 Select a record to see its date, the workout and previous bests. Ties retain the original date. A volume record uses one session, while weekly volume includes every completed set across that week. Four sets of 25 reps at 60 lb contribute 6,000 lb. Assisted lifts use assistance and reps instead of volume.
 

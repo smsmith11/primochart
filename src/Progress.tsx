@@ -60,9 +60,10 @@ function Summary({state}:{state:Log}) {
       </div>
     </div>
     {period === 'Custom' && <DateInputs from={from} to={to} change={range => {setFrom(range.from);setTo(range.to);}} />}
-    {stats && recent && prior ? <table className="report-table">
-      <thead><tr><th scope="col">Activity</th><th scope="col">{short(first)} – {short(last)}</th>
-        <th scope="col">{short(prior.start)} – {short(prior.end)}</th></tr></thead>
+    {stats && recent && prior ? <table className="report-table" aria-label="Compare periods">
+      <thead><tr><th scope="col">Activity</th>
+        <th scope="col" aria-label={shortDate(first)+' through '+shortDate(last)}>{short(first)} – {short(last)}</th>
+        <th scope="col" aria-label={shortDate(prior.start)+' through '+shortDate(prior.end)}>{short(prior.start)} – {short(prior.end)}</th></tr></thead>
       <tbody>{stats.map(([name,current,previous]) => <tr key={name}><th scope="row">{name}</th>
         <td>{current}</td><td>{previous}</td></tr>)}</tbody>
     </table> : <p role="alert">Select a valid date range.</p>}
@@ -127,10 +128,11 @@ export function ProgressDashboard(props:ScreenProps) {
           {['All','Favorites','Cardio'].map(label=><button key={label} aria-pressed={view===label} onClick={()=>setView(label)}>{label}</button>)}
         </div>
       </div>
-      <section className="card report-catalog">
+      <span className="sr-only" role="status">{links.length} {links.length===1 ? 'chart' : 'charts'} found.</span>
+      <section className="card report-catalog" aria-label="Progress charts">
         {links.map(item => <button key={item.id} className="report-data-row" onClick={()=>go('progress',item.id)}>
           <span className="report-session-icon">{item.favorite ? <Star size={18} fill="currentColor" /> : item.cardio ? <Activity size={18} /> : <Dumbbell size={18} />}</span>
-          <span><strong>{item.name}</strong><small>{item.summary}</small></span><ChevronRight size={18} />
+          <span><strong>{item.name}</strong><small>{item.favorite && <span className="sr-only">Favorite. </span>}{item.summary}</small></span><ChevronRight size={18} />
         </button>)}
         {!links.length && <div className="report-empty">
           {search ? 'No matching charts.' : view === 'Favorites' ? 'Star an exercise to pin its chart here.' : 'Log a session to see your charts.'}
@@ -207,7 +209,7 @@ function RecordedSessions({entries,activityId,datasetId,go,edit}:Pick<DetailProp
         <span><strong>{shortDate(row.date)}</strong><small>{row.cardio ? formatDuration(row.cardio.duration)+' · '+row.cardio.environment :
           row.entry.efforts.map((item:any) => (item.warmup?'Warm-up · ':'') + (item.count > 1 ? item.count+' × ' : '') + showEffort(item.values,row.exercise)).join(' / ')}</small></span>
       </button>
-      <button className="button quiet" aria-describedby={prefix+'-'+i} onClick={()=>edit(row)}>Edit entry</button>
+      <button className="button quiet" aria-describedby={prefix+'-'+i} aria-haspopup="dialog" onClick={()=>edit(row)}>Edit entry</button>
     </div>)}
     {limit < entries.length && <button className="button report-more-button" onClick={more}>Load older sessions</button>}
   </section>;

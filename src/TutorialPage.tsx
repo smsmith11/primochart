@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react'
+import {useImperativeHandle, useRef, useState, type Ref} from 'react'
 import {BookOpen, ChevronLeft, ChevronRight, CircleHelp, Compass, Play, RotateCcw, Search, X} from 'lucide-react'
 import {Help, Modal} from './Help'
 import {helpArticles} from './HelpArticles'
@@ -9,7 +9,8 @@ import {useVisitState} from './visit'
 import {helpMatcher} from './helpSearch'
 import {topics, tour} from './tutorialTopics'
 
-export default function TutorialPage({progress, back, start, showTopic, settings, home, quick, toggle, minis, openMini}:{
+export default function TutorialPage({ref, progress, back, start, showTopic, settings, home, quick, toggle, minis, openMini}:{
+  ref:Ref<{reset:()=>void}>
   quick:boolean, toggle:()=>void, minis:MiniProgress, openMini:(name:MiniTab)=>void,
   progress:number, back:()=>void, start:(step:number)=>void, showTopic:(step:number)=>void,
   settings:()=>void, home:()=>void
@@ -17,6 +18,17 @@ export default function TutorialPage({progress, back, start, showTopic, settings
   const [help, setHelp] = useState(false)
   const [query,setQuery] = useVisitState<string>('tutorialSearch','')
   const input = useRef<HTMLInputElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  useImperativeHandle(ref,()=>({
+    reset() {
+      setQuery('')
+      requestAnimationFrame(()=>{
+        if (!title.current) return
+        title.current.focus({preventScroll:true})
+        window.scrollTo(0,0)
+      })
+    }
+  }),[setQuery])
   const searching = !!query.trim()
   const matches = helpMatcher(query)
   const guides = searching ? miniTabs.filter(name=>{
@@ -41,8 +53,8 @@ export default function TutorialPage({progress, back, start, showTopic, settings
   return <div className="stack tutorial-page">
     <div className="page-title">
       <button className="icon-button" onClick={back} aria-label="Back"><ChevronLeft size={22}/></button>
-      <h1>Help &amp; Tutorials</h1>
-      {quick ? <button className="page-tip" onClick={switchDirectory} aria-label="Mini tutorials"><BookOpen size={16}/>Guides</button>
+      <h1 ref={title} tabIndex={-1}>Help &amp; Tutorials</h1>
+      {quick ? <button className="page-tip" onClick={switchDirectory} aria-label="Mini tutorials"><BookOpen size={16}/>Tutorials</button>
         : <button className="page-tip" onClick={switchDirectory} aria-label="Quick tips and welcome tour">
           <CircleHelp size={16}/><span className="mini-wide">Quick tips</span><span className="mini-small">Tips</span>
         </button>}

@@ -43,8 +43,8 @@ function Change({item}:{item:ExerciseInsight}) {
   const Icon=item.status==='improved'?TrendingUp:item.status==='declined'?TrendingDown:MoveRight
   return <span className="insight-change" data-status={item.status}>
     {item.status!=='first' && item.status!=='changed' && <Icon size={15} aria-hidden="true"/>}
-    {item.status==='improved' && <span className="comparison-sr">Improved </span>}
-    {item.status==='declined' && <span className="comparison-sr">Declined </span>}
+    {item.status==='improved' && <span className="sr-only">Improved </span>}
+    {item.status==='declined' && <span className="sr-only">Declined </span>}
     {item.change}
   </span>
 }

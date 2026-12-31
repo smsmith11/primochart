@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Activity, ArrowRight, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react'
 import {occurrences, plannedStartId, type Occurrence} from './routineSchedule'
 import './schedule.css'
@@ -94,6 +94,7 @@ export function WorkoutCalendar(props:Props) {
   const [editor,setEditor]=useState<{date?:string,item?:Occurrence}>()
   const selectedButton=useRef<HTMLButtonElement>(null)
   const focusDate=useRef(false)
+  const keyHint=useId()
   const history=screen==='history'
   const view=history ? historyView : selection.view
   const changeView=history ? setHistoryView : selection.changeView
@@ -129,10 +130,23 @@ export function WorkoutCalendar(props:Props) {
     return week?offsetDay(date,by*7):moveMonths(date,by*(view==='Year'?12:1))
   }
   const inRange=(day:string)=>Number(day.slice(0,4))>=years.first && Number(day.slice(0,4))<=years.last
+  function moveSelection(event:KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+    const byMonth=view==='Year'
+    const columns=byMonth ? 3 : 7
+    const delta:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}
+    const amount=delta[event.key]
+    if (!amount) return
+    event.preventDefault()
+    const next=byMonth ? moveMonths(date,amount) : offsetDay(date,amount)
+    if (!inRange(next)) return
+    focusDate.current=true
+    navigate(next)
+  }
   useLayoutEffect(()=>{
-    if (focusDate.current) selectedButton.current?.focus({preventScroll:true})
+    if (focusDate.current) selectedButton.current?.focus()
     focusDate.current=false
-  },[view])
+  },[view,date])
 
   return <section className="card home-calendar" aria-label={screen==='home'?'Workout calendar':history?'History calendar':'Progress calendar'}
     data-view={view} data-tour={screen+'-calendar'}>
@@ -154,25 +168,27 @@ export function WorkoutCalendar(props:Props) {
       <button aria-label={'Next '+view.toLowerCase()} disabled={!inRange(step(1))} onClick={()=>navigate(step(1))}><ChevronRight size={17}/></button>
     </div>
     {screen==='home' && view==='Year' && <FeatureTip topic="calendar"/>}
-    {view==='Year' ? <div className="cal-months" role="group" aria-label="Workouts per month">
+    <span hidden id={keyHint}>{view==='Year' ? 'Use arrow keys to choose a month and Enter to open it.' : 'Use arrow keys to select a day or move between weeks.'}</span>
+    {view==='Year' ? <div className="cal-months" role="group" aria-label="Workouts per month" aria-describedby={keyHint} onKeyDown={moveSelection}>
       {counts.map((count,index)=>{
         const day=moveMonths(date,index+1-Number(month.slice(-2)))
         const scheduled=plans.filter(item=>item.date.startsWith(day.slice(0,7))).length
-        return <button key={day} aria-pressed={day===date} aria-current={today.startsWith(day.slice(0,7))?'date':undefined}
+        return <button key={day} ref={day===date?selectedButton:null} tabIndex={day===date?0:-1}
+          aria-pressed={day===date} aria-current={today.startsWith(day.slice(0,7))?'date':undefined}
           aria-label={shortDate(day,{month:'long',year:'numeric'})+', '+workoutCount(count)+(scheduled?', '+scheduled+' planned':'')}
           onClick={event=>{focusDate.current=event.detail===0;navigate(day,'Month')}}>
           <b>{shortDate(day,{month:'short'})}</b><small>{count||'–'}</small>{!!scheduled && <i className="plan-dot"/>}
         </button>
       })}
     </div> :
-      <div className="cal-dates">
+      <div className="cal-dates" role="group" aria-label="Calendar dates" aria-describedby={keyHint} onKeyDown={moveSelection}>
         {!week && weekdays.map(label=><span key={label} aria-hidden="true">{label}</span>)}
         {dates.map((day,n)=>{
           const activity=days.get(day)
           const status=markers(activity)
           const planned=plans.filter(item=>item.date===day)
           const names=[...(activity?.items.map(item=>item.name) ?? []),...planned.map(item=>'Planned '+item.routine.name)].join(', ') || 'no workouts'
-          return <button key={day} ref={day===date?selectedButton:null} disabled={!inRange(day)}
+          return <button key={day} ref={day===date?selectedButton:null} tabIndex={day===date?0:-1} disabled={!inRange(day)}
             style={n===0 ? {gridColumnStart:weekdayIndex(day)+1} : undefined}
             aria-label={fullDate.format(new Date(day+'T12:00:00Z'))+', '+names}
             aria-current={day===today?'date':undefined} aria-pressed={day===date}
@@ -202,7 +218,7 @@ export function WorkoutCalendar(props:Props) {
         close={()=>{showDetails(false);selectedButton.current?.focus({preventScroll:true})}}/>}
       {view!=='Year' && <div className="calendar-plans">
         {selectedPlans.map(item=><PlannedRow key={plannedStartId(item)} {...{state,item,today,go}} edit={()=>setEditor({item})}/>)}
-        <button className="text-link" onClick={()=>setEditor({date})}>
+        <button className="text-link" aria-haspopup="dialog" onClick={()=>setEditor({date})}>
           <CalendarPlus size={15}/>Schedule routine
         </button>
         {!!missed.length && <details>

@@ -30,6 +30,7 @@ test('a grouped entry splits into editable sets and Undo preserves the following
   await reps.fill('25')
   await count.fill('4')
   await expect(page.getByText('0 of 4 completed',{exact:true})).toBeVisible()
+  await expect(button('Mark as warm-up')).toHaveAccessibleDescription(/All 4 matching sets are working sets/)
   await expect(button('Complete Bench press set 1')).toHaveAttribute('aria-pressed','false')
   await expect(button('Edit by set')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)

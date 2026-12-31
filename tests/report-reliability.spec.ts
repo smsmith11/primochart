@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {expect, test, type Locator, type Page} from '@playwright/test'
-import {createState, exportBackup, makeCardio, makeRoutine, makeWorkout, newDraft} from '../domain.js'
+import {exportBackup, makeCardio, makeRoutine, makeWorkout, newDraft} from '../domain.js'
+import {reportState} from './report-fixture'
 
 const button = (scope:Page | Locator, name:string) => scope.getByRole('button',{name,exact:true})
 
@@ -23,7 +24,7 @@ test.beforeEach(async ({page,request}) => {
   await button(page,'Explore on my own').click()
   await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
 
-  const state = createState()
+  const state = reportState()
   state.routines.push(makeRoutine('Push day',['bench-press'],state))
   state.exercises.find(item=>item.id==='bench-press')!.favorite=true
   state.exercises.find(item=>item.id==='leg-press')!.favorite=true
@@ -146,13 +147,25 @@ test('repeating from History protects a draft edited in another tab during confi
 })
 
 test('Back restores the calendar view and filtered progress list',async({page})=>{
+  await page.setViewportSize({width:320,height:568})
   await button(page,'Home').click()
   const calendar=page.getByRole('region',{name:'Workout calendar'})
   await button(calendar,'Month').click()
+  const days=calendar.getByRole('group',{name:'Calendar dates'})
+  await expect(days.locator('button[tabindex="0"]')).toHaveCount(1)
+  await days.locator('[aria-current=date]').press('ArrowRight')
+  const selected=days.getByRole('button',{pressed:true})
+  await expect(selected).toBeFocused()
+  await expect(selected).not.toHaveAttribute('aria-current','date')
+  expect(await selected.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+  const date=await selected.getAttribute('aria-label')
   await calendar.getByRole('button',{name:/^View Progress for/}).click()
+  await expect(page.getByRole('group',{name:'Calendar dates'}).getByRole('button',{pressed:true})).toHaveAccessibleName(date!)
   const search=page.getByLabel('Search progress')
   await search.fill('bench')
   await page.locator('.report-catalog').getByRole('button',{name:/^Bench press/}).click()
+  await page.getByRole('combobox',{name:'Date range'}).selectOption('custom')
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   await button(page,'Back').click()
   await expect(search).toHaveValue('bench')
   await page.goBack()
