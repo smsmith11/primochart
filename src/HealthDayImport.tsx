@@ -121,7 +121,7 @@ export function HeartFileImport({date,maxBpm,apply}:{date:string,maxBpm:number,
   function resetWindow() { setIndex('');setError('') }
   function review() {
     if (!choice || !validBpm(maxBpm)) return setError('Enter your maximum heart rate first.')
-    if (!windows.length) return setError('Choose a valid start and a later end on this date, up to 24 hours apart.')
+    if (!windows.length) return setError('Choose a valid start and a later end on this activity date.')
     if (!selected) return setError('Choose when the workout happened during the clock change.')
     try {
       const result=zoneSummary(readings,maxBpm,selected)

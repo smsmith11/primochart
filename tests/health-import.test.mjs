@@ -188,6 +188,18 @@ test('Apple offsets preserve elapsed seconds and clip correctly across both cloc
   }
 })
 
+test('a fall-back day can span over 24 hours without awarding time during missing readings',async()=>{
+  const readings=await heartReadings('2026-11-01',[
+    ['00:00:00 -0400',105],['01:59:50 -0400',130],['01:00:10 -0500',150],['23:30:00 -0500',120]
+  ])
+  const windows=workoutWindows(readings,0,clockSeconds('23:30'))
+  assert.equal(windows.length,1)
+  assert.equal(windows[0].duration,24.5*3600)
+  assert.equal(zoneSummary(readings,200,windows[0]).tracked,20)
+  const continuous=Array.from({length:2941},(_,i)=>({timestamp:windows[0].start+i*30,bpm:130}))
+  assert.throws(()=>zoneSummary(continuous,200,windows[0]),/24 hours/)
+})
+
 test('a repeated hour can be reviewed separately or together without bridging the hour-long gap',async()=>{
   const readings=await heartReadings('2026-11-01',[
     ['01:15:00 -0500',175],['01:15:10 -0400',125],['01:15:00 -0400',110],['01:15:10 -0500',190],

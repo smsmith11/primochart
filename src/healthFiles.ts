@@ -247,7 +247,9 @@ export function workoutWindows(readings:Reading[], from:number, to:number, local
   const windows:WorkoutWindow[]=[]
   for (const startOffset of starts) for (const endOffset of ends) {
     const start=midnight+from-startOffset, end=midnight+to-endOffset
-    if (start>=end || end-start>86400) continue
+    // A fall-back date can last 25 hours. The zone limit applies only to
+    // time supported by readings, not to gaps inside the selected window.
+    if (start>=end) continue
     if ((starts.length>1 || ends.length>1) && (start>=last.timestamp || end<=first.timestamp)) continue
     windows.push({start,end,startOffset,endOffset,duration:end-start})
   }
@@ -272,5 +274,6 @@ export function zoneSummary(readings:Reading[], maxBpm:number, from:number|Worko
     weighted+=duration*prev.bpm
   }
   if (!tracked) throw new Error('No continuous readings in this time window. Gaps over 30 seconds are excluded.')
+  if (tracked>86400) throw new Error('Choose a shorter window with at most 24 hours of recorded zone time.')
   return {seconds,average:Math.round(weighted/tracked),tracked}
 }
