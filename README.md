@@ -28,7 +28,7 @@ Only joined participants see scores. Joining shares your chosen display name and
 
 Open **Log cardio → choose an activity → Heart rate zones**. Enter your own maximum or save it in **Settings → Profile and preferences**. Saved activities keep their original maximum. Choose the input that fits your device.
 
-- **Manual** accepts minutes or m:ss for each range. A saved average alone earns no points.
+- **Manual** accepts minutes or m:ss for each range. Under **Activity details**, an optional average must be a whole number from 1 to 300 bpm. A saved average alone earns no points. Existing logs and backups with older values still open.
 - **Import** reads an [Apple Health export](https://support.apple.com/guide/iphone/iph5ede58c3d/ios) on the device. Save export.zip to Files or select its extracted export.xml. Select the cardio date, source and workout window on that date. Apple records use the date and clock time written in the export. Other supported files are TCX with heart rate trackpoints, CSV with timestamp and bpm columns, and JSON arrays with timestamp and bpm or dateTime and value.bpm. Use ISO timestamps with dates for portable files. Zoned timestamps in workout files display in local device time. Each reading contributes until the next reading, excluding gaps over 30 seconds.
 - **Monitor** uses the [Web Bluetooth API](https://developer.chrome.com/docs/capabilities/bluetooth) with sensors broadcasting the standard Heart Rate Service. Pair from a supported browser such as Chrome on macOS. Keep the app visible. Pauses, lost contact and gaps over five seconds earn no time. [Safari on iPhone lacks native Web Bluetooth](https://caniuse.com/web-bluetooth). Use import or manual entry there. This flow does not connect to a wearable cloud account.
 
@@ -36,7 +36,9 @@ Review the zone times and save the cardio entry. Linked cardio counts when its w
 
 **Progress → Daily activity** shows a week of activity and a personal zone chart for the selected day. Select **Add daily totals** to enter steps, exercise minutes, walking and running distance or active energy. Apple Health day imports sum each measure for one selected source by start date. Health may combine devices differently. Review totals before saving. Each entered value replaces that day’s corresponding cardio total on this panel only. Clear an override to show logged activity again. Daily entries never create workouts or change challenge scores.
 
-Health imports process files locally. LiftFolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
+Heart rate imports calculate elapsed time from timestamps and their offsets. When a clock time repeats and more than one interval fits, use **Repeated clock time** to choose which occurrence applies. Check the displayed duration before applying the zone times. Include an offset in workout files when possible, since a clock time alone cannot distinguish two readings during a repeated hour.
+
+Health imports process files locally. If a file is invalid, LiftFolio shows the error without reading it again. LiftFolio keeps reviewed totals and zone summaries inside your private log and JSON backups. It discards the raw readings and file contents. CSV remains a workout summary. The existing Apple Health steps shortcut still works separately.
 
 ## Account deletion
 
@@ -230,6 +232,8 @@ During a workout, select **Undo** beside a removed set to put it back in its ori
 ## Track cardio on your phone
 
 In **Log cardio**, choose **Track outdoors** for GPS distance and time on eligible activities. Choose **Count steps** for an estimate from your phone’s motion sensors on a walk, jog, run or hike. Grant location or motion permission when prompted. Keep LiftFolio visible while tracking. A locked screen or a switch to another app interrupts sensor readings. When you finish, select **Use tracked totals** and review or adjust the entry before saving. You can also enter cardio results manually.
+
+GPS filters small changes in position while you stand still. It can take several steps before the distance changes. LiftFolio requests that the screen stay awake for cardio only once a usable reading arrives. After 30 seconds without a usable GPS or motion reading, it stops listening and releases that request. **Retry tracking** continues with the totals you already have. Choose **Use tracked totals** to review or adjust a partial recording, or **Enter manually** if tracking never started.
 
 LiftFolio processes coordinates and motion readings on your phone. Only the reviewed totals from tracking are saved to Firestore as part of your cardio entry. If another device closes the workout while you are tracking, choose **Save separately** to keep the cardio entry.
 

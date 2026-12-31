@@ -25,6 +25,8 @@ export function createGpsTracker() {
   let anchor: GpsSample | undefined
   let lastGood: GpsSample | undefined
   let lastTimestamp = 0
+  let advancingFixes = 0
+  let previousDisplacement = 0
 
   return (sample: GpsSample, now = Date.now()): Segment => {
     if (!Number.isFinite(sample.timestamp) || sample.timestamp <= lastTimestamp ||
@@ -48,16 +50,31 @@ export function createGpsTracker() {
     if (elapsed > maximumFixGapMs) {
       lastGood = sample
       anchor = sample
+      advancingFixes = 0
+      previousDisplacement = 0
       return { status: 'gap', meters: 0 }
     }
     const movement = gpsDistanceMeters(lastGood, sample)
     const jumpThreshold = Math.max(lastGood.accuracy, sample.accuracy, fastestExpectedMetersPerSecond * (elapsed / 1000))
     if (movement > jumpThreshold) return { status: 'jump', meters: 0 }
+    const meters = anchor === lastGood ? movement : gpsDistanceMeters(anchor, sample)
+    const progress = meters - previousDisplacement
     lastGood = sample
-    const meters = gpsDistanceMeters(anchor, sample)
-    const minimumMovement = Math.max(3, Math.max(sample.accuracy, anchor.accuracy) * 0.55)
-    if (meters < minimumMovement) return { status: 'fix', meters: 0 }
+
+    // Beyond one accuracy radius, look for four successive fixes where most
+    // of the motion increases displacement. Reversals break this streak.
+    // Beyond two radii the fixes are well separated even at a slow fix rate.
+    // Keep the anchor so a slow walk earns the full net distance once.
+    advancingFixes = progress > movement / 2 ? advancingFixes + 1 : 0
+    const radius = Math.max(3, sample.accuracy, anchor.accuracy)
+    const sustained = advancingFixes >= 4 && meters >= radius
+    if (meters <= 2 * radius && !sustained) {
+      previousDisplacement = meters
+      return { status: 'fix', meters: 0 }
+    }
     anchor = sample
+    advancingFixes = 0
+    previousDisplacement = 0
     return { status: 'fix', meters }
   }
 }

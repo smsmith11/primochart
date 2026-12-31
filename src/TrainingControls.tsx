@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Bookmark, GripVertical, HeartPulse, X } from 'lucide-react'
 import { HeartZones, type Zones } from './HeartZones'
-import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
+import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, averageHeartRateError, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
 import { CardioTracker } from './CardioTracker'
 import { HealthStepsImport } from './HealthStepsImport'
 import { useCardioTracking } from './useCardioTracking'
@@ -285,6 +285,10 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const [values, setValues] = useState<Record<string, string>>(() => ({
     ...(item?.fields ?? {}), distance: String(displayDistance ?? '')
   }))
+  const averageInput = useRef<HTMLInputElement>(null)
+  const averageErrorId = useId()
+  const [checkAverage, setCheckAverage] = useState(false)
+  const averageError = averageHeartRateError(values.heartRate)
   const fields = cardioFields(activityId, environment)
   const splits = ['walking', 'jogging', 'running'].includes(activityId)
   const gps = !item && outdoorTracking.has(activityId) && environment === 'Outdoor'
@@ -305,7 +309,9 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
 
   // History owns its editor confirmation. New and workout activities share
   // the same navigation protection as live recordings, including on reload.
-  const protect = !busy && !discarded && (tracking || captured || zonesChanged || editingZones ||
+  const recordingToKeep = tracking && (tracker.status !== 'error' || tracker.elapsedSeconds > 0 ||
+    tracker.steps > 0 || tracker.distanceMeters > 0)
+  const protect = !busy && !discarded && (recordingToKeep || captured || zonesChanged || editingZones ||
     (!onDirtyChange && (dirty || importingSteps)))
   useLayoutEffect(() => {
     if (!protect) return
@@ -359,14 +365,24 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   function input(key: string) {
     const field = CARDIO_FIELDS[key]
     const unit = key === 'distance' && km ? 'km' : field.unit
+    const invalid = key === 'heartRate' && checkAverage && !!averageError
     return <label key={key}>{field.label}{unit && ' (' + unit + ')'}
       <input disabled={busy} type="text" inputMode={field.step === '1' ? 'numeric' : 'decimal'} maxLength={32}
+        ref={key === 'heartRate' ? averageInput : undefined}
+        aria-invalid={invalid || undefined} aria-describedby={invalid ? averageErrorId : undefined}
         value={values[key] ?? ''} onChange={event => setValues({ ...values, [key]: event.target.value })} />
     </label>
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || tracking || importingSteps || editingZones) return
+    if (averageError) {
+      setError('')
+      setDetails(true)
+      setCheckAverage(true)
+      requestAnimationFrame(() => averageInput.current?.focus())
+      return
+    }
     try {
       const form = new FormData(event.currentTarget)
       const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value).trim().replace(',', '.')]))
@@ -426,6 +442,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     </div><button type="button" className="text-link" disabled={busy || tracker.status==='requesting'} onClick={()=>setEditingZones(true)}>Edit zones</button></div>}
     <details open={details} onToggle={event => setDetails(event.currentTarget.open)}><summary>Activity details</summary>
       <div className="train-columns">{fields.filter(key => !primary.includes(key)).map(input)}</div>
+      {checkAverage && averageError && <p id={averageErrorId} className="train-error" role="alert">{averageError}</p>}
       {splits && <label>Mile splits<textarea disabled={busy} ref={splitInput} rows={3} name="splits" defaultValue={item?.splits.map(formatDuration).join('\n')} placeholder="One time per mile, e.g. 9:20" /></label>}
     </details>
     <label>Notes<textarea disabled={busy} name="notes" rows={2} maxLength={3000} defaultValue={item?.notes} /></label>
@@ -450,8 +467,8 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     </Sheet>}
     {pendingLeave && <Sheet title="Leave this activity?" close={() => setPendingLeave(undefined)}>
       <div className="stack">
-        <p>{tracking ? 'Tracking is paused. You can continue or review the totals before saving.' :
-          captured || zonesChanged ? 'Your totals have not been saved yet.' : 'Your changes to this activity haven’t been saved.'}</p>
+        <p>{tracker.status === 'paused' ? 'Tracking is paused. You can continue or review the totals before saving.' :
+          recordingToKeep || captured || zonesChanged ? 'Your totals have not been saved yet.' : 'Your changes to this activity haven’t been saved.'}</p>
         {tracker.elapsedSeconds > 0 && <strong>{formatDuration(tracker.elapsedSeconds)} · {tracker.mode === 'gps'
           ? (tracker.distanceMeters / (km ? 1000 : 1609.344)).toFixed(2) + (km ? ' km' : ' mi')
           : tracker.steps + ' steps'}</strong>}

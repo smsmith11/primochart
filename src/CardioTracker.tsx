@@ -1,4 +1,4 @@
-import {Activity, LocateFixed, Pause, Play, Timer} from 'lucide-react'
+import {Activity, LocateFixed, Pause, Play, RotateCcw, Timer} from 'lucide-react'
 import {formatDuration} from '../domain.js'
 import type {useCardioTracking} from './useCardioTracking'
 
@@ -11,8 +11,9 @@ export function CardioTracker({gps, motion, distanceUnit, apply, tracking, disab
   disabled: boolean
 }) {
   if (!gps && !motion) return null
-  const {mode, status, message, distanceMeters, elapsedSeconds, steps, ready} = tracking
+  const {mode, status, message, distanceMeters, elapsedSeconds, steps} = tracking
   const pending = status !== 'idle'
+  const emptyError = status === 'error' && elapsedSeconds < 1
   const distance = distanceMeters / (distanceUnit === 'km' ? 1000 : 1609.344)
   const secondsPerUnit = distance > 0 ? elapsedSeconds / distance : null
 
@@ -34,6 +35,7 @@ export function CardioTracker({gps, motion, distanceUnit, apply, tracking, disab
       <div className="train-capture-status" role="status">
         <strong>{displayStatus}</strong>
         {message && <small>{message}</small>}
+        {status === 'error' && elapsedSeconds > 0 && <small>Retry to continue, or use your totals and edit them manually.</small>}
       </div>
       <dl className="train-capture-stats">
         <div><dt>Elapsed</dt><dd><Timer size={16} /> {formatDuration(elapsedSeconds)}</dd></div>
@@ -46,8 +48,9 @@ export function CardioTracker({gps, motion, distanceUnit, apply, tracking, disab
       <div className="actions">
         {status === 'tracking' && <button className="button" type="button" onClick={tracking.pause}><Pause size={17} />Pause tracking</button>}
         {status === 'paused' && <button className="button" type="button" onClick={() => void tracking.resume()}><Play size={17} />Resume tracking</button>}
-        <button className="button primary" type="button" disabled={elapsedSeconds < 1} onClick={apply}>Use tracked totals</button>
-        <button className="button quiet" type="button" onClick={tracking.reset}>{status === 'error' && !ready ? 'Enter manually' : 'Discard tracking'}</button>
+        {status === 'error' && <button className="button" type="button" onClick={() => void tracking.resume()}><RotateCcw size={17} />Retry tracking</button>}
+        {!emptyError && <button className="button primary" type="button" disabled={elapsedSeconds < 1} onClick={apply}>Use tracked totals</button>}
+        <button className="button quiet" type="button" onClick={tracking.reset}>{emptyError ? 'Enter manually' : 'Discard tracking'}</button>
       </div>
     </>}
   </fieldset>

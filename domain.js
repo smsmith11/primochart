@@ -522,7 +522,19 @@ export function mileSplits(input, miles, duration) {
   return splits;
 }
 
+export function averageHeartRateError(raw) {
+  if (raw == null || (text(raw) && !raw.trim())) return '';
+  if ((text(raw) || typeof raw === 'number') && /^\d+$/.test(String(raw).trim()) && validBpm(Number(raw))) return '';
+  return 'Enter an average heart rate from 1 to 300 bpm in whole numbers, or leave it blank.';
+}
+
 export function makeCardio(input) {
+  const problem = averageHeartRateError(input.fields?.heartRate);
+  if (problem) throw new Error(problem);
+  return parseCardio(input);
+}
+
+function parseCardio(input) {
   const activity = CARDIO_ACTIVITIES.find(item => item.id === input.activityId);
   if (!activity) throw new Error('Choose a cardio activity.');
   const environment = input.environment || activity.environments[0];
@@ -921,7 +933,9 @@ function validateCardio(entries, workoutIds) {
       && text(item.recordedAt) && Number.isFinite(Date.parse(item.recordedAt))
       && record(item.fields) && Array.isArray(item.splits)
       && (item.workoutId == null || workoutIds.has(item.workoutId)));
-    const checked = makeCardio(item);
+    // Older releases allowed positive integer averages above 300. Keep the
+    // original log and backups readable. New entries and edits use makeCardio.
+    const checked = parseCardio(item);
     requireBackup(item.duration === checked.duration);
     requireBackup(JSON.stringify(item.fields) === JSON.stringify(Object.fromEntries(
       Object.keys(item.fields).map(key => [key, checked.fields[key]])
