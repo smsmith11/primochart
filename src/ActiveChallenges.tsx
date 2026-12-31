@@ -24,9 +24,18 @@ export function byStart(challenges:Challenge[]) {
   return challenges.sort((a,b) => a.start>day && b.start>day ? a.start.localeCompare(b.start)
     : Number(a.start>day)-Number(b.start>day))
 }
-export const phase = (c: Challenge) => c.status === 'cancelled' ? 'Cancelled' : !active(c) ? 'Ended'
+export const phase = (c: Challenge) => c.status === 'cancelled' ? 'Cancelled' : c.finalizing ? 'Finalizing' : !active(c) ? 'Ended'
   : c.start > today() ? 'Scheduled' : 'Active'
 export const memberFor = (c: Challenge, uid: string) => c.members.find(m => m.uid === uid)
+
+export function ScoreStatus({social}:Pick<Links,'social'>) {
+  const status = social.scoreSync
+  if (status==='idle' || status==='interrupted') return null
+  return <small role="status" aria-label="Challenge score sync">
+    {status==='synced' ? 'Your challenge scores are synced' :
+      status==='waiting' ? 'Scores are waiting for your workout log' : 'Syncing your challenge scores…'}
+  </small>
+}
 
 export function ChallengeLink({ c, open, uid }: { c: Challenge, open: Links['open'], uid: string }) {
   const Icon = modes[c.mode].icon
@@ -49,7 +58,7 @@ export default function ActiveChallenges({ social, open }: Links) {
     <div className="row"><h2>Active Challenges</h2>
       <button className="text-link" aria-label="View all challenges" onClick={() => open()}>View all <ChevronRight size={16}/></button>
     </div>
-    {social.scoreError && <p className="problem">{social.scoreError}</p>}
+    <ScoreStatus social={social}/>
     {joined.slice(0, 3).map(c => <ChallengeLink key={c.id} c={c} uid={social.uid} open={open}/>)}
     {invites.length > 0 && <button className="list-link" onClick={() => open(invites[0].id)}>
       Invitation · {invites[0].title}<ChevronRight size={18}/>

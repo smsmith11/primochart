@@ -148,6 +148,38 @@ test('heart rate challenges share custom points across accounts and keep zone ti
       for (const value of [note, organizer.email, '200 bpm']) await expect(board).not.toContainText(value)
       await checkSharedRecord(request,organizer.uid)
     })
+
+    await test.step('Joined players log steps and cardio minutes from the challenge', async () => {
+      const board = friend.getByRole('main')
+      await button(main,title).click()
+      for (const [metric,name] of [['steps','Step count'],['cardio','Minutes together']]) {
+        await button(main,'Manage Challenge').click()
+        await button(main,'Rematch').click()
+        await main.getByLabel('Challenge name').fill(name)
+        await main.getByLabel('What counts').selectOption(metric)
+        await button(main,'Review challenge').click()
+        await button(page.getByRole('dialog',{name:'Review challenge'}),'Create challenge').click()
+        await expect(heading(page,name)).toBeVisible()
+        await button(nav(friend),'Home').click()
+        await button(board,'Invitation · '+name).click()
+        await expect(button(board,'Accept invitation')).toBeVisible()
+        await expect(button(board,'Log cardio')).toHaveCount(0)
+        await button(board,'Accept invitation').click()
+        await button(board,'Log cardio').click()
+        await expect(heading(friend,'Log cardio')).toBeVisible()
+        await board.getByRole('button',{name:/^Walking/}).click()
+        await board.getByLabel('Duration').fill('5')
+        if (metric === 'steps') {
+          await board.getByText('Activity details',{exact:true}).click()
+          await board.getByLabel('Workout steps',{exact:true}).fill('500')
+        }
+        await button(board,'Save cardio').click()
+        await expect(button(board,'Repeat activity')).toBeVisible()
+        // Both five-minute walks count toward the second challenge.
+        await expect(main.getByRole('progressbar',{name:'Blair progress'}))
+          .toHaveAttribute('value',metric === 'steps' ? '500' : '10')
+      }
+    })
   } finally {
     await desktop.close()
   }

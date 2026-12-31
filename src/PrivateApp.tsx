@@ -234,8 +234,9 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
       <main key={tab==='cardio'?'cardio':tab==='workout'?'workout:'+workoutVersion:log.datasetId+':'+resetVersion} inert={editingRest} aria-label={label} className="workspace" id="workspace" tabIndex={-1} ref={content}>
         <Suspense fallback={<p role="status">Loading…</p>}>
         <VisitContext.Provider value={visits.current[position.current].controls}>
-        {tab==='challenges' && social.scoreError && <div className="card row" role="alert">
-          <p className="problem">{social.scoreError}</p><button className="text-link" onClick={social.retry}>Retry</button>
+        {social.scoreSync==='interrupted' && <div className="card row" role="alert">
+          <p className="problem">Challenge scores haven’t synced. Your workout log saves separately.</p>
+          <button className="text-link" onClick={social.retryScores}>Retry scores</button>
         </div>}
         {tab==='home'?<Home {...props} account={account} social={social}/>:
           tab==='challenges'||tab==='friends'?

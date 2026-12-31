@@ -29,9 +29,12 @@ export type Challenge = Omit<ChallengeInput,'players'> & {
   id:string, owner:string, status:'active'|'ended'|'cancelled'
   members:Member[]
   standingsPending?:boolean
+  finalizing?:boolean
 }
+export type ScoreSync = 'idle'|'waiting'|'updating'|'synced'|'interrupted'
 export type Social = {
-  uid:string, profile:Profile|null, loading:boolean, error:string, scoreError:string
+  uid:string, profile:Profile|null, loading:boolean, error:string
+  scoreSync:ScoreSync, retryScores:()=>void
   contacts:Contact[], challenges:Challenge[]
   viewResults:(view?:string)=>void
   saveProfile:(value:Omit<Profile,'uid'>)=>Promise<void>

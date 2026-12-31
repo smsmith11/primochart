@@ -154,11 +154,21 @@ export const helpArticles = [
   article('Create a challenge or repeat rounds', <>
     <p>In <strong>Challenges → New challenge</strong>, choose a mode and dates. For a recurring challenge, set <strong>Repeat</strong> to <strong>Weekly</strong> or <strong>Monthly</strong> and choose two to four rounds, including the first. Check each date range.</p>
     <p>Choose <strong>What counts</strong>, set the goal and select friends. Tap <strong>Review challenge</strong> before sending invitations. Friends can accept each round separately. Scores start fresh each round.</p>
+    <p>Use <strong>Find friends</strong> without leaving the form. If you open <strong>Friend requests</strong>, use <strong>Back</strong> to resume your draft. Reloading or signing out clears it.</p>
     <p>As organizer, open an active round and choose <strong>Manage Challenge</strong> to change its goal or participants. Choose <strong>Rematch</strong> for new scoring rules or teams.</p>
   </>),
   article('Check challenge notifications and lifetime stats', <>
+    <p>Check your score sync status on Home or in Challenges. If an update fails, LiftFolio retries automatically. Tap <strong>Retry scores</strong> to try again now. You don’t need to log the workout again.</p>
+    <p>If you closed the app before your score synced, reopen it while the round is active or marked <strong>Finalizing</strong> in History. Keep it open and connected until your scores sync. A new session recorded after the end date won’t count, even if backdated.</p>
     <p>Tap the bell for invitations, milestones, deadlines and results. Open an update to see the challenge. <strong>Mark all read</strong> and <strong>Mute notification dot</strong> apply to your account in this browser.</p>
     <p>Open <strong>Challenges → History</strong> for <strong>Lifetime challenge stats</strong>. Wins and first-place ties count only scored competitions with opponents. Cancelled rounds are excluded.</p>
+  </>),
+  article('Stop sharing or withdraw challenge scores', <>
+    <p>Open the round in <strong>Challenges → Active</strong> or <strong>Challenges → History</strong>. Under <strong>Score sharing</strong>, the options depend on who created the round.</p>
+    <p>If you joined by invitation, choose <strong>Leave challenge</strong> to remove your name and scores from that round for everyone. You lose access to its results. Your workout log and other rounds stay unchanged.</p>
+    <p>Organizers can’t leave or withdraw just their own scores. Open <strong>Stop scoring for everyone</strong> or <strong>Manage Challenge</strong>. Choose <strong>End challenge</strong> once scoring starts or <strong>Cancel challenge</strong> at any time before the round ends. Both stop score updates immediately. Participants can still see shared scores in History. Cancelled rounds are excluded from lifetime stats.</p>
+    <p>If the round ends on schedule, only activity through the end date counts. Final scores may sync through the following UTC day to allow for time zones.</p>
+    <p>Retracting an activity, removing a friend or blocking someone leaves shared challenge scores in place.</p>
   </>),
   article('Restore a backup', <>
     <p>In <strong>Settings → Data and backups</strong>, choose <strong>Export backup</strong> to save a private JSON copy. <strong>Export CSV</strong> makes a spreadsheet summary. Use the JSON file for recovery.</p>

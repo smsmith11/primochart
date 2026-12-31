@@ -150,7 +150,7 @@ export function FriendActivity(props:Props) {
     {editor && <ShareActivity {...props} close={()=>setEditor(false)} done={()=>{setEditor(false);setOutgoing(true);setProblem('')}}/>}
     {remove && <Confirm title="Retract this activity?" action="Retract activity" close={()=>setRemove(undefined)}
       accept={()=>updateActivity(uid,[remove.person.uid],{action:'retract',id:remove.post.id})}>
-      <p>This removes the post and its reaction for you and {remove.person.name}. Your workout log stays unchanged.</p>
+      <p>This removes the post and its reaction for you and {remove.person.name}. Your workout log and challenge scores stay unchanged.</p>
       <ActivityLabel post={remove.post}/>
     </Confirm>}
   </section>

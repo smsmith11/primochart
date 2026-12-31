@@ -38,6 +38,11 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
   const {start, end, metric, exercises, rates} = challenge
   if (metric === 'heartRate' && !validRates(rates)) return {total:0, daily:{}}
   const within = (date:string) => date >= start && date <= end && date <= asOf
+  // A delayed upload can finish after midnight. A new backdated entry cannot
+  // extend the round. Linked cardio only counts once its workout was finished.
+  const late = (entry:Log) => challenge.finalizing && entry.recordedAt &&
+    today(new Date(entry.recordedAt))>end
+  const lateWorkouts = new Set<string>()
   // Exercise IDs are local to each account. Resolve exact names against this log,
   // including archived exercises that still have completed sets.
   const names = new Set(exercises.map(exerciseName))
@@ -49,8 +54,10 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
     if (value > 0 && Number.isFinite(value)) amounts[date] = (amounts[date] ?? 0) + value
   }
   // Only completed cardio records carry zone time, including cardio linked to a workout.
-  for (const workout of metric === 'heartRate' ? [] : state.workouts) {
+  for (const workout of metric === 'heartRate' && !challenge.finalizing ? [] : state.workouts) {
     if (!within(workout.date)) continue
+    if (late(workout)) { lateWorkouts.add(workout.id); continue }
+    if (metric === 'heartRate') continue
     if (metric === 'days') {
       amounts[workout.date] = 1
       continue
@@ -62,7 +69,7 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
   }
   // A linked activity adds time and steps, but its workout already counts as a visit.
   for (const activity of state.cardio) {
-    if (!within(activity.date)) continue
+    if (!within(activity.date) || late(activity) || lateWorkouts.has(activity.workoutId)) continue
     if (metric === 'days' && !activity.workoutId) amounts[activity.date] = 1
     if (metric === 'steps') add(activity.date,activity.fields.steps ?? 0)
     if (metric === 'cardio') add(activity.date,activity.duration)
@@ -81,12 +88,17 @@ export function scoreChallenge(state:Log, challenge:Challenge, asOf = today()) {
 }
 
 type Score = Pick<Member,'total'|'daily'>
-export type ScoreUpdate = {id:string, end:string, score:Score}
+export type ScoreUpdate = {id:string, end:string, score:Score, finalizing?:boolean}
 
 export function matchesScore(member:Member, name:string, score:Score) {
   return member.name===name && member.total===score.total &&
     Object.keys(member.daily).length===Object.keys(score.daily).length &&
     Object.keys(member.daily).every(date=>member.daily[date]===score.daily[date])
+}
+
+export function scoring(c:Challenge, uid:string, day:string) {
+  return c.status==='active' && c.start<=day && (c.end>=day || c.finalizing) &&
+    c.members.some(m=>m.uid===uid && m.status==='joined')
 }
 
 // Scope scores to one signed-in workspace. A draft edit, a friend's reaction
@@ -102,13 +114,14 @@ export function createScorePlanner() {
     const active = new Map<string,Score>()
     const updates:ScoreUpdate[] = []
     for (const c of challenges) {
-      if (c.status!=='active' || day<c.start || day>c.end) continue
-      const mine=c.members.find(m=>m.uid===profile.uid)
-      if (mine?.status!=='joined') continue
-      const key=JSON.stringify([day,c.start,c.end,c.metric,c.exercises,c.rates])
+      if (!scoring(c,profile.uid,day)) continue
+      const mine=c.members.find(m=>m.uid===profile.uid)!
+      const key=JSON.stringify([day,c.start,c.end,c.metric,c.exercises,c.rates,c.finalizing])
       const score=active.get(key) ?? cache.get(key) ?? scoreChallenge(state,c,day)
       active.set(key,score)
-      if (!matchesScore(mine,profile.name,score)) updates.push({id:c.id,end:c.end,score})
+      // Do not propagate a profile-only rename to a finished competition.
+      if (!matchesScore(mine,c.finalizing ? mine.name : profile.name,score))
+        updates.push({id:c.id,end:c.end,score,finalizing:c.finalizing})
     }
     cache=active
     previous=active.size ? {workouts,cardio,exercises} : undefined

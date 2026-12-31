@@ -95,5 +95,6 @@ export function LifetimeStats({challenges,uid}:{challenges:Challenge[],uid:strin
       <div><dt>First-place ties</dt><dd>{stats.ties}</dd></div>
     </dl>
     <small>{stats.contests} scored {stats.contests===1?'competition':'competitions'} with opponents. Wins and ties use individual or team standings. Goals include shared targets. Cancelled challenges are excluded.</small>
+    {challenges.some(c=>c.finalizing) && <small>Rounds marked Finalizing count once score updates close.</small>}
   </section>
 }

@@ -47,6 +47,33 @@ function lift(state, date, id, ...rows) {
   return workout
 }
 
+test('reconcile confirmed final-day scores without extending the round or republishing profile changes',()=>{
+  const me={uid:'me',status:'joined',name:'Sam',daily:{},total:0}
+  const c={...contest,id:'room',status:'active',members:[me],finalizing:true}
+  const beforeMidnight='2026-01-03T05:59:59Z'
+  const afterMidnight='2026-01-03T06:00:00Z'
+  const next='2026-01-03'
+  const state=createState()
+  const last=lift(state,end,'bench-press',[{weight:'50',reps:'10'}])
+  const late=lift(state,end,'bench-press',[{weight:'90',reps:'10'}])
+  last.recordedAt=beforeMidnight
+  late.recordedAt=afterMidnight
+  const walk=(recordedAt,workoutId)=>makeCardio({activityId:'walking',date:end,recordedAt,
+    workoutId,fields:{steps:100},duration:60,heartZones:{maxBpm:180,seconds:[0,0,0,0,60],source:'manual'}})
+  state.cardio.push(walk(beforeMidnight,last.id),walk(beforeMidnight,late.id),walk(afterMidnight),
+    {...walk(beforeMidnight),date:next})
+  const plan=createScorePlanner()
+  const reconcile=(changes,profile=me)=>plan(state,profile,[{...c,...changes}],next)
+  for (const [metric,value] of Object.entries({volume:500,reps:10,days:1,steps:100,cardio:1,heartRate:4})) {
+    const [update]=reconcile({metric,rates:[1,2,3,4]})
+    assert.deepEqual(update.score,{total:value,daily:{[end]:value}})
+  }
+  const synced={...me,...reconcile({})[0].score}
+  assert.deepEqual(reconcile({members:[synced]},{...me,name:'New name'}),[])
+  for (const change of [{finalizing:false},{status:'ended'},{status:'cancelled'},
+    {members:[]},{members:[{...me,status:'invited'}]}]) assert.deepEqual(reconcile(change),[])
+})
+
 test('all saved sets count, including grouped sets and kg, but assistance only contributes reps', () => {
   const state = createState()
   const assisted = newExercise({name:'Pull-up',measures:['assistance','reps']})

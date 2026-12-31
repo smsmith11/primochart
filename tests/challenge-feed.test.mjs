@@ -82,8 +82,10 @@ test('drop standings at local midnight and stop listening to the header once all
   assert.equal(count(),1)
   assert.equal(headers[0].live,true)
   assert.deepEqual(feed.value().members,[mine])
+  assert.equal(feed.value().finalizing,true)
   feed.update('2026-12-31',utc+2)
   assert.equal(count(),0)
+  assert.equal(feed.value().finalizing,false)
   headers[0].receive(base)
   assert.equal(count(),0)
   feed.update('2026-12-31',utc+2,'history')
@@ -93,6 +95,26 @@ test('drop standings at local midnight and stop listening to the header once all
   assert.deepEqual(feed.value().members,[mine,peer])
   feed.stop()
   assert.equal(count(),0)
+})
+
+test('a fresh session in the final window uses the inbox and honors an early stop without loading standings',()=>{
+  const yesterday = new Date((utc-1)*86400000).toISOString().slice(0,10)
+  for (const status of ['cancelled','ended']) {
+    const {feed,headers,rosters,count}=setup({end:yesterday})
+    feed.update(day,utc,'history')
+    assert.equal(feed.value().finalizing,true)
+    assert.equal(count(),1)
+    assert.equal(rosters.length,0)
+    feed.updateMine({...mine,total:3})
+    assert.equal(feed.value().members[0].total,3)
+    headers[0].receive({...base,end:yesterday,status})
+    assert.equal(feed.value().finalizing,false)
+    // The open History screen now needs final standings only for a scored round.
+    assert.equal(headers[0].live,false)
+    assert.equal(count(),status==='ended'?1:0)
+    feed.update(day,utc)
+    assert.equal(count(),0)
+  }
 })
 
 test('invites never subscribe to other scores, and cancelled and individual habit results only need rosters for detail',()=>{

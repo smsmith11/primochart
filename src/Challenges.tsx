@@ -1,16 +1,18 @@
 import {PageTitle} from './PageTitle'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
+  Activity, ArrowLeft, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
   Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { today } from '../domain.js'
 import { Confirm } from './TrainingControls'
 import { FeatureTip } from './FeatureTip'
+import { FindFriends } from './Friends'
+import { VisitContext, useVisitState } from './visit'
 import { numberOfDays, offsetDay, shortDate } from './reportData'
 import { metricLabels, rankings, units } from './challengeScores'
 import {
-  ChallengeLink, active, byStart, dateRange, format, memberFor, modes, phase, scored,
+  ChallengeLink, ScoreStatus, active, byStart, dateRange, format, memberFor, modes, phase, scored,
   type Links, type Rules,
 } from './ActiveChallenges'
 import { needsOpponents } from './challengeFeed'
@@ -27,8 +29,8 @@ const metricHelp: Record<Metric, string> = {
   volume: 'Weight × reps, converted to pounds. Assisted sets do not count.',
   days: 'Each day with a saved workout or cardio session counts once per person.',
   reps: 'All recorded reps count, including assisted and bodyweight reps.',
-  cardio: 'Total minutes from saved cardio sessions, including cardio inside a workout.',
-  steps: 'Total steps from saved cardio sessions, including cardio inside a workout.',
+  cardio: 'Minutes from saved cardio count, including cardio inside a workout. Daily totals in Progress are excluded.',
+  steps: 'In Log cardio, choose an activity and enter Workout steps under Activity details. Cardio inside a workout also counts. Daily totals in Progress are excluded.',
   heartRate: 'Log time in Cardio → Heart rate zones. Your personal zone chart is in Progress. Only points are shared with other players. Your heart rate and time in each zone stay private.',
 }
 const defaultGoals = { volume: 10000, days: 4, reps: 250, cardio: 120, steps: 50000, heartRate: 500 }
@@ -37,13 +39,22 @@ const friendsOnly = (social: Social) => social.contacts.filter(f => f.status ===
 const goalLabel = (c: Rules) => c.mode === 'team' ? 'Shared goal' : c.mode !== 'duel' ? 'Individual goal'
   : c.method === 'average' ? 'Goal per team average' : 'Goal per team'
 
-function Sharing() {
-  return <p className="challenge-sharing"><ShieldCheck size={21}/>
-    <span>Joining shares your display name and daily scores with participants. Scores include earlier saved
-      workouts and cardio in the date range. Your workout logs stay private. Invitees can see the rules
-      and selected exercise names. They can see scores only after joining. The organizer may invite more
-      friends later. Use Leave challenge below the standings to stop sharing, or Manage Challenge if you’re the organizer.</span>
-  </p>
+const scheduledEnd = 'Only activity through the end date counts. Saved entries and corrections can update scores through the following UTC day.'
+const organizerLimit = 'As organizer, you can’t leave or withdraw just your own scores.'
+const retainedScores = 'Participants can still see names and scores in History after a round ends or is cancelled.'
+
+function Sharing({ invitation=false }: { invitation?: boolean }) {
+  return <div className="challenge-sharing"><ShieldCheck size={21} aria-hidden="true"/>
+    <div className="stack">
+      <span><strong>{invitation ? 'Joining' : 'Creating a challenge'}</strong> shares your display name, daily scores
+        and total with current and future participants. Invitees see the rules and selected exercise names.
+        They see scores only after joining.</span>
+      <span>Earlier workouts and cardio in range count automatically. Your workout log stays private. {scheduledEnd}</span>
+      <span>{retainedScores} {invitation
+        ? <>Use <strong>Leave challenge</strong> to remove your scores at any time.</>
+        : <>{organizerLimit} Ending or cancelling in <strong>Manage Challenge</strong> stops scoring immediately for everyone.</>}</span>
+    </div>
+  </div>
 }
 
 const sampleMinutes = [5,10,10,5]
@@ -149,13 +160,14 @@ export function Challenges(props: Props) {
     <header className="row challenge-wrap"><PageTitle>Challenges</PageTitle>
       <button className="button primary" onClick={() => open('new')}><Plus/>New challenge</button>
     </header>
+    {tab!=='Invitations' && <ScoreStatus social={social}/>}
     <div className="train-segment" role="group" aria-label="Show challenges">
       {(['Active','Invitations','History'] as const).map(key =>
         <button key={key} aria-label={key} aria-pressed={key === tab} onClick={() => setTab(key)}>
           {key}{key === 'Invitations' && !!groups[key].length && <span className="challenge-badge">{groups[key].length}</span>}
         </button>)}
     </div>
-    {tab==='History' && (social.loading || groups.History.some(c=>c.standingsPending && needsOpponents(c,today()))
+    {tab==='History' && (social.loading || groups.History.some(c=>!c.finalizing && c.standingsPending && needsOpponents(c,today()))
       ? <p role="status">Loading lifetime stats…</p>
       : <LifetimeStats challenges={groups.History} uid={social.uid}/>)}
     <section className="card train-list" aria-label={tab}>
@@ -201,11 +213,15 @@ function ExerciseScope({ state, metric, selected, change }: {
   </details>
 }
 
-function initialDraft(social: Social, previous?: Challenge): ChallengeInput {
+const draftKey = 'challengeDraft'
+type BuilderDraft = ChallengeInput & { rates: number[], frequency: Frequency, count: number }
+
+function initialDraft(social: Social, previous?: Challenge): BuilderDraft {
   const start = today()
   const duration = previous ? numberOfDays(previous.start, previous.end) : 7
   const participants = previous?.members.filter(m => m.uid !== social.uid && friendsOnly(social).some(f => f.uid === m.uid)) ?? []
   return {
+    frequency: 'once', count: 3, rates: [...(previous?.rates ?? defaultRates)],
     mode: previous?.mode ?? 'race', metric: previous?.metric ?? 'days', title: previous?.title ?? '',
     start, end: offsetDay(start, duration - 1), target: previous?.target ?? defaultGoals.days,
     teams: previous?.teams ?? [], method: previous?.method ?? 'sum', exercises: previous?.exercises ?? [],
@@ -220,18 +236,29 @@ function Goal({ target, metric, change }: { target: number, metric: Metric, chan
 }
 
 function Builder({ social, state, previous, open, back, friends }: Props & { previous?: Challenge }) {
-  const [draft,setDraft] = useState(() => initialDraft(social, previous))
-  const [rates,setRates] = useState<number[]>(() => [...(previous?.rates ?? defaultRates)])
+  const [settings,setDraft,forgetDraft] = useVisitState<BuilderDraft>(draftKey, () => initialDraft(social, previous))
+  const { frequency, count, rates, ...draft } = settings
   const [error,setError] = useState('')
   const [review,setReview] = useState(false)
-  const [frequency,setFrequency] = useState<Frequency>('once')
-  const [count,setCount] = useState(3)
+  const [finding,setFinding] = useState(false)
   const repeating = frequency!=='once'
   const schedule = roundSchedule(draft,frequency,count)
   const contacts = friendsOnly(social)
+  const requests = social.contacts.filter(f => f.status === 'received' || f.status === 'sent')
   const duel = draft.mode === 'duel'
   const { teams, players, metric } = draft
-  const update = (changes: Partial<ChallengeInput>) => { setDraft({ ...draft, ...changes }); setError('') }
+  const update = (changes: Partial<BuilderDraft>) => { setDraft({ ...settings, ...changes }); setError('') }
+  const created = (id?: string) => { forgetDraft(); open(id) }
+  // A selected friend can be removed or blocked while the organizer is away.
+  useEffect(() => {
+    if (social.loading || review) return
+    const available = players.filter(p => p.uid === social.uid ||
+      social.contacts.some(f => f.uid === p.uid && f.status === 'friends'))
+    if (available.length !== players.length) {
+      setDraft(current => ({ ...current, players:available }))
+      setError('A selected friend is no longer available. Check your invitees.')
+    }
+  }, [social.uid, social.loading, social.contacts, players, review])
   const setTeam = (uid: string, team: number) =>
     update({ players: players.map(p => p.uid === uid ? {uid,team} : p) })
   const nameFor = (uid: string) => uid === social.uid ? 'You' : contacts.find(f => f.uid === uid)?.name
@@ -245,7 +272,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
     if (schedule.problem) return setError(schedule.problem)
     if (metric === 'heartRate' && !validRates(rates)) return setError('Check the points per minute for each heart rate zone.')
     if (players.length < 2) return setError('Choose at least one friend to invite.')
-    if (players.some(p => !nameFor(p.uid))) return setError('Your friends list changed. Please reopen the builder.')
+    if (players.some(p => !nameFor(p.uid))) return setError('Your friends list changed. Check your invitees.')
     if (duel && (teams.some(t => !t.trim()) || new Set(teams.map(nameKey)).size !== teams.length))
       return setError('Give each team a different name.')
     if (duel && teams.some((_,i) => !players.some(p => p.team === i)))
@@ -258,7 +285,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
     <Sharing/>
   </>
   return <div className="stack challenges">
-    <Back back={back}/>
+    <Back back={() => { forgetDraft(); back() }}/>
     <h1>{previous ? 'Rematch' : 'New challenge'}</h1>
     <form className="stack" onSubmit={submit}>
       <div className="challenge-modes" role="group" aria-label="Challenge mode">
@@ -290,9 +317,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
           <small>{!repeating?'Choose up to 90 days, including the start and end dates.':
             frequency==='weekly'?'Choose up to seven days for the first round.':
             'Choose dates for the first round. Short months can adjust later dates.'}</small>
-          <RepeatOptions frequency={frequency} count={count} {...schedule} change={(next,value)=>{
-            setFrequency(next);setCount(value);setError('')
-          }}/>
+          <RepeatOptions frequency={frequency} count={count} {...schedule} change={(frequency,count)=>update({frequency,count})}/>
           <label>What counts<select value={metric} onChange={e => {
             const metric = e.target.value as Metric
             update({ metric, target:defaultGoals[metric], exercises:[] })
@@ -300,7 +325,7 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
             <option key={key} value={key}>{metricLabels[key]}</option>)}</select></label>
           <small>{metricHelp[metric]}</small>
           {!previous && metric === 'heartRate' && <FeatureTip topic="scoring"/>}
-          {metric === 'heartRate' && <HeartScoring rates={rates} change={next => {setRates(next); setError('')}}/>}
+          {metric === 'heartRate' && <HeartScoring rates={rates} change={rates => update({rates})}/>}
           {(metric === 'volume' || metric === 'reps') && <ExerciseScope state={state} metric={metric}
             selected={draft.exercises} change={exercises => update({exercises})}/>}
           {duel && <label>Scoring<select value={draft.method} onChange={e => update({method:e.target.value as Rules['method']})}>
@@ -337,17 +362,25 @@ function Builder({ social, state, previous, open, back, friends }: Props & { pre
               </div>
             })}
           </div>
-          {!contacts.length && <><p className="muted">Add a friend to start a challenge.</p>
-            <button type="button" className="button" onClick={friends}><Users/>Find friends</button></>}
+          {!contacts.length && <p className="muted">Once a friend accepts your request, select them here.</p>}
+          <div className="actions">
+            <button type="button" className="button" aria-haspopup="dialog" onClick={() => setFinding(true)}>
+              <Users/>Find friends
+            </button>
+            {!!requests.length && <button type="button" className="text-link" onClick={friends}>
+              Friend requests ({requests.length})
+            </button>}
+          </div>
           {error && (!repeating || error!==schedule.problem) && <p className="problem" role="alert">{error}</p>}
           <button type="submit" className="button primary">Review challenge<ChevronRight/></button>
         </section>
       </div>
     </form>
+    {finding && <FindFriends social={social} close={() => setFinding(false)}/>}
     {review && repeating && <SeriesReview social={social} input={input} rounds={schedule.rounds}
-      open={open} back={()=>setReview(false)}>{reviewedRules}</SeriesReview>}
+      open={created} back={()=>setReview(false)}>{reviewedRules}</SeriesReview>}
     {review && !repeating && <Confirm title="Review challenge" action="Create challenge" danger={false} cancelLabel="Back"
-      close={() => setReview(false)} accept={async () => open(await social.create(input))}>
+      close={() => setReview(false)} accept={async () => created(await social.create(input))}>
       <h3>{input.title}</h3>
       {reviewedRules}
     </Confirm>}
@@ -436,9 +469,16 @@ function Charts({ c }: { c: Challenge }) {
   </section>
 }
 
+function LogActivity({ metric, cardio, workout }: Pick<Props, 'cardio' | 'workout'> & { metric: Metric }) {
+  if (metric === 'heartRate') return <button className="button primary" onClick={cardio}><HeartPulse/>Log zone time</button>
+  if (metric === 'steps' || metric === 'cardio') return <button className="button primary" onClick={cardio}><Activity/>Log cardio</button>
+  return <button className="button primary" onClick={workout}><Dumbbell/>Log workout</button>
+}
+
 function Detail(props: Props & { c: Challenge }) {
   const { c, social, open, back, workout, cardio } = props
-  const [page,setPage] = useState<'manage'|'rematch'|'main'>('main')
+  const visit = useContext(VisitContext)
+  const [page,setPage] = useState<'manage'|'rematch'|'main'>(visit?.has(draftKey) ? 'rematch' : 'main')
   const [chart,setChart] = useState(false)
   const [respond,setRespond] = useState<'leave'|'decline'>()
   const [busy,setBusy] = useState(false)
@@ -472,7 +512,7 @@ function Detail(props: Props & { c: Challenge }) {
       <ChallengeRules rules={c}/>
       {c.mode === 'duel' && <p>Your team · <strong>{c.teams[me.team]}</strong></p>}
       {!joined && active(c) && <>
-        <Sharing/>
+        <Sharing invitation/>
         {error && <p className="problem" role="alert">{error}</p>}
         <div className="actions">
           <button className="button primary" disabled={busy} onClick={join}>Accept invitation</button>
@@ -481,22 +521,32 @@ function Detail(props: Props & { c: Challenge }) {
       </>}
     </section>
     {joined && <>
+      {(c.finalizing || (active(c) && c.start<=today())) && <ScoreStatus social={social}/>}
       <div className="train-segment" role="group" aria-label="View scores">
         <button aria-pressed={!chart} onClick={() => setChart(false)}>Standings</button>
         <button aria-pressed={chart} onClick={() => setChart(true)}>Charts</button>
       </div>
       {chart ? <Charts c={c}/> : <Standings c={c} uid={social.uid}/>}
-      <div className="row challenge-wrap">
-        {active(c) && c.start <= today() && (c.metric === 'heartRate'
-          ? <button className="button primary" onClick={cardio}><HeartPulse/>Log zone time</button>
-          : <button className="button primary" onClick={workout}><Dumbbell/>Log workout</button>)}
-        {!owner && <button className="button danger" onClick={() => setRespond('leave')}>Leave challenge</button>}
-      </div>
+      {active(c) && c.start <= today() && <div className="actions">
+        <LogActivity metric={c.metric} cardio={cardio} workout={workout}/>
+      </div>}
+      <section className="card stack" aria-label="Score sharing">
+        <h2><ShieldCheck/>Score sharing</h2>
+        <p>{retainedScores} {owner ? organizerLimit : 'Leaving removes your name and scores from this round.'}</p>
+        {(active(c) || c.finalizing) && <small>{scheduledEnd}</small>}
+        {owner && active(c) && <details>
+          <summary>Stop scoring for everyone</summary>
+          <FinishControls c={c} social={social} back={close}/>
+        </details>}
+        {!owner && <div className="actions">
+          <button className="button danger" onClick={() => setRespond('leave')}>Leave challenge</button>
+        </div>}
+      </section>
     </>}
     {respond && <Confirm title={respond === 'leave' ? 'Leave this challenge?' : 'Decline this invitation?'}
       action={respond === 'leave' ? 'Leave challenge' : 'Decline invitation'} close={() => setRespond(undefined)}
       accept={async () => { await social.respond(c.id,respond); open() }}>
-      <p>{respond === 'leave' ? 'Your score will be removed from this challenge. Your workouts stay saved.' :
+      <p>{respond === 'leave' ? 'Your name and scores will be removed from this round for everyone. You’ll lose access to its results. Your workouts and other rounds stay saved.' :
         'The organizer will need to invite you again if you change your mind.'}</p>
     </Confirm>}
   </div>
@@ -511,7 +561,6 @@ function Manage({ c, social, back, rematch }: ManageProps) {
   const [team,setTeam] = useState(0)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const [finish,setFinish] = useState<'ended'|'cancelled'>()
   const [remove,setRemove] = useState<Member>()
   const available = friendsOnly(social).filter(f => !memberFor(c,f.uid))
   async function save(action: 'invite'|'edit') {
@@ -564,21 +613,36 @@ function Manage({ c, social, back, rematch }: ManageProps) {
       </section>
     </div>
     {error && <p role="alert" className="problem">{error}</p>}
-    <div className="actions">
-      <button className="button" disabled={busy} onClick={rematch}><Repeat2/>Rematch</button>
-      {c.start <= today() && <button className="button" disabled={busy} onClick={() => setFinish('ended')}>End challenge</button>}
-      <button className="button danger" disabled={busy} onClick={() => setFinish('cancelled')}>Cancel challenge</button>
-    </div>
+    <div className="actions"><button className="button" disabled={busy} onClick={rematch}><Repeat2/>Rematch</button></div>
+    <section className="card stack" aria-label="Score sharing">
+      <h2>Stop scoring for everyone</h2>
+      <p>{organizerLimit} {retainedScores}</p>
+      <FinishControls c={c} social={social} back={back} busy={busy}/>
+    </section>
     {remove && <Confirm title={'Remove ' + remove.name + '?'} action="Remove" close={() => setRemove(undefined)}
       accept={() => social.remove(c.id,remove.uid)}>
       <p>{remove.status === 'invited' ? 'Their invitation will be withdrawn.' :
-        'They’ll leave the challenge and their score will be removed.'}</p>
+        'They’ll lose access to this round and their scores will be removed. Everyone else’s scores stay shared.'}</p>
     </Confirm>}
+  </div>
+}
+
+function FinishControls({ c, social, back, busy=false }: Pick<ManageProps,'c'|'social'|'back'> & { busy?: boolean }) {
+  const [finish,setFinish] = useState<'ended'|'cancelled'>()
+  const started = c.start <= today()
+  return <div className="stack">
+    <small>{started ? 'Ending or cancelling stops score updates immediately for everyone.' :
+      'Cancelling prevents scoring from starting.'} Cancelled rounds are excluded from lifetime stats.</small>
+    <div className="actions">
+      {started && <button className="button" disabled={busy} onClick={() => setFinish('ended')}>End challenge</button>}
+      <button className="button danger" disabled={busy} onClick={() => setFinish('cancelled')}>Cancel challenge</button>
+    </div>
     {finish && <Confirm title={finish === 'ended' ? 'End this challenge now?' : 'Cancel this challenge?'}
-      action={finish === 'ended' ? 'End challenge' : 'Cancel challenge'} close={() => setFinish(undefined)}
+      action={finish === 'ended' ? 'End challenge' : 'Cancel challenge'} cancelLabel="Keep challenge" close={() => setFinish(undefined)}
       accept={async () => { await social.finish(c.id,finish); back() }}>
-      <p>{finish === 'ended' ? 'Scoring will stop and the standings will move to History.' :
-        'Scoring will stop for everyone. The challenge will be marked cancelled in History.'} This cannot be undone.</p>
+      <p>{started ? 'Scoring stops immediately for everyone in this round.' : 'Scoring won’t start for anyone in this round.'} {finish === 'cancelled' &&
+        'The round will be marked cancelled and excluded from lifetime stats. '}This cannot be undone.</p>
+      <p>Participants will still see your name and scores in History. {organizerLimit}</p>
     </Confirm>}
   </div>
 }

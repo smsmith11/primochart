@@ -60,7 +60,7 @@ export async function sendRounds(plan:Round[], saved:Set<string>, create:Social[
 export function lifetimeStats(challenges:Challenge[], uid:string, today:string, rank:typeof rankings) {
   const stats = {completed:0,goals:0,wins:0,ties:0,contests:0}
   for (const c of challenges) {
-    if (c.status==='cancelled' || c.start>today || (c.status==='active' && c.end>=today)) continue
+    if (c.finalizing || c.status==='cancelled' || c.start>today || (c.status==='active' && c.end>=today)) continue
     const rows = rank(c)
     const mine = rows.find(row=>row.ids.includes(uid))
     if (!mine) continue
