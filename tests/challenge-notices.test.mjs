@@ -50,6 +50,8 @@ test('shared and opposing team goals follow the same ranked totals as the challe
 })
 
 test('current membership and a seven-day history bound results, with cancellations distinct',()=>{
+  assert.deepEqual(notices({finalizing:true},'ari','2026-12-31'),[])
+  assert.equal(notices({finalizing:false},'ari','2026-12-31')[0].message,'Results ready')
   assert.equal(notices({status:'ended'})[0].message,'Results ready')
   assert.equal(notices({status:'cancelled'})[0].message,'Challenge cancelled')
   assert.deepEqual(notices({},'ari','2027-01-06')[0].events,['abc:finished'])

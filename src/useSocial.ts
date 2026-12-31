@@ -7,8 +7,8 @@ import {active} from './auth'
 import {confirmedLog, db} from './cloud'
 import {contacts, dayString, inbox, participants, player, room, seat, socialActions} from './socialStore'
 import {observeChallenge, type Room} from './challengeFeed'
-import {createScorePlanner, matchesScore, type ScoreUpdate} from './challengeScores'
-import type {Challenge, Contact, Member, Profile, Social} from './socialTypes'
+import {createScorePlanner, matchesScore, scoring, type ScoreUpdate} from './challengeScores'
+import type {Challenge, Contact, Member, Profile, ScoreSync, Social} from './socialTypes'
 import type {Log} from './types'
 
 type Feed = Pick<Social,'profile'|'contacts'|'challenges'|'loading'|'error'>
@@ -139,30 +139,29 @@ function watch(uid:string, receive:(value:Feed)=>void) {
   }
 }
 
-async function publishScores(profile:Profile, challenges:Challenge[], day:string, plan:ReturnType<typeof createScorePlanner>) {
+async function publishScores(profile:Profile, updates:ScoreUpdate[], revision:string) {
   const {uid,name}=profile
-  const saved=confirmedLog(uid)
-  if (!saved) return
   let failed=false
-  const updates=plan(saved.log,profile,challenges,day)
   // Share one manifest read across a few rooms, keeping transactions small.
   // Never write from a stale log, or rewrite a score another device just sent.
   const publish = (batch:ScoreUpdate[]) => runTransaction(db,async tx=>{
     active(uid)
     const header=await tx.get(doc(db,'users',uid,'log','manifest'))
-    if ((header.get('revision') ?? '')!==saved.revision) return
-    const rows=await Promise.all(batch.map(async ({id,end,score})=>{
+    // A newer private log may still be downloading from another device.
+    // Never acknowledge the old totals as successfully synced.
+    if ((header.get('revision') ?? '')!==revision) throw new Error('Waiting for the latest log')
+    const rows=await Promise.all(batch.map(async ({id,end,score,finalizing})=>{
       const challenge=await tx.get(room(db,id))
       if (challenge.get('status')!=='active' || dayString(challenge.get('end'))!==end) return
       const current=await tx.get(seat(db,id,uid))
-      if (current.get('status')!=='joined' || matchesScore(member(current.data()!),name,score)) return
+      if (current.get('status')!=='joined' || matchesScore(member(current.data()!),finalizing ? current.get('name') : name,score)) return
       return {ref:current.ref,score}
     }))
     active(uid)
     for (const row of rows) if (row) tx.update(row.ref,{name,...row.score})
   })
   for (let i=0;i<updates.length;i+=3) {
-    if (confirmedLog(uid)!==saved) return
+    if (confirmedLog(uid)?.revision!==revision) throw new Error('Log changed')
     const batch=updates.slice(i,i+3)
     try { await publish(batch) }
     catch (error) {
@@ -178,15 +177,16 @@ async function publishScores(profile:Profile, challenges:Challenge[], day:string
 export function useSocial(uid:string, log:Log, waiting:boolean):Social {
   const [feed,setFeed]=useState(initial)
   const [attempt,setAttempt]=useState(0)
-  const [scoreError,setScoreError]=useState('')
+  const [sync,setSync]=useState<ScoreSync>('idle')
+  const [scoreAttempt,setScoreAttempt]=useState(0)
   const [day,setDay]=useState(()=>today())
   const [utc,setUtc]=useState(utcDay)
   const [view,viewResults]=useState<string>()
   const watcher=useRef<ReturnType<typeof watch>|null>(null)
   const pending=useRef(Promise.resolve())
   // Release the planner's history references when the final room goes away.
-  const canScore=!!feed.profile && !feed.error && feed.challenges.length>0
-  const plan=useMemo(()=>canScore ? createScorePlanner() : null,[canScore])
+  const canScore=!!feed.profile && !feed.error && feed.challenges.some(c=>scoring(c,uid,day))
+  const plan=useMemo(()=>canScore ? createScorePlanner() : null,[canScore,uid])
   useEffect(()=>{
     const current=watch(uid,setFeed)
     watcher.current=current
@@ -199,23 +199,58 @@ export function useSocial(uid:string, log:Log, waiting:boolean):Social {
     refresh()
     const timer=window.setInterval(refresh,60000)
     window.addEventListener('focus',refresh)
-    return ()=>{ clearInterval(timer); window.removeEventListener('focus',refresh) }
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener('focus',refresh)
+      document.removeEventListener('visibilitychange',refresh)
+    }
   },[feed.profile])
   useEffect(()=>{
     const {profile,challenges}=feed
-    if (!profile || waiting || !plan) return
+    if (!profile || !plan) { setSync('idle'); return }
+    if (waiting) { setSync('waiting'); return }
     let current=true
-    pending.current=pending.current.then(async ()=>{
-      if (!current) return
-      try {
-        await publishScores(profile,challenges,day,plan)
-        if (current) setScoreError('')
-      } catch {
-        if (current) setScoreError('Couldn’t update challenge scores. Your workout log is separate. Try again.')
-      }
-    })
-    return ()=>{ current=false }
-  },[feed,day,log,waiting,plan])
-  return {uid,...feed,scoreError,viewResults,...socialActions(db,uid,feed.profile,feed.contacts),
-    retry:()=>{ setFeed(initial); setScoreError(''); setAttempt(n=>n+1) }}
+    let timer:number|undefined
+    const delays=[2000,8000,30000]
+    let retries=0
+    const update=()=>{
+      pending.current=pending.current.then(async ()=>{
+        if (!current) return
+        try {
+          const saved=confirmedLog(uid)
+          if (!saved) throw new Error('Waiting for the saved log')
+          const changes=plan(saved.log,profile,challenges,day)
+          if (changes.length) {
+            setSync('updating')
+            await publishScores(profile,changes,saved.revision)
+          }
+          if (current) setSync('synced')
+        } catch {
+          if (!current) return
+          setSync('interrupted')
+          if (retries<delays.length) timer=window.setTimeout(update,delays[retries++])
+        }
+      })
+    }
+    update()
+    return ()=>{ current=false; window.clearTimeout(timer) }
+  },[feed,day,log,waiting,plan,scoreAttempt,uid])
+  // Retry the score alone. Restarting the whole feed would also unmount
+  // the challenge editor and resubscribe to every relationship.
+  useEffect(()=>{
+    if (sync!=='interrupted') return
+    const retry=()=>{ if (!document.hidden) setScoreAttempt(n=>n+1) }
+    window.addEventListener('online',retry)
+    window.addEventListener('focus',retry)
+    document.addEventListener('visibilitychange',retry)
+    return ()=>{
+      window.removeEventListener('online',retry)
+      window.removeEventListener('focus',retry)
+      document.removeEventListener('visibilitychange',retry)
+    }
+  },[sync])
+  return {uid,...feed,scoreSync:canScore ? sync : 'idle',retryScores:()=>setScoreAttempt(n=>n+1),
+    viewResults,...socialActions(db,uid,feed.profile,feed.contacts),
+    retry:()=>{ setFeed(initial); setAttempt(n=>n+1) }}
 }

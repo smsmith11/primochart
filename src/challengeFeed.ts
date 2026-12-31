@@ -1,6 +1,6 @@
 import type {Challenge, Member} from './socialTypes'
 
-export type Room = Omit<Challenge,'members'|'standingsPending'>
+export type Room = Omit<Challenge,'members'|'standingsPending'|'finalizing'>
 type Stop = () => void
 type Failure = (error:{code:string}) => void
 type Source = {
@@ -11,6 +11,12 @@ type Source = {
 // Lifetime stats only need other players for competitions and shared goals.
 export function needsOpponents(c:Room, day:string) {
   return c.mode!=='habit' && c.status!=='cancelled' && c.start<=day
+}
+
+// Match ongoing() in firestore.rules. The scheduled end is inclusive. A manual
+// finish or cancellation freezes all writes immediately, regardless of date.
+export function scoreWindowOpen(room:Room, utcDay:number) {
+  return room.status==='active' && utcDay<Date.parse(room.end)/86400000+2
 }
 
 // Membership stays live in the account's inbox. The first room snapshot tells
@@ -39,9 +45,8 @@ export function observeChallenge(mine:Member, source:Source, notify:()=>void, fa
   function reconcile() {
     if (disposed) return
     const live=room?.status==='active' && room.end>=day
-    // The rules allow an organizer in another time zone to finish or cancel
-    // through the following UTC day. Only the header needs that grace period.
-    const mutable=room?.status==='active' && utcDay<Date.parse(room.end)/86400000+2
+    // Only the header and our existing inbox are needed for final scoring.
+    const mutable=room && scoreWindowOpen(room,utcDay)
     if (!room || live || mutable) {
       if (!stopRoom) {
         const detach=source.room(value=>{
@@ -57,7 +62,7 @@ export function observeChallenge(mine:Member, source:Source, notify:()=>void, fa
       stopRoom=undefined
     }
     if (!room) return
-    const wanted=live || view===room.id || (view==='history' && needsOpponents(room,day))
+    const wanted=live || view===room.id || (view==='history' && !mutable && needsOpponents(room,day))
     if (mine.status==='joined' && wanted) {
       if (!stopMembers) {
         const detach=source.members(room.owner===mine.uid,list=>{
@@ -82,7 +87,8 @@ export function observeChallenge(mine:Member, source:Source, notify:()=>void, fa
   }
   function value():Challenge|null|undefined {
     if (!room) return room
-    return {...room,members:members ?? [mine],standingsPending:mine.status==='joined' && !members}
+    return {...room,members:members ?? [mine],standingsPending:mine.status==='joined' && !members,
+      finalizing:room.end<day && scoreWindowOpen(room,utcDay)}
   }
   return {stop,update,value, status:mine.status, updateMine:(entry:Member)=>{ mine=entry }}
 }

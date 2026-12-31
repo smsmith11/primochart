@@ -11,8 +11,8 @@ test('sharing is deliberate, reactions sync both ways, and a member can retract 
   try {
     const phone=await mobile.newPage()
     await Promise.all([signIn(page,request,'Sam'),signIn(phone,request,'Dana')])
-    const state=createState()
-    state.cardio.push(makeCardio({date:today(),activityId:'custom',name:'Private session',duration:600,notes:'Personal notes'}))
+    const session=makeCardio({date:today(),activityId:'custom',name:'Private session',duration:600,notes:'Personal notes'})
+    const state={...createState(),cardio:[session]}
     await button(page,'Profile and settings').click()
     await page.locator('input[accept*="json"]').setInputFiles({
       name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(exportBackup(state))
@@ -78,9 +78,18 @@ test('sharing is deliberate, reactions sync both ways, and a member can retract 
     await expect(feed(page)).not.toContainText('Well done!')
     expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
     await button(feed(page),'Retract').click()
+    await expect(page.getByRole('dialog',{name:'Retract this activity?'})).toContainText('challenge scores stay unchanged')
     await button(page,'Retract activity').click()
     await expect(feed(phone).locator('article')).toHaveCount(0)
     await expect(feed(page).locator('article')).toHaveCount(0)
+    for (const action of ['Remove friend','Block']) {
+      await button(page,'Manage Dana').click()
+      await button(page.getByRole('dialog',{name:'Manage connection'}),action).click()
+      const confirm=page.getByRole('dialog',{name:action+'?'})
+      await expect(confirm).toContainText('still see each other’s scores in shared challenges')
+      await expect(confirm).toContainText('Organizers can’t withdraw their scores separately')
+      await button(confirm,action==='Block'?'Cancel':'Keep friend').click()
+    }
     await button(nav(page),'Home').click()
     await expect(page.locator('.home-recent')).toContainText('Private session')
   } finally {await mobile.close()}

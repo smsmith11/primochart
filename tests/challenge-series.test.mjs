@@ -85,6 +85,7 @@ test('excludes active, scheduled, cancelled and unjoined events and includes ela
   const both=[member('me',11),member('other',10)]
   const result=stats([
     event(both,{status:'active',end:'2026-07-06'}),
+    event(both,{status:'active',end:'2026-07-06',finalizing:true}),
     event(both,{status:'active'}), // final date still counts as active
     event(both,{status:'active',...rounds[1]}),
     event(both,{status:'cancelled'}),

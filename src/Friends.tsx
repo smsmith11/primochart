@@ -81,7 +81,7 @@ const statusText = {
   sent:'Your request is pending.', blocked:'You blocked this person.'
 }
 
-function FindFriends({social,close}:{social:Social,close:()=>void}) {
+export function FindFriends({social,close}:{social:Social,close:()=>void}) {
   const hint = useId()
   const [query,setQuery] = useState('')
   const [result,setResult] = useState<Profile|null>()
@@ -225,7 +225,7 @@ export function Friends({social,state,back,challenges}:{social:Social,state:Log,
       <Identity person={selection.person}/>
       <p>{confirm.detail}</p>
       {(selection.action==='block'||selection.action==='remove') &&
-        <p className="muted">This clears activity posts and reactions between you. Scores in shared challenges stay visible until one of you leaves or is removed.</p>}
+        <p className="muted">This clears activity posts and reactions between you. You can still see each other’s scores in shared challenges, including in History. Use Leave challenge to withdraw your scores from rounds you joined by invitation. Organizers can’t withdraw their scores separately.</p>}
     </Confirm>}
   </div>
 }

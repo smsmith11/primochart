@@ -17,7 +17,7 @@ export function challengeNotices(challenges:Challenge[], uid:string, day:string,
   const notices:Notice[]=[]
   for (const c of challenges) {
     const me=c.members.find(m=>m.uid===uid)
-    if (!me) continue
+    if (!me || c.finalizing) continue
     const daysLeft=(Date.parse(c.end)-Date.parse(day))/86400000
     const finished=c.status!=='active' || daysLeft<0
     const events:string[]=[]
