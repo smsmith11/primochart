@@ -1,7 +1,8 @@
 import {validBpm,zoneIndex} from './heartRate.js'
 
 export type DayTotals = {steps?:number,activeMinutes?:number,distanceMeters?:number,energyKcal?:number}
-type Reading = {time:number,bpm:number}
+// time is the displayed clock, offset is seconds east of UTC, timestamp is Unix seconds.
+type Reading = {time:number,timestamp:number,offset:number,bpm:number}
 export type HealthSource = {name:string, readings:Reading[], totals:DayTotals}
 export type HealthData = {apple:boolean,sources:HealthSource[]}
 
@@ -128,10 +129,14 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
     return byName.get(name)!
   }
   let count=0
-  function add(name:string,time:number,bpm:number) {
-    if (time<0 || time>=86400 || !Number.isInteger(time) || !validBpm(bpm)) return
+  const midnight=Date.parse(day+'T00:00:00Z')/1000
+  function add(name:string,time:number,timestamp:number,value:unknown) {
+    if (typeof value!=='number' && !(typeof value==='string' && /^\d+(?:\.\d+)?$/.test(value.trim()))) return
+    const n=Number(value), bpm=Math.round(n)
+    if (n<1 || n>300 || !validBpm(bpm) || !Number.isInteger(timestamp) ||
+        time<0 || time>=86400 || !Number.isInteger(time)) return
     if (++count>200000) throw new Error('Too many readings for one day.')
-    source(name).readings.push({time,bpm})
+    source(name).readings.push({time,timestamp,offset:midnight+time-timestamp,bpm})
   }
   if (apple) {
     await appleRecords(file,day,signal,progress,fields=>{
@@ -140,23 +145,31 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
         if (/^HKQuantityTypeIdentifier(StepCount|DistanceWalkingRunning|AppleExerciseTime|ActiveEnergyBurned)$/.test(fields.type))
           readTotal(source(name).totals,fields)
       } else if (fields.type==='HKQuantityTypeIdentifierHeartRate' && ['count/min','bpm'].includes(fields.unit)) {
-        add(name,clockSeconds(fields.startDate.slice(11,19)),Math.round(Number(fields.value)))
+        // Keep the date and clock printed in Health even on a device in another zone.
+        const stamp=fields.startDate.slice(11).match(/^(\d\d:\d\d:\d\d)(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?$/)
+        if (!stamp) return
+        const offset=(stamp[2] || 'Z').replace(/(\d\d)(\d\d)$/,'$1:$2')
+        add(name,clockSeconds(stamp[1]),Date.parse(day+'T'+stamp[1]+offset)/1000,fields.value)
       }
     })
   } else if (mode==='heart' && /\.(tcx|csv|json)$/i.test(file.name)) {
     if (file.size>32*1024*1024) throw new Error('Choose a workout file under 32 MB.')
     const text=await file.text()
     signal.throwIfAborted()
-    function sample(stamp:string,bpm:number) {
+    function sample(stamp:string,bpm:unknown) {
       const d=new Date(stamp)
-      if (Number.isFinite(+d) && localDay(d)===day) add('Workout file',clock(d),Math.round(bpm))
+      if (!Number.isFinite(+d) || localDay(d)!==day) return
+      // Local timestamps in a skipped hour must not silently roll forward.
+      const local=stamp?.trim().match(/^\d{4}-\d\d-\d\d[T ](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?$/)
+      if (local && clockSeconds(local[1])!==clock(d)) return
+      add('Workout file',clock(d),Math.floor(+d/1000),bpm)
     }
     if (/\.tcx$/i.test(file.name)) {
       for (const part of text.split(/<Trackpoint\s*>/i).slice(1)) {
         const point=part.split('</Trackpoint>',1)[0]
         const time=point.match(/<Time>\s*([^<]+)<\/Time>/i)?.[1]
         const bpm=point.match(/<HeartRateBpm[^>]*>\s*<Value>\s*(\d+)\s*<\/Value>/i)?.[1]
-        if (time && bpm) sample(time.trim(),Number(bpm))
+        if (time && bpm) sample(time.trim(),bpm)
       }
     } else if (/\.json$/i.test(file.name)) {
       const rows=JSON.parse(text)
@@ -164,7 +177,7 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
       for (const r of rows) {
         const stamp=String(r?.dateTime??r?.timestamp??'')
           .replace(/^(\d\d)\/(\d\d)\/(\d\d) /,'20$3-$1-$2T')
-        sample(stamp,Number(r?.value?.bpm??r?.bpm))
+        sample(stamp,r?.value?.bpm??r?.bpm)
       }
     } else {
       const [header,...rows]=text.trim().split(/\r?\n/)
@@ -174,13 +187,21 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
       if (t<0 || b<0) throw new Error('Use CSV columns timestamp,bpm with a date and time in each row.')
       for (const row of rows) {
         const values=row.replaceAll('"','').split(',')
-        sample(values[t],Number(values[b]))
+        sample(values[t],values[b])
       }
     }
   } else throw new Error(mode==='day'?'Choose export.zip or export.xml.':'Choose a Health export, TCX, CSV or heart rate JSON file.')
   const sources=Array.from(byName.values()).filter(s=>mode==='heart'?s.readings.length>1:Object.keys(s.totals).length)
   for (const s of sources) {
-    s.readings.sort((a,b)=>a.time-b.time)
+    // The review menu pairs possible start and end offsets. Bound its size
+    // even for an export that changes offsets on every sample.
+    if (apple) {
+      const offsets=new Set<number>()
+      for (const reading of s.readings) {
+        if (offsets.add(reading.offset).size>4) throw new Error('Too many time offsets for one day. Check the exported timestamps.')
+      }
+    }
+    s.readings.sort((a,b)=>a.timestamp-b.timestamp)
     for (const key of ['steps','activeMinutes'] as const) {
       if (s.totals[key]!=null) s.totals[key]=Math.round(s.totals[key])
     }
@@ -189,15 +210,62 @@ export async function readHealthFile(file:File, day:string, mode:'day'|'heart',s
   return {apple,sources}
 }
 
+type WorkoutWindow = {start:number,end:number,startOffset:number,endOffset:number,duration:number}
+
+// Map a pair of clock inputs to actual instants on the activity date. A repeated
+// hour can have several valid windows. Never guess which one the user meant.
+export function workoutWindows(readings:Reading[], from:number, to:number, local=false):WorkoutWindow[] {
+  if (!readings.length || ![from,to].every(t=>Number.isInteger(t) && t>=0 && t<86400)) return []
+  const first=readings[0], last=readings[readings.length-1]
+  const midnight=first.timestamp+first.offset-first.time
+  function offsets(time:number) {
+    const candidates=new Set<number>()
+    if (local) {
+      // The device zone is known. Round-trip each possible offset to reject
+      // skipped times and retain both occurrences of a repeated clock time.
+      const offsetAt=(t:number)=>-new Date(t*1000).getTimezoneOffset()*60
+      const day=localDay(new Date(first.timestamp*1000))
+      const start=Date.parse(day+'T00:00:00')/1000, end=Date.parse(day+'T23:59:59')/1000
+      for (const offset of [first.offset,last.offset,offsetAt(start),offsetAt(end)]) {
+        if (offsetAt(midnight+time-offset)===offset) candidates.add(offset)
+      }
+    } else {
+      // Apple exports give offsets, not a named zone. A candidate must fit
+      // between the preceding and following runs of other recorded offsets.
+      let before=-Infinity
+      for (let i=0;i<readings.length;i++) {
+        const current=readings[i], next=readings[i+1]
+        if (next?.offset===current.offset) continue
+        const instant=midnight+time-current.offset
+        if (instant>before && (!next || instant<next.timestamp)) candidates.add(current.offset)
+        before=current.timestamp
+      }
+    }
+    return [...candidates].sort((a,b)=>b-a)
+  }
+  const starts=offsets(from), ends=offsets(to)
+  const windows:WorkoutWindow[]=[]
+  for (const startOffset of starts) for (const endOffset of ends) {
+    const start=midnight+from-startOffset, end=midnight+to-endOffset
+    if (start>=end || end-start>86400) continue
+    if ((starts.length>1 || ends.length>1) && (start>=last.timestamp || end<=first.timestamp)) continue
+    windows.push({start,end,startOffset,endOffset,duration:end-start})
+  }
+  return windows
+}
+
 // Only consecutive samples close enough to establish a measured interval earn time.
 // No credit before the first reading, beyond the last, or across a long gap.
-export function zoneSummary(readings:Reading[], maxBpm:number, start:number, end:number) {
+export function zoneSummary(readings:Reading[], maxBpm:number, from:number|WorkoutWindow, to?:number) {
+  const windows=typeof from==='number'?workoutWindows(readings,from,to??NaN):[from]
+  if (windows.length!==1) throw new Error('Choose a valid workout window and time offset.')
+  const {start,end}=windows[0]
   const seconds=[0,0,0,0,0]
   let weighted=0, tracked=0
   for (let i=1;i<readings.length;i++) {
     const prev=readings[i-1], next=readings[i]
-    if (next.time-prev.time>30) continue
-    const duration=Math.min(next.time,end)-Math.max(prev.time,start)
+    if (next.timestamp-prev.timestamp>30) continue
+    const duration=Math.min(next.timestamp,end)-Math.max(prev.timestamp,start)
     if (duration<=0) continue
     seconds[zoneIndex(prev.bpm,maxBpm)]+=duration
     tracked+=duration

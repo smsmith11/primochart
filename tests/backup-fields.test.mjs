@@ -1,9 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, makeCardio, makeRoutine, makeWorkout, newDraft } from '../domain.js'
+import { prepareLogSave, unpackLog } from '../src/log-parts.ts'
 
 const stamp = '2026-12-13T15:00:00.000Z'
 const restore = log => importBackup(exportBackup(log))
+
+test('new and edited cardio use the same whole-bpm range as sensor and file readings', () => {
+  const entry = heartRate => makeCardio({activityId:'walking', duration:300, fields:{heartRate}})
+  for (const blank of [undefined, null, '', '  ']) assert.deepEqual(entry(blank).fields, {})
+  for (const valid of [' 1 ', 145, '300']) assert.equal(entry(valid).fields.heartRate, Number(valid))
+  for (const invalid of ['0', -1, '301', 999, 152.5, '120.0', '1e2', '0x7b', [150], true, Infinity, NaN]) {
+    assert.throws(() => entry(invalid), /average heart rate from 1 to 300 bpm/)
+  }
+})
+
+test('legacy integer averages stay readable in backups and synced history without relaxing new entries', async () => {
+  const log = createState()
+  const item = makeCardio({activityId:'running', duration:300, fields:{heartRate:135}})
+  log.cardio.push(item)
+  item.fields.heartRate = 315
+  log.draft = newDraft()
+  log.draft.cardioEntries = [{...item, id:'draft-walk', workoutId:log.draft.id}]
+  assert.deepEqual(restore(log), log)
+  const {hashes,parts} = await prepareLogSave(log)
+  assert.deepEqual(await unpackLog({revision:crypto.randomUUID(),hashes},parts), log)
+  assert.throws(() => makeCardio(item), /average heart rate/)
+  assert.equal(makeCardio({...item, fields:{heartRate:135}}).fields.heartRate, 135)
+  for (const invalid of [0, -1, 123.5, '315']) {
+    item.fields.heartRate = invalid
+    assert.throws(() => restore(log))
+  }
+})
 
 function fixture() {
   const log = createState()

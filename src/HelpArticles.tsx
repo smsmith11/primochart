@@ -92,6 +92,7 @@ export const helpArticles = [
   </>),
   article('Track cardio on your phone', <>
     <p>Open Log cardio and choose an activity. Select <strong>Track outdoors</strong> for GPS distance and time or <strong>Count steps</strong> for an estimate from your phone’s motion sensors. Keep LiftFolio visible during tracking. Locking your screen or switching apps pauses sensor updates. Choose <strong>Use tracked totals</strong>, review the entry, then save.</p>
+    <p>GPS waits for clear movement, so the distance may take a few steps to change. After 30 seconds without a usable reading, tracking stops. Choose <strong>Retry tracking</strong> to continue. If you already have totals, you can review and edit them. Otherwise, choose <strong>Enter manually</strong>.</p>
   </>),
   article('Save a cardio preset', <>
     <p>In <strong>Log cardio</strong> or <strong>Add cardio</strong>, choose an activity and environment, then tap <strong>Save preset</strong>. Next time, choose it from <strong>Saved presets</strong> to start a fresh entry. Removing a preset keeps your past sessions.</p>
@@ -101,12 +102,13 @@ export const helpArticles = [
   </>),
   article('Track heart rate and earn points', <>
     <p>Choose a cardio activity, then <strong>Heart rate zones</strong>. Enter your personal maximum or set a default in Profile and preferences. Type times from your watch, import a file or choose Monitor to connect a compatible Bluetooth heart rate sensor. Keep LiftFolio visible during live recording. If your browser can’t connect, you can still import or type times.</p>
-    <p>Choose <strong>Use zone times</strong> and save the activity. In a workout, finish and save the workout too. Open Progress to see the day’s zones. An average heart rate alone can’t tell us how much time you spent in a zone.</p>
+    <p>Choose <strong>Use zone times</strong> and save the activity. In a workout, finish and save the workout too. Open Progress to see the day’s zones. If you only know your average, enter a whole number from 1 to 300 bpm under <strong>Activity details</strong>. An average alone can’t tell us how much time you spent in a zone.</p>
     <p>In Challenges, set What counts to Heart rate. Review the four rates before creating or joining. Time at 80% and above uses one rate. Each second counts toward your points. The schedule stays fixed for everyone. Start a rematch to change the rates.</p>
   </>),
   article('Import Apple Health and review daily activity', <>
     <p>In Health on iPhone, tap your profile picture and Export All Health Data. Save the export to Files. In LiftFolio, open Progress → Daily activity, select a day and add or edit totals. Choose export.zip or export.xml, choose a single source, review the totals and save. A daily total replaces the matching number from cardio for that date. It does not create a workout or affect challenges.</p>
     <p>To import heart rate for one activity, set the cardio date, choose Heart rate zones → Import and pick the export. Select your workout’s start and end on that day. LiftFolio counts only gaps of 30 seconds or less between readings. Use your watch’s zone totals if the readings are too far apart.</p>
+    <p>If the clocks went back during your workout, check the selected duration. When <strong>Repeated clock time</strong> appears, choose the first or second occurrence of that hour, or both if you trained across the clock change.</p>
   </>),
   article('Read your training insights', <>
     <p>In <strong>Progress → Training insights</strong>, choose <strong>Weekly</strong> or <strong>Monthly</strong>. The arrows move the calendar and report together. In the current period, totals include only completed sessions through today.</p>

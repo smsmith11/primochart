@@ -4,9 +4,12 @@ import { expect, test, type Page } from '@playwright/test'
 
 type MockSensors = {
   gpsActive: () => boolean
-  locate: (latitude: number, accuracy?: number) => void
+  locate: (latitude: number, accuracy?: number, late?: boolean) => void
   denyLocation: () => void
   setHidden: (hidden: boolean) => void
+  resources: { wakeRequests: number, wakeReleases: number, motionListeners: number }
+  delayMotionPermission: () => void
+  grantMotionPermission: () => void
   motionPermissionRequests: () => number
   sendAcceleration: (acceleration: number) => void
 }
@@ -21,10 +24,23 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 function installSensors() {
   let watchId = 0
+  let cleared: PositionCallback | undefined
   const watchers = new Map<number, { locate: PositionCallback; error?: PositionErrorCallback | null }>()
   let hidden = false
   let motionRequests = 0
+  let permission: Promise<void> | undefined
+  let grant: (() => void) | undefined
+  const resources = { wakeRequests: 0, wakeReleases: 0, motionListeners: 0 }
 
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: {
+      async request() {
+        resources.wakeRequests++
+        return { async release() { resources.wakeReleases++ } }
+      }
+    }
+  })
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
@@ -33,6 +49,7 @@ function installSensors() {
         return watchId
       },
       clearWatch(id: number) {
+        cleared = watchers.get(id)?.locate
         watchers.delete(id)
       }
     }
@@ -46,19 +63,32 @@ function installSensors() {
     value: class extends Event {
       static async requestPermission() {
         motionRequests++
+        await permission
         return 'granted'
       }
     }
   })
+  const addListener = window.addEventListener.bind(window)
+  const removeListener = window.removeEventListener.bind(window)
+  window.addEventListener = (...args: Parameters<typeof addListener>) => {
+    if (args[0] === 'devicemotion') resources.motionListeners++
+    addListener(...args)
+  }
+  window.removeEventListener = (...args: Parameters<typeof removeListener>) => {
+    if (args[0] === 'devicemotion') resources.motionListeners--
+    removeListener(...args)
+  }
 
   window.cardioSensors = {
+    resources,
     gpsActive: () => watchers.size > 0,
-    locate(latitude, accuracy = 5) {
+    locate(latitude, accuracy = 5, late = false) {
       const position = {
         timestamp: Date.now(),
         coords: { latitude, longitude: -87.955821, accuracy, altitude: null, altitudeAccuracy: null, heading: null, speed: null }
       } as GeolocationPosition
-      for (const watcher of watchers.values()) watcher.locate(position)
+      if (late) cleared?.(position)
+      else for (const watcher of watchers.values()) watcher.locate(position)
     },
     denyLocation() {
       for (const watcher of watchers.values()) {
@@ -68,6 +98,13 @@ function installSensors() {
     setHidden(value) {
       hidden = value
       document.dispatchEvent(new Event('visibilitychange'))
+    },
+    delayMotionPermission() {
+      permission = new Promise(resolve => { grant = resolve })
+    },
+    grantMotionPermission() {
+      grant?.()
+      permission = undefined
     },
     motionPermissionRequests: () => motionRequests,
     sendAcceleration(z) {
@@ -216,8 +253,10 @@ test('GPS tracks distance and elapsed time across visible segments and saves onl
 
   await page.evaluate(() => window.cardioSensors.setHidden(true))
   await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  expect(await page.evaluate(() => window.cardioSensors.resources.wakeReleases)).toBe(1)
   await page.clock.fastForward(120000)
   await page.evaluate(() => window.cardioSensors.setHidden(false))
+  expect(await page.evaluate(() => window.cardioSensors.resources.wakeRequests)).toBe(1)
   await button(page, 'Resume tracking').click()
   await expect.poll(() => page.evaluate(() => window.cardioSensors.gpsActive())).toBe(true)
   await page.evaluate(() => window.cardioSensors.locate(42.934756))
@@ -253,6 +292,93 @@ test('denying location still allows a manual outdoor entry', async ({ page }) =>
   await page.getByLabel('Distance (mi)', { exact: true }).fill('1.2')
   await button(page, 'Save cardio').click()
   await expect(page.getByText('Average pace')).toBeVisible()
+})
+
+test('poor GPS fixes time out without waking the screen or clearing manual entries', async ({ page }) => {
+  await openCardio(page, 'Running')
+  await page.getByLabel('Duration').fill('12:00')
+  await page.clock.install()
+  await button(page, 'Track outdoors').click()
+  await page.clock.fastForward(20_000)
+  await page.evaluate(() => window.cardioSensors.locate(42.931456, 180))
+  await page.clock.fastForward(11_000)
+  await expect(page.getByText(/No usable GPS reading for 30 seconds/)).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  expect(await page.evaluate(() => window.cardioSensors.resources.wakeRequests)).toBe(0)
+  await expect(button(page, 'Retry tracking')).toBeVisible()
+  await button(page, 'Enter manually').click()
+  await expect(page.getByLabel('Duration')).toHaveValue('12:00')
+  await expect(button(page, 'Save cardio')).toBeEnabled()
+})
+
+test('GPS signal loss releases the watch and wake lock and a retry keeps completed distance', async ({ page }) => {
+  await openCardio(page, 'Running')
+  await startGpsRun(page)
+  await page.clock.fastForward(15_000)
+  // A stationary fix is still a reading. A weak one cannot extend the deadline.
+  await page.evaluate(() => window.cardioSensors.locate(42.931756))
+  await page.clock.fastForward(16_000)
+  await page.evaluate(() => window.cardioSensors.locate(42.931756, 180))
+  await expect(button(page, 'Pause tracking')).toBeVisible()
+  await page.clock.fastForward(90_000)
+  await expect(page.getByText(/No usable GPS reading for 30 seconds/)).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.gpsActive())).toBe(false)
+  expect(await page.evaluate(() => window.cardioSensors.resources)).toMatchObject({ wakeRequests: 1, wakeReleases: 1 })
+  const elapsed = page.locator('.train-capture-stats dd').first()
+  const recorded = (await elapsed.innerText()).trim()
+  expect(recorded).toMatch(/^0:5[0-4]$/)
+  await button(page, 'Retry tracking').click()
+  await page.evaluate(() => window.cardioSensors.locate(42.951456, 5, true))
+  await page.clock.fastForward(10_000)
+  await expect(page.getByText('Starting tracking')).toBeVisible()
+  await expect(elapsed).toHaveText(recorded)
+  expect(await page.evaluate(() => window.cardioSensors.resources.wakeRequests)).toBe(1)
+  await page.evaluate(() => window.cardioSensors.locate(42.951456))
+  await page.clock.fastForward(5_000)
+  await page.evaluate(() => window.cardioSensors.locate(42.951756))
+  await button(page, 'Use tracked totals').click()
+  await expect(page.getByLabel('Distance (mi)', { exact: true })).toHaveValue('0.0415')
+  expect(await page.evaluate(() => window.cardioSensors.resources)).toMatchObject({ wakeRequests: 2, wakeReleases: 2 })
+})
+
+test('an unanswered motion prompt expires safely and a retry without readings offers manual entry', async ({ page }) => {
+  await openCardio(page, 'Walking')
+  await page.clock.install()
+  await page.evaluate(() => window.cardioSensors.delayMotionPermission())
+  await button(page, 'Count steps').click()
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText(/No usable motion reading for 30 seconds/)).toBeVisible()
+  await page.evaluate(() => window.cardioSensors.grantMotionPermission())
+  expect(await page.evaluate(() => window.cardioSensors.resources.motionListeners)).toBe(0)
+  await button(page, 'Retry tracking').click()
+  expect(await page.evaluate(() => window.cardioSensors.motionPermissionRequests())).toBe(2)
+  await expect.poll(() => page.evaluate(() => window.cardioSensors.resources.motionListeners)).toBe(1)
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText(/No usable motion reading for 30 seconds/)).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.resources)).toEqual({ wakeRequests: 0, wakeReleases: 0, motionListeners: 0 })
+  await button(page, 'Enter manually').click()
+  await expect(button(page, 'Save cardio')).toBeEnabled()
+})
+
+test('motion accepts stationary readings, stops on invalid ones and keeps counted steps', async ({ page }) => {
+  await openCardio(page, 'Walking')
+  await page.clock.install()
+  await button(page, 'Count steps').click()
+  for (let step = 0; step < 2; step++) {
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(0))
+    await page.clock.fastForward(480)
+    await page.evaluate(() => window.cardioSensors.sendAcceleration(5))
+  }
+  await page.clock.fastForward(20_000)
+  await page.evaluate(() => window.cardioSensors.sendAcceleration(0))
+  await page.clock.fastForward(20_000)
+  await page.evaluate(() => window.cardioSensors.sendAcceleration(NaN))
+  await expect(button(page, 'Pause tracking')).toBeVisible()
+  await page.clock.fastForward(11_000)
+  await expect(page.getByText(/No usable motion reading for 30 seconds/)).toBeVisible()
+  expect(await page.evaluate(() => window.cardioSensors.resources)).toEqual({ wakeRequests: 1, wakeReleases: 1, motionListeners: 0 })
+  await button(page, 'Use tracked totals').click()
+  await expect(page.getByLabel('Workout steps')).toHaveValue('2')
 })
 
 test('motion permission supports a treadmill step estimate without requesting location', async ({ page }) => {
