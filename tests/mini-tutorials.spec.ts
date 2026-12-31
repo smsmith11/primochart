@@ -69,6 +69,12 @@ test('six sample guides stay in Help when skipped, resumed, completed and replay
     await checkStep(page,name,2)
     await page.setViewportSize(index % 2 ? desktop : phone)
     await checkStep(page,name,2)
+    if (index===0) {
+      for (const label of ['Skip tutorial','Next']) {
+        const bounds=await button(guide,label).boundingBox()
+        expect(Math.min(bounds!.width,bounds!.height)).toBeGreaterThanOrEqual(44)
+      }
+    }
     await button(guide,'Skip tutorial').click()
     await expect(directory).toBeVisible()
     await expect(count).toHaveAttribute('aria-valuenow',String(index))

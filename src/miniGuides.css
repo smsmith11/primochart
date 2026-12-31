@@ -97,7 +97,7 @@
   .mini-nudge button{font-size:12px}
   .mini-coach p{font-size:13px}
 }
-@media(pointer:coarse){
+@media(any-pointer:coarse),(max-width:880px){
   .mini-coach .tutorial-controls button,.mini-coach .tutorial-caption button,.mini-nudge button{min-height:44px;min-width:44px}
 }
 @media(max-height:420px){.mini-coach{overflow:auto}}

@@ -235,6 +235,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
         const {start, count, label, prior, priorEnd} = rows[i]
         const group = count > 1 ? label : ''
         const error = problem?.effortId === effort.id ? problem : undefined
+        const typeLabel = effort.warmup ? 'Warm-up' : 'Working set'
         const typeAction = effort.warmup ? 'Mark as working set' : 'Mark as warm-up'
         const priorLabel = prior && effortLabel(prior, exercise)
         const source = start <= priorEnd ? 'Previous' : 'Last ' + noun + ' (' + priorEnd + ')'
@@ -279,9 +280,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
           {error && <p className="train-error" id="train-problem" role="alert">{error.message}</p>}
           {(hasReps || loads.length>0) && <div className="set-actions">
             {hasReps && <button type="button" className="set-kind" data-warmup={!!effort.warmup}
-              aria-label={typeAction} title={typeAction} aria-describedby={typeId+'-'+i}
+              aria-label={typeLabel+'. '+typeAction} title={typeAction} aria-describedby={typeId+'-'+i}
               onClick={()=>switchType(effort)}>
-              {effort.warmup?'Warm-up':'Working set'}<ArrowLeftRight size={14} aria-hidden="true"/>
+              {typeLabel}<ArrowLeftRight size={14} aria-hidden="true"/>
             </button>}
             {hasReps && <span hidden id={typeId+'-'+i}>{setTypeDescription(!!effort.warmup,count)}</span>}
             {loads.map(key=><div className="load-steps" key={key}>

@@ -107,7 +107,7 @@ test('set tips wait for the workout summary and History, and dismissing one leav
   await button(page,'Add selected (1)').click()
   await page.getByLabel('Weight (lb)',{exact:true}).fill('60')
   await page.getByLabel('Reps',{exact:true}).fill('25')
-  await button(page,'Mark as warm-up').click()
+  await button(page,'Working set. Mark as warm-up').click()
   await button(page,'Complete Bench press set 1').click()
   await expect(page.getByRole('note',{name:/Warm-ups|Grouped sets/})).toHaveCount(0)
   await button(page,'Finish workout').click()
