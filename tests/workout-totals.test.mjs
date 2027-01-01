@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeWorkout, newDraft, newEffort} from '../domain.js'
 import {workoutTotals} from '../src/workoutTotals.ts'
+import {legacyState} from './legacy-state.mjs'
 
 test('session totals count repeated sets, individual efforts and only linked cardio', () => {
   const draft = newDraft(['bench-press', 'calf-stretch'])
@@ -12,7 +13,7 @@ test('session totals count repeated sets, individual efforts and only linked car
     newEffort()
   ]
   stretch.efforts[0].values = {time:'45'}
-  const session = makeWorkout(draft, createState().exercises)
+  const session = makeWorkout(draft, legacyState().exercises)
   const walk = makeCardio({activityId:'walking', duration:900, fields:{steps:1100}, workoutId:session.id})
   const run = makeCardio({activityId:'running', duration:600, fields:{steps:925}, workoutId:session.id})
   const other = makeCardio({activityId:'walking', duration:300, fields:{steps:500}})

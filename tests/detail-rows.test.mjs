@@ -6,7 +6,7 @@ import {historyRows} from '../src/reportData.ts'
 test('scoped session rows preserve full history ordering, archived lifts and linked cardio parents',()=>{
   const log=createState()
   for (const date of ['2025-01-02','2025-01-01','2025-01-03']) {
-    const draft=newDraft(['bench-press','leg-press'])
+    const draft=newDraft(['bench-press','squats'])
     draft.date=date
     for (const entry of draft.entries) entry.efforts[0].values={weight:'55',reps:'25'}
     const workout=makeWorkout(draft,log.exercises)
@@ -30,7 +30,7 @@ test('scoped session rows preserve full history ordering, archived lifts and lin
 
 test('detail views skip unrelated entries before allocating session rows',()=>{
   const log=createState()
-  log.workouts.push({id:'w1',entries:[{exerciseId:'leg-press',get notes(){throw Error('read unrelated lift')}}]})
+  log.workouts.push({id:'w1',entries:[{exerciseId:'squats',get notes(){throw Error('read unrelated lift')}}]})
   log.cardio.push({activityId:'running',get notes(){throw Error('read unrelated activity')}})
   assert.deepEqual(historyRows(log,{exerciseId:'bench-press'}),[])
   assert.deepEqual(historyRows(log,{activityId:'walking'}),[])

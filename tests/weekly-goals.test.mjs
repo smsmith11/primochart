@@ -10,7 +10,7 @@ test('recurring goals survive backup and cloud sync without changing existing wo
   const draft = newDraft(['bench-press'])
   draft.entries[0].efforts[0].values = {weight:'75',reps:'10'}
   log.workouts.push(makeWorkout(draft,log.exercises))
-  log.draft = newDraft(['leg-press'])
+  log.draft = newDraft(['squats'])
   const original = await prepareLogSave(log)
   assert.deepEqual(original.log,log)
   assert.deepEqual(original.log.settings.weeklyGoals ?? defaultGoals,{workouts:4,sets:48,cardioMinutes:90})
@@ -42,7 +42,7 @@ test('weekly totals count linked cardio once, combine partial minutes and exclud
   draft.date = '2024-12-30'
   Object.assign(draft.entries[0].efforts[0],{count:'4',values:{weight:'60',reps:'25'}})
   log.workouts.push(makeWorkout(draft,log.exercises))
-  log.draft = newDraft(['leg-press'])
+  log.draft = newDraft(['squats'])
   const run = (date,duration,workoutId)=>makeCardio({date,duration,workoutId,activityId:'running'})
   log.cardio.push(run('2024-12-29',600),run(draft.date,45,draft.id),run('2025-01-02',74),run('2025-01-06',600))
   const start = weekStart('2025-01-02')

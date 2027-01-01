@@ -4,6 +4,8 @@ LiftFolio is a React and TypeScript workout tracker for iPhone and Mac. Sign in,
 
 ## Finding your way around
 
+New accounts start with Bench press (Chest), Squats (Legs), Chin-ups (Back), Sit-ups (Abs), Curls (Biceps), Cable pushdowns (Triceps) and Overhead press (Shoulders). Chin-ups and Sit-ups track reps. The other five track weight and reps. You can change measurements in Exercises. Cardio has its own activity list. Existing accounts and restored backups keep their saved exercise libraries.
+
 First setup offers a six-stop tour. Choose **Explore on my own** to skip it. Open **Settings → Help & Tutorials** for 14 optional mini tutorials grouped by task. Search across guides, quick tips and help articles. Try “warm-ups”, “4 × 25” or “backup”. The search uses the built-in help text and stays in this browser.
 
 Each guide uses three illustrated steps. **Skip** saves your place and **Got it** finishes the guide. The eight page guides leave you on the page you were learning about. The guides for Workout tools, Workout planning, Training insights, Personal goals, Body measurements and Customize Home play inside Help. **All tutorials** clears the search and shows all 14 guides. You can dismiss a suggestion and open its **Tutorial** later.

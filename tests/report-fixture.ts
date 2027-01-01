@@ -1,4 +1,5 @@
-import {createState, type makeWorkout, type makeCardio, type makeRoutine} from '../domain.js'
+import type {createState, makeWorkout, makeCardio, makeRoutine} from '../domain.js'
+import {legacyState} from './legacy-state.mjs'
 
 // The JS initializer starts these collections empty. Give the report fixtures
 // their populated types so TypeScript can check each record we add.
@@ -11,5 +12,5 @@ type ReportState = Omit<Initial, 'workouts' | 'cardio' | 'routines' | 'exercises
 }
 
 export function reportState(): ReportState {
-  return createState()
+  return legacyState()
 }

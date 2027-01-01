@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeWorkout, newDraft, newEffort} from '../domain.js'
 import {groupFrequency} from '../src/groupFrequency.ts'
+import {legacyState} from './legacy-state.mjs'
 
 const end = '2026-03-12', start = '2026-03-09'
-const bench = 'bench-press', legs = 'leg-press'
+const bench = 'bench-press', legs = 'squats'
 const exercise = (log,id)=>log.exercises.find(item=>item.id===id)
 const group = (log,id)=>groupFrequency(log,start,end).find(row=>row.id===id)
 
@@ -45,14 +46,14 @@ test('group days, workouts and sets count distinct visits, matching sets and cur
 })
 
 test('only completed strength sets count, including archived lifts within the selected period',()=>{
-  const log = createState()
+  const log = legacyState()
   log.draft = newDraft([bench])
   log.draft.entries[0].efforts[0].values = {weight:'50',reps:'5'}
   log.routines.push({name:'Push',exerciseIds:[bench],schedules:[{id:'plan',start}]})
   log.cardio.push({date:start,duration:600})
   assert.deepEqual(groupFrequency(log,start,end).map(row=>row.name),['Back','Chest','Legs'])
   assert.deepEqual(group(log,'chest'),{id:'chest',name:'Chest',days:0,sessions:0,sets:0,neglected:false})
-  const mixed = train(log,start,[bench,legs],3).entries
+  const mixed = train(log,start,[bench,'leg-press'],3).entries
   mixed[0].cardio = {duration:95}
   mixed[0].efforts.push({...newEffort(),count:2,cardio:{duration:60}})
   mixed[1].efforts.push({...newEffort(),count:2,cardio:{duration:20}})

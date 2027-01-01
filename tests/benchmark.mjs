@@ -1,10 +1,11 @@
-// Run with Node, outside the timed CI checks. This file also works unchanged
+// Run with Node, outside the timed CI checks. Copy this file and legacy-state.mjs
 // beside the Phase 7.1 sources, with --phase-7-1 for the old detail screen.
 import assert from 'node:assert/strict'
 import {performance} from 'node:perf_hooks'
 import {
-  createState, exportBackup, importBackup, makeCardio, makeWorkout, newDraft, newEffort,
+  exportBackup, importBackup, makeCardio, makeWorkout, newDraft, newEffort,
 } from '../domain.js'
+import {legacyState} from './legacy-state.mjs'
 import {historyDays} from '../src/calendarData.ts'
 import {createGpsTracker} from '../src/cardioTracking.ts'
 import {exerciseInsights} from '../src/exerciseInsights.ts'
@@ -21,7 +22,7 @@ const samples = 7
 // One session a day, oldest first. Fixed-width IDs keep page boundaries
 // comparable across runs. Build the fixture before starting any clocks.
 export function trainingLog(size, grouped = true) {
-  const log = createState()
+  const log = legacyState()
   log.datasetId = id(0)
   const draft = newDraft(lifts)
   draft.name = 'Strength'

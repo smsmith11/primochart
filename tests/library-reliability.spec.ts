@@ -27,6 +27,22 @@ test.beforeEach(async ({page, request}) => {
   await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
 })
 
+test('new accounts have one starter exercise per strength group', async ({page}) => {
+  await button(page,'Exercises').click()
+  const filter = page.getByRole('combobox',{name:'Group',exact:true})
+  const exercises = page.getByRole('button',{name:/^Settings for /})
+  const starters = {
+    Chest:'Bench press', Legs:'Squats', Back:'Chin-ups', Abs:'Sit-ups',
+    Biceps:'Curls', Triceps:'Cable pushdowns', Shoulders:'Overhead press'
+  }
+  await expect(exercises).toHaveCount(Object.keys(starters).length)
+  for (const [group, name] of Object.entries(starters)) {
+    await filter.selectOption({label:group})
+    await expect(exercises).toHaveCount(1)
+    await expect(exercises).toHaveAccessibleName('Settings for '+name)
+  }
+})
+
 test('custom measurements, units and goals survive preset switches and a goal change explains the new phase', async ({page}) => {
   await button(page,'Exercises').click()
   await button(page,'New exercise').click()
@@ -45,8 +61,11 @@ test('custom measurements, units and goals survive preset switches and a goal ch
   await expect(select('Weight unit')).toHaveValue('kg')
   await expect(select('Distance unit')).toHaveValue('m')
   await expect(select('Time goal')).toHaveValue('shorter')
-  await button(editor,'Cancel').click()
-  await button(page,'Settings for Calf stretch').click()
+  await editor.getByLabel('Exercise name').fill('Plank')
+  await select('Measurements').selectOption('time')
+  await select('Time goal').selectOption('longer')
+  await button(editor,'Save exercise').click()
+  await button(page,'Settings for Plank').click()
   const goal = page.getByRole('combobox',{name:'Time goal'})
   const message = page.getByText(/starts a new tracking phase/)
   await goal.selectOption('shorter')
@@ -82,7 +101,7 @@ test('library deletion warns about lost workout notes and releases the auto date
   completed.date = '2025-01-01'
   completed.notes = 'Seat position 3'
   completed.entries[0].efforts[0].values = {weight:'60',reps:'25'}
-  const draft = newDraft(['bench-press','calf-raise'])
+  const draft = newDraft(['bench-press','squats'])
   draft.date = '2025-01-02'
   draft.entries[0].efforts[0].values = {weight:'65',reps:'25'}
   const data = exportBackup({...state,workouts:[makeWorkout(completed,state.exercises)],draft})

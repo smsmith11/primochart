@@ -1,10 +1,26 @@
 import {expect, test} from '@playwright/test'
 import {createState} from '../domain.js'
+import {legacyState} from './legacy-state.mjs'
 
 test.beforeEach(async ({page}) => {
   // Exercise the real IndexedDB adapter in isolation from any signed-in app.
   await page.route('**/recovery-check', route => route.fulfill({contentType:'text/html', body:'<!doctype html><title>Recovery</title>'}))
   await page.goto('/recovery-check')
+})
+
+test('new defaults leave empty guest logs quiet and edited libraries recoverable', async ({page}) => {
+  const result = await page.evaluate(async ({guest, current}) => {
+    const {hasLegacy} = await import('/src/account-recovery.ts')
+    const {updateState} = await import('/storage.js')
+    await updateState(() => current)
+    const newLog = await hasLegacy('owner')
+    await updateState(() => guest)
+    const oldLog = await hasLegacy('owner')
+    guest.exercises[1].name = 'Standing calf raise'
+    await updateState(() => guest)
+    return {newLog, oldLog, edited: await hasLegacy('owner')}
+  }, {guest: legacyState(), current: createState()})
+  expect(result).toEqual({newLog: false, oldLog: false, edited: true})
 })
 
 test('listing 30 snapshots reads no logs and selecting one loads just that log', async ({page}) => {

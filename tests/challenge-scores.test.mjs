@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeWorkout, newDraft, newEffort, newExercise} from '../domain.js'
 import {createScorePlanner, metricLabels, rankings, scoreChallenge, units} from '../src/challengeScores.ts'
+import {legacyState} from './legacy-state.mjs'
 
 const start = '2025-12-31', end = '2026-01-02'
 const contest = {start, end, metric:'volume', mode:'race', exercises:[], method:'sum', teams:['Blue','Gold']}
@@ -82,7 +83,7 @@ test('all saved sets count, including grouped sets and kg, but assistance only c
   lift(state,start,'bench-press',[{weight:'60',reps:'25'},4],[{weight:'55',reps:'20'}])
   lift(state,start,assisted.id,[{assistance:'30',reps:'10'},2])
   lift(state,end,press.id,[{weight:'10',reps:'10'}])
-  lift(state,end,'thoracic-rotation',[{reps:'8'}])
+  lift(state,end,'sit-ups',[{reps:'8'}])
   assert.deepEqual(scoreChallenge(state,contest,end),{total:7320.46,daily:{[start]:7100,[end]:220.46}})
   assert.deepEqual(scoreChallenge(state,{...contest,metric:'reps'},end),{total:158,daily:{[start]:140,[end]:18}})
 })
@@ -122,7 +123,7 @@ test('includes boundary dates and excludes drafts, future dates and records outs
 })
 
 test('linked cardio counts once, partial minutes combine and multiple visits on one day count once', () => {
-  const state = createState()
+  const state = legacyState()
   const workout = lift(state,start,'calf-stretch',[{time:'60'}])
   lift(state,start,'bench-press',[{weight:'50',reps:'10'}])
   const walk = (date,duration,steps,workoutId) => makeCardio({activityId:'walking',date,duration,fields:{steps},workoutId})
@@ -134,7 +135,7 @@ test('linked cardio counts once, partial minutes combine and multiple visits on 
 })
 
 test('legacy cardio mirrored on the representative entry counts once even when the effort copy is missing', () => {
-  const state = createState()
+  const state = legacyState()
   const entry = lift(state,start,'calf-stretch',[{time:'120'},2]).entries[0]
   entry.cardio = entry.efforts[0].cardio = {steps:90}
   for (const metric of ['steps','cardio']) {
@@ -155,7 +156,7 @@ test('heart rate follows Steps and scores completed zone time, sharing points on
   assert.deepEqual(Object.values(metricLabels).slice(-2),['Steps','Heart rate'])
   assert.equal(units.heartRate,'pts')
   const challenge = {...contest,metric:'heartRate',rates:[0,2,4,8]}
-  const state = createState()
+  const state = legacyState()
   const workout = lift(state,start,'calf-stretch',[{time:'60'}])
   state.cardio.push(
     zoneActivity('2025-12-30',[0,0,0,0,60]),

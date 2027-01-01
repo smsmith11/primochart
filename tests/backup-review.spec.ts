@@ -9,7 +9,7 @@ const owner = {Authorization:'Bearer owner'}
 function sample() {
   const log:any = createState()
   Object.assign(log.settings,{name:'Casey',onboarded:true,distanceUnit:'mi'})
-  log.draft = newDraft(['bench-press','calf-raise'])
+  log.draft = newDraft(['bench-press','squats'])
   log.draft.name = 'Example draft'
   log.draft.entries[0].efforts[0].values = {weight:'60',reps:'25'}
   return log

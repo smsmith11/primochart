@@ -1,4 +1,4 @@
-import { createState, exportBackup, importBackup } from '../domain.js'
+import { createState, exportBackup, guestExercises, importBackup } from '../domain.js'
 import { database, loadState, updateState } from '../storage.js'
 import { removeAccountCheckpoints } from './pendingDraft'
 import { clearChallengeNotices } from './challengeNotices'
@@ -16,8 +16,11 @@ export async function hasLegacy(uid: string): Promise<boolean> {
   if (!previous || !available(previous, uid)) return false
   const comparable = upgradeStarterGroups(previous)
   const blank = createState()
-  return ['workouts', 'cardio', 'draft', 'exercises', 'routines', 'groups', 'breaks', 'settings']
-    .some(key => JSON.stringify(comparable[key]) !== JSON.stringify(blank[key]))
+  if (['workouts', 'cardio', 'draft', 'routines', 'groups', 'breaks', 'settings']
+    .some(key => JSON.stringify(comparable[key]) !== JSON.stringify(blank[key]))) return true
+  // A change to the starter library alone must never trigger a guest import.
+  const exercises = JSON.stringify(comparable.exercises)
+  return exercises !== JSON.stringify(blank.exercises) && exercises !== JSON.stringify(guestExercises())
 }
 
 export async function loadLegacy(uid: string): Promise<Log | null> {

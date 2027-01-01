@@ -36,7 +36,7 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
   await page.getByLabel('Routine name').fill('Monday')
   await button(page,'Add exercises').click()
   await page.getByRole('checkbox',{name:/Bench press/}).check()
-  await page.getByRole('checkbox',{name:/Leg press/}).check()
+  await page.getByRole('checkbox',{name:/Squats/}).check()
   await button(page,'Add selected (2)').click()
   await button(page,'Move Bench press down').press('Enter')
   await expect(button(page,'Move Bench press up')).toBeFocused()
@@ -47,7 +47,7 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
 
   const first = page.locator('[data-order="0"]')
   const second = page.locator('[data-order="1"]')
-  await expect(first).toContainText('Leg press')
+  await expect(first).toContainText('Squats')
   await first.getByLabel('Weight (lb)',{exact:true}).fill('60')
   await first.getByLabel('Reps',{exact:true}).fill('25')
 
@@ -73,19 +73,19 @@ test('keyboard order starts the routine correctly and a workout drag keeps the s
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await expect(page.locator('[data-drop], [data-dragging]')).toHaveCount(0)
-  await expect(first).toContainText('Leg press')
+  await expect(first).toContainText('Squats')
   await dragToSecond()
   // A keyboard edit during the drag must survive both dropping and syncing.
   await first.getByLabel('Reps',{exact:true}).fill('24')
   await page.mouse.up()
   await expect(first).toContainText('Bench press')
-  await expect(second).toContainText('Leg press')
+  await expect(second).toContainText('Squats')
   await expect(second.getByLabel('Weight (lb)',{exact:true})).toHaveValue('60')
   await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('24')
   await expect(page.getByRole('status',{name:'Cloud save'})).toHaveText('Saved to account')
   await page.reload()
   await button(page,'Resume workout').click()
-  await expect(second).toContainText('Leg press')
+  await expect(second).toContainText('Squats')
   await expect(second.getByLabel('Reps',{exact:true})).toHaveValue('24')
 })
 
@@ -93,7 +93,7 @@ test('moving a workout exercise in either direction leaves an immediate weight e
   await button(page,'Start workout').click()
   await button(page,'Add exercises').click()
   await page.getByRole('checkbox',{name:/Bench press/}).check()
-  await page.getByRole('checkbox',{name:/Leg press/}).check()
+  await page.getByRole('checkbox',{name:/Squats/}).check()
   await button(page,'Add selected (2)').click()
   const bench = page.locator('.train-exercise').filter({has:button(page,'Collapse Bench press')})
   const weight = bench.getByLabel('Weight (lb)',{exact:true})
@@ -117,7 +117,7 @@ test('moving a workout exercise in either direction leaves an immediate weight e
     await page.keyboard.type(value)
     await expect(weight).toHaveValue(value)
   }
-  await expect(page.locator('.train-exercise').filter({has:button(page,'Collapse Leg press')})
+  await expect(page.locator('.train-exercise').filter({has:button(page,'Collapse Squats')})
     .getByLabel('Weight (lb)',{exact:true})).toHaveValue('')
 })
 

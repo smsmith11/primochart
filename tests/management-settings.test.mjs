@@ -8,7 +8,7 @@ function roundTrip(settings) {
 }
 
 test('library order and cardio presets survive backup alongside legacy preferences',()=>{
-  const prefs={exerciseSort:'custom',exerciseOrder:['leg-press','bench-press'],
+  const prefs={exerciseSort:'custom',exerciseOrder:['squats','bench-press'],
     cardioPresets:[{activityId:'running',environment:'Treadmill'},{activityId:'running',environment:'Outdoor'}]}
   assert.deepEqual(roundTrip(prefs),{...createState().settings,...prefs})
   assert.equal(roundTrip({exerciseSort:'alpha'}).exerciseSort,'alpha')

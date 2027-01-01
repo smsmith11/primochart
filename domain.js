@@ -141,6 +141,17 @@ export function updateExercise(exercise, changes) {
 
 const STARTER_EXERCISES = [
   ['bench-press', 'Bench press', 'Strength', 'chest', 'weight-reps'],
+  ['squats', 'Squats', 'Strength', 'legs', 'weight-reps'],
+  ['chin-ups', 'Chin-ups', 'Strength', 'back', 'reps'],
+  ['sit-ups', 'Sit-ups', 'Strength', 'abs', 'reps'],
+  ['curls', 'Curls', 'Strength', 'biceps', 'weight-reps'],
+  ['cable-pushdowns', 'Cable pushdowns', 'Strength', 'arms', 'weight-reps'],
+  ['overhead-press', 'Overhead press', 'Strength', 'shoulders', 'weight-reps']
+];
+
+// Only used to recognize an untouched guest log from before account sign-in.
+const GUEST_EXERCISES = [
+  ['bench-press', 'Bench press', 'Strength', 'chest', 'weight-reps'],
   ['calf-raise', 'Calf raise', 'Strength', 'legs', 'weight-reps'],
   ['calf-stretch', 'Calf stretch', 'Mobility', null, 'time'],
   ['dumbbell-row', 'Dumbbell row', 'Strength', 'back', 'weight-reps'],
@@ -151,15 +162,24 @@ const STARTER_EXERCISES = [
   ['thoracic-rotation', 'Thoracic rotation', 'Mobility', null, 'reps']
 ];
 
-export function createState() {
-  // Keep the original group ID stable for exercise memberships and older backups.
-  const groups = ['Abs', 'Triceps', 'Back', 'Cardio', 'Chest', 'Legs', 'Shoulders', 'Biceps']
-    .map(name => ({ id: name === 'Triceps' ? 'arms' : name.toLowerCase(), name }));
-  const exercises = STARTER_EXERCISES.map(([id, name, category, group, preset]) => ({
+/** @param {typeof GUEST_EXERCISES} rows */
+function initialExercises(rows) {
+  return rows.map(([id, name, category, group, preset]) => ({
     id, name, category, groupIds: group ? [group] : [], measures: [...PRESETS[preset].measures],
     tracking: true, unit: 'lb', distanceUnit: 'mi', timeGoal: 'longer', configurationId: id + ':initial',
     archived: false
   }));
+}
+
+export function guestExercises() {
+  return initialExercises(GUEST_EXERCISES);
+}
+
+export function createState() {
+  // Keep the original group ID stable for exercise memberships and older backups.
+  const groups = ['Abs', 'Triceps', 'Back', 'Cardio', 'Chest', 'Legs', 'Shoulders', 'Biceps']
+    .map(name => ({ id: name === 'Triceps' ? 'arms' : name.toLowerCase(), name }));
+  const exercises = initialExercises(STARTER_EXERCISES);
   return {
     version: VERSION, datasetId: newId(), settings: { weightUnit: 'lb', timeZone: 'America/Chicago' },
     groupDefaultsVersion: 2, groups, exercises, routines: [], workouts: [], cardio: [], draft: null, breaks: []

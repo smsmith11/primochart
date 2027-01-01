@@ -24,24 +24,24 @@ test('backup validation rejects malformed or duplicate order IDs but tolerates d
   const restore = exerciseOrder => importBackup(exportBackup({
     ...state, settings:{...state.settings, exerciseSort:'custom', exerciseOrder}
   }))
-  for (const order of ['bench-press', [null], ['leg-press','leg-press']]) {
+  for (const order of ['bench-press', [null], ['overhead-press','overhead-press']]) {
     assert.throws(() => restore(order))
   }
-  const restored = restore(['removed','leg-press'])
+  const restored = restore(['removed','overhead-press'])
   const rows = orderedExercises(restored.exercises, restored.settings)
-  assert.equal(rows[0].id, 'leg-press')
+  assert.equal(rows[0].id, 'overhead-press')
   assert.equal(rows.length, state.exercises.length)
 })
 
 test('reordering filtered results preserves hidden slots, routine and workout order after backup restore', () => {
   const state = createState()
-  const exercises = ['bench-press','leg-press']
+  const exercises = ['bench-press','overhead-press']
   state.draft = newDraft(exercises)
   state.routines = [makeRoutine('Press day',exercises,state)]
   const library = orderedExercises(state.exercises, state.settings)
   const arranged = library.filter(item => exercises.includes(item.id)).reverse()
   const order = visibleOrder(library, arranged)
-  const expected = ids(library).map(id => id === 'bench-press' ? 'leg-press' : id === 'leg-press' ? 'bench-press' : id)
+  const expected = ids(library).map(id => id === 'bench-press' ? 'overhead-press' : id === 'overhead-press' ? 'bench-press' : id)
   assert.deepEqual(order, expected)
   const settings = {...state.settings, exerciseSort:'custom', exerciseOrder:order}
   const saved = importBackup(exportBackup({...state, settings}))
