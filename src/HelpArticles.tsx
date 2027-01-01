@@ -141,7 +141,7 @@ export const helpArticles = [
     <p>Under <strong>Recorded sessions</strong>, choose <strong>Load older sessions</strong> to see the next 25 entries. Chart filters leave this list intact so you can still open and edit older entries.</p>
   </>),
   article('Find friends and send requests', <>
-    <p>Open <strong>Friends</strong> and create a social profile. Tap <strong>Find friends</strong>, enter the person’s exact username and choose <strong>Search</strong>, then <strong>Send request</strong>. If they don’t appear, ask them to turn on <strong>Allow friend requests</strong> under <strong>Edit profile</strong>.</p>
+    <p>Your social profile is ready when you sign in. Open <strong>Friends → Edit profile</strong> to change your name or username. Tap <strong>Find friends</strong>, enter the person’s exact username and choose <strong>Search</strong>, then <strong>Send request</strong>. If they don’t appear, ask them to turn on <strong>Allow friend requests</strong> under <strong>Edit profile</strong>.</p>
   </>),
   article('Share activity and send reactions', <>
     <p>Sharing starts off. Once a friend accepts, open <strong>Friends → Friends activity → Share activity</strong>. Choose a completed session, review its date and activity type, and decide whether to include set count and cardio minutes. Select up to four friends and tap <strong>Share with selected friends</strong>.</p>
@@ -157,10 +157,14 @@ export const helpArticles = [
     <p>Use <strong>Find friends</strong> without leaving the form. If you open <strong>Friend requests</strong>, use <strong>Back</strong> to resume your draft. Reloading or signing out clears it.</p>
     <p>As organizer, open an active round and choose <strong>Manage Challenge</strong> to change its goal or participants. Choose <strong>Rematch</strong> for new scoring rules or teams.</p>
   </>),
-  article('Check challenge notifications and lifetime stats', <>
+  article('Messages and group chats', <>
+    <p>Open <strong>Friends</strong> and tap <strong>Message</strong> beside a confirmed friend. For a group, open a challenge you’ve joined and choose <strong>Group chat</strong>. You can find both kinds under <strong>Notifications → Messages</strong>.</p>
+    <p>Chats keep the most recent 25 messages per person. Later participants can read previous messages in a challenge. Remove or block a friend to clear your direct chat. Blocking hides each other’s group messages. Leaving deletes your own messages in that round.</p>
+  </>),
+  article('Notifications and lifetime stats', <>
     <p>Check your score sync status on Home or in Challenges. If an update fails, LiftFolio retries automatically. Tap <strong>Retry scores</strong> to try again now. You don’t need to log the workout again.</p>
     <p>If you closed the app before your score synced, reopen it while the round is active or marked <strong>Finalizing</strong> in History. Keep it open and connected until your scores sync. A new session recorded after the end date won’t count, even if backdated.</p>
-    <p>Tap the bell for invitations, milestones, deadlines and results. Open an update to see the challenge. <strong>Mark all read</strong> and <strong>Mute notification dot</strong> apply to your account in this browser.</p>
+    <p>Tap the bell for new messages, friend requests, shared activities, reactions, invitations, milestones, deadlines and results. Open a row to see the update. Go to <strong>Settings → Notification settings</strong> to choose categories, in-app banners and optional browser alerts while LiftFolio is open. <strong>Mark all read</strong> and <strong>Mute notification dot</strong> apply to your account in this browser.</p>
     <p>Open <strong>Challenges → History</strong> for <strong>Lifetime challenge stats</strong>. Wins and first-place ties count only scored competitions with opponents. Cancelled rounds are excluded.</p>
   </>),
   article('Stop sharing or withdraw challenge scores', <>

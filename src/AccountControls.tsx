@@ -67,7 +67,7 @@ export function SecurityForm({action,account,done,request}:{action:Action,accoun
     <fieldset className="stack" disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     {action==='delete' && <>
       <p>This permanently deletes the sign-in for <strong>{account.email}</strong>, the online workout log, and recovery copies in this browser.</p>
-      <p>It also removes your social profile, connections, scores and any challenges you host for everyone involved.</p>
+      <p>It also removes your social profile, messages, connections, scores and any challenges you host for everyone involved.</p>
       <label className="check"><input type="checkbox" required/>I understand that this cannot be undone.</label>
     </>}
     {action==='email' && <label>New email address<input type="email" name="email" required autoComplete="email"/></label>}

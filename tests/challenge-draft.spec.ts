@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { today } from '../domain.js'
 import { offsetDay } from '../src/reportData'
-import { button, createProfile, handle, heading, nav, signIn } from './social-fixtures'
+import { button, editProfile, handle, heading, nav, signIn } from './social-fixtures'
 
 test('finding friends preserves a private challenge draft and its rematch until creation or exit', async ({
   page, browser, request, baseURL,
@@ -13,14 +13,13 @@ test('finding friends preserves a private challenge draft and its rematch until 
     const [,other] = await Promise.all([signIn(page,request,'Alex'),signIn(friend,request,'Jordan')])
     const username = handle()
     await button(nav(friend),'Friends').click()
-    await createProfile(friend,'Jordan',username)
+    await editProfile(friend,'Jordan',username)
     await button(friend,'Edit profile').click()
     await friend.getByLabel('Allow friend requests').check()
     await button(friend,'Save changes').click()
     await expect(friend.getByText(/Friends can find you by your exact username/)).toBeVisible()
 
     await button(nav(page),'Challenges').click()
-    await createProfile(page,'Alex',handle())
     await button(page,'New challenge').click()
     await page.setViewportSize({width:360,height:740})
     const main = page.getByRole('main')

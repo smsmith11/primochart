@@ -5,6 +5,7 @@ import {Avatar, SecurityForm, type AccountActions, type Action} from './AccountC
 import {Data} from './Data'
 import {download, exportLog} from './download'
 import {Help, LegalLinks, Modal} from './Help'
+import {useCommunication} from './Notifications'
 import {PageTitle} from './PageTitle'
 import {TutorialPreferences, WhatsNew} from './TutorialPreferences'
 import type {ScreenProps, Log} from './types'
@@ -66,6 +67,7 @@ function profileValues(settings:Log):Log {
 type Props=ScreenProps & {account:Account,request:AccountActions,saving:boolean,openHelp:()=>void,showWelcome:()=>void}
 export function Settings(props:Props) {
   const {state,save,account,notify,saving,request,guardNavigation}=props
+  const {preferences:openNotifications}=useCommunication()
   const settings=state.settings
   const canVibrate=typeof navigator.vibrate==='function'
   const canStayAwake=typeof navigator.wakeLock?.request==='function'
@@ -130,6 +132,7 @@ export function Settings(props:Props) {
     <section className="card"><div className="profile-row"><Avatar settings={settings}/><span><h2>{settings.name}</h2><small>{account.email}</small></span>
       <button className="button" disabled={saving} onClick={()=>signOut().catch(e=>notify(errorMessage(e)))}><LogOut/>Sign out</button></div>
       {item('preferences')}
+      <button className="list-link" aria-haspopup="dialog" onClick={openNotifications}>Notification settings<ChevronRight size={18}/></button>
       {item('reminder')}
     </section>
     <section className="card settings-tutorials">

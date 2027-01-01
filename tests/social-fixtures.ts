@@ -24,14 +24,18 @@ export async function signIn(page: Page, request: APIRequestContext, name: strin
   await button(page,'Continue').click()
   if (!showWelcome) await button(page,'Explore on my own').click()
   await expect(page.getByText('Saved to account')).toBeVisible()
-  await expect(heading(page,'Active Challenges')).toHaveCount(0)
+  if (!showWelcome) await expect(button(page,'Notifications')).toBeVisible()
   return {email,password,uid:(await account.json()).localId as string}
 }
 
-export async function createProfile(page: Page, name: string, username: string) {
-  await expect(heading(page,'Create a social profile')).toBeVisible()
-  await expect(page.getByLabel('Allow friend requests')).not.toBeChecked()
-  await page.getByLabel('Display name').fill(name)
-  await page.getByLabel('Username',{exact:true}).fill(username)
-  await button(page,'Create profile').click()
+export async function editProfile(page: Page, name: string, username: string) {
+  await button(page,'Edit profile').click()
+  const form=page.getByRole('dialog',{name:'Edit profile'})
+  await expect(form.getByLabel('Allow friend requests')).not.toBeChecked()
+  await expect(form.getByLabel('Username',{exact:true})).toHaveValue(/^lift_[a-f0-9]{12}$/)
+  await form.getByLabel('Display name').fill(name)
+  await form.getByLabel('Username',{exact:true}).fill(username)
+  await button(form,'Save changes').click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByText('@'+username,{exact:true})).toBeVisible()
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, createProfile, handle, heading, nav, signIn } from './social-fixtures'
+import { button, editProfile, handle, heading, nav, signIn } from './social-fixtures'
 
 const workoutName = 'Private lunchtime session'
 const title = 'Bench press teams'
@@ -39,13 +39,13 @@ test('opt-in friends share team scores across desktop and phone while workouts s
     const [organizer] = await Promise.all([signIn(page,request,'Alex'),signIn(phone,request,'Jordan')])
     const username = handle()
     await button(nav(page),'Friends').click()
-    await createProfile(page,'Avery',handle())
+    await editProfile(page,'Avery',handle())
     await expect(heading(page,'Friends')).toBeVisible()
     await expect(nav(phone).getByRole('button')).toHaveText(['Home','Exercises','Workout','History','Progress'])
     await button(phone,'Open shortcuts menu').click()
     await button(phone.getByRole('navigation',{name:'Shortcuts'}),'Challenges').click()
-    await createProfile(phone,'Blair',username)
     await button(phone.getByRole('main'),'Friends').click()
+    await editProfile(phone,'Blair',username)
     await expect(button(phone,'Edit profile')).toBeVisible()
 
     await test.step('Exact username search requires the recipient to opt in', async () => {

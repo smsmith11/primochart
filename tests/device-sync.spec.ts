@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {expect,test,type APIRequestContext} from '@playwright/test'
-import {button,createProfile,handle,heading,nav,signIn} from './social-fixtures'
+import {button,editProfile,handle,heading,nav,signIn} from './social-fixtures'
 import {today} from '../domain.js'
 
 test('undoing a draft edit before autosave avoids a transaction and the next edit still syncs',async({page,request})=>{
@@ -60,7 +60,7 @@ async function seedChallenges(request:APIRequestContext,uid:string, metrics=['da
 test('a saved workout survives a failed score upload and reconciles after midnight on reopening',async({page,request})=>{
   const {uid}=await signIn(page,request,'Sam')
   await button(nav(page),'Friends').click()
-  await createProfile(page,'Sam',handle())
+  await editProfile(page,'Sam',handle())
   await expect(button(page,'Edit profile')).toBeVisible()
   const end=Date.parse(today()+'T00:00:00Z')
   await seedChallenges(request,uid,['reps'],0)
@@ -120,7 +120,7 @@ test('separate phone and desktop sessions exchange a draft, one completion and t
   try {
     const {email,password,uid}=await signIn(page,request,'Sam')
     await button(nav(page),'Friends').click()
-    await createProfile(page,'Sam',handle())
+    await editProfile(page,'Sam',handle())
     await expect(button(page,'Edit profile')).toBeVisible()
     await seedChallenges(request,uid)
     await button(nav(page),'Home').click()

@@ -61,13 +61,18 @@ function watch(uid:string, receive:(value:Feed)=>void) {
         const id = d.id
         const status = d.get('status')
         const prev = people.get(id)
-        const posts=status==='friends'?{shared:d.get('shared')??[],received:d.get('received')??[]}:{}
+        // Reuse the live, owner-only contact list for both directions of each
+        // conversation. Changing status drops both messages and activity.
+        const updates=status==='friends'?{
+          shared:d.get('shared')??[],received:d.get('received')??[],
+          incoming:d.get('incoming'),outgoing:d.get('outgoing'),
+        }:{}
         if (prev && prev.person.status===status) {
-          Object.assign(prev.person,posts)
+          Object.assign(prev.person,updates)
           continue
         }
         prev?.stop()
-        const person:Contact = {uid:id,status,...posts,name:d.get('name') ?? prev?.person.name ?? 'LiftFolio user',
+        const person:Contact = {uid:id,status,...updates,name:d.get('name') ?? prev?.person.name ?? 'LiftFolio user',
           handle:status==='blocked'?'':prev?.person.handle ?? ''}
         const stop = status==='blocked'?()=>{}:onSnapshot(player(db,id),options,s=>{
           if (!fresh(s) || !s.exists()) return

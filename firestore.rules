@@ -52,6 +52,23 @@ service cloud.firestore {
     function label(text, limit) {
       return text is string && text.size() > 0 && text.size() <= limit;
     }
+    // A thread belongs to one author. Only the newest message can change,
+    // and only the oldest message can fall out of the 25-message window.
+    function validMessage(next) {
+      return next is map && next.keys().hasOnly(['latest','previous'])
+        && next.latest is map && next.latest.keys().hasOnly(['text','at'])
+        && label(next.latest.text,800) && next.latest.text.trim().size() > 0
+        && next.latest.at == request.time
+        && next.previous is list && next.previous.size() <= 24;
+    }
+    function firstMessage(next) {
+      return validMessage(next) && next.previous == [];
+    }
+    function appended(old, next) {
+      return validMessage(next) && old.latest.at < next.latest.at && next.previous ==
+        (old.previous.size() < 24 ? old.previous : old.previous.removeAll([old.previous[0]]))
+        .concat([old.latest]);
+    }
     match /socialHandles/{name} {
       allow get: if verified() && (resource.data.uid == me() ||
         (get(player(resource.data.uid)).data.discoverable && visible(resource.data.uid)));
@@ -117,13 +134,25 @@ service cloud.firestore {
               (next.size() == old.size() && reaction(old,next,0) && reaction(old,next,1)
                 && reaction(old,next,2) && reaction(old,next,3) && reaction(old,next,4)));
         }
+        // Only the caller's outgoing thread and the recipient's matching
+        // incoming thread may change. Removing the contact clears both.
+        function directMessage() {
+          let field = me() == uid ? 'outgoing' : 'incoming';
+          let mirror = me() == uid ? 'incoming' : 'outgoing';
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+            && (field in resource.data ? appended(resource.data[field],request.resource.data[field])
+              : firstMessage(request.resource.data[field]))
+            && existsAfter(player(uid)) && existsAfter(player(peer))
+            && getAfter(link(peer,uid)).data.status == 'friends'
+            && getAfter(link(peer,uid)).data[mirror] == request.resource.data[field];
+        }
         allow read: if verified() && me() == uid;
         allow create: if participant() && exists(player(uid)) && exists(player(peer))
           && (blocking() || (me() == uid && sending(peer,'sent','received'))
             || (me() == peer && sending(uid,'received','sent')));
         allow update: if participant() && (blocking() ||
           (resource.data.status == 'friends' &&
-            (exchange('shared','received',uid) || exchange('received','shared',peer))) ||
+            (exchange('shared','received',uid) || exchange('received','shared',peer) || directMessage())) ||
           (resource.data.status == (me() == uid ? 'received' : 'sent')
             && request.resource.data == {'status':'friends'}
             && getAfter(link(peer,uid)).data.status == 'friends'));
@@ -133,6 +162,7 @@ service cloud.firestore {
     }
 
     function room(id) { return /databases/$(database)/documents/socialChallenges/$(id); }
+    function chat(id, author) { return /databases/$(database)/documents/socialChallenges/$(id)/chat/$(author); }
     function roster(id) { return /databases/$(database)/documents/socialRosters/$(id); }
     function seat(id, uid) {
       let key = id + '_' + uid;
@@ -190,6 +220,23 @@ service cloud.firestore {
       allow update: if verified() && resource.data.owner == me()
         && ((request.resource.data == {'closed':true} && !existsAfter(seat(id,me())) && !existsAfter(roster(id)))
           || managing(request.resource.data));
+
+      // Get each author's thread separately so blocks work in both
+      // directions even when two people remain in the same challenge.
+      match /chat/{author} {
+        function canSend() {
+          return verified() && me() == author && existsAfter(player(author))
+            && get(seat(id,author)).data.status == 'joined' && ongoing(getAfter(room(id)).data);
+        }
+        allow get: if verified() && ongoing(get(room(id)).data)
+          && get(seat(id,me())).data.status == 'joined'
+          && get(seat(id,author)).data.status == 'joined'
+          && (author == me() || (!hidden(me(),author) && !hidden(author,me())));
+        allow create: if canSend() && firstMessage(request.resource.data);
+        allow update: if canSend() && appended(resource.data, request.resource.data);
+        allow delete: if verified() && (author == me() || get(room(id)).data.owner == me())
+          && !existsAfter(seat(id,author));
+      }
     }
 
     // A write-only reservation list caps the audience even for simultaneous invites.
@@ -240,7 +287,8 @@ service cloud.firestore {
       allow read: if verified() && (resource.data.uid == me() || audience(resource.data.room,resource.data));
       allow create: if verified() && invite(request.resource.data);
       allow update: if verified() && post(request.resource.data);
-      allow delete: if verified() && leaving(resource.data);
+      allow delete: if verified() && leaving(resource.data)
+        && !existsAfter(chat(resource.data.room,resource.data.uid));
     }
   }
 }

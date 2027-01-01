@@ -1,3 +1,7 @@
+import type {Timestamp} from 'firebase/firestore'
+
+type ChatLine = {text:string, at:Timestamp}
+export type ChatThread = {latest:ChatLine, previous:ChatLine[]}
 export type Profile = {uid:string, name:string, handle:string, discoverable:boolean}
 export type FeedPost = {
   id:string, at:number, date:string, kind:'workout'|'cardio',
@@ -6,6 +10,7 @@ export type FeedPost = {
 export type Contact = {
   uid:string, name:string, handle:string, status:'sent'|'received'|'friends'|'blocked',
   shared?:FeedPost[], received?:FeedPost[]
+  incoming?:ChatThread, outgoing?:ChatThread
 }
 export type Metric = 'volume'|'days'|'reps'|'cardio'|'steps'|'heartRate'
 export type ChallengeInput = {

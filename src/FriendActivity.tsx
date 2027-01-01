@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {Activity, BicepsFlexed, Dumbbell, HandHeart, Heart, LockKeyhole, Send, Trash2} from 'lucide-react'
 import {today} from '../domain.js'
 import {entryTotals,latestFirst,shortDate} from './reportData'
@@ -10,7 +10,7 @@ import type {Contact,FeedPost} from './socialTypes'
 import type {Log} from './types'
 import './friendActivity.css'
 
-type Props = {state:Log, uid:string, friends:Contact[]}
+type Props = {focus?:string,state:Log, uid:string, friends:Contact[]}
 type Summary = Pick<FeedPost,'kind'|'date'|'sets'|'minutes'>
 const icons={clap:HandHeart,heart:Heart,strong:BicepsFlexed}
 const reactions=Object.keys(cheers) as (keyof typeof cheers)[]
@@ -104,7 +104,10 @@ function ShareActivity({uid,state,friends,close,done}:Props & {close:()=>void,do
 type Row={person:Contact,post:FeedPost}
 export function FriendActivity(props:Props) {
   const {uid,friends}=props
-  const [outgoing,setOutgoing]=useState(false)
+  const [outgoing,setOutgoing]=useState(props.focus==='shared')
+  useEffect(()=>{
+    if (props.focus==='received' || props.focus==='shared') setOutgoing(props.focus==='shared')
+  },[props.focus])
   const [editor,setEditor]=useState(false)
   const [pending,setPending]=useState(false)
   const [problem,setProblem]=useState('')
@@ -119,7 +122,7 @@ export function FriendActivity(props:Props) {
     } catch (error) {setProblem((error as Error).message)}
     finally {setPending(false)}
   }
-  return <section className="card friend-activity" aria-label="Friends activity">
+  return <section id={props.focus==='shared'?'friends-shared':'friends-received'} className="card friend-activity" aria-label="Friends activity">
     <div className="row">
       <h2>Friends activity</h2>
       <button className="text-link" onClick={()=>setEditor(true)} aria-haspopup="dialog">

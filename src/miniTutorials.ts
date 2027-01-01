@@ -33,15 +33,15 @@ export const miniTutorials = {
   challenges:{label:'Challenges', icon:Trophy, tone:'gold', blurb:'Team play, repeat rounds and results', steps:[
     ['Choose a challenge','In New challenge, play individually or Team vs. Team. For weekly or monthly rounds, set Repeat. Each round has its own invitation.'],
     ['Choose what counts','Pick a metric and dates. For Heart rate, set points per minute for each zone. Everyone uses the same rates throughout the challenge.'],
-    ['Follow your teams','Assign friends and review the teams before inviting them. Check the bell for notifications. Open Challenges → History for lifetime stats.']
+    ['Follow your teams','Assign friends and review the teams before inviting them. Open Group chat after joining. Open Challenges → History for lifetime stats.']
   ]},
   friends:{label:'Friends', icon:Users, tone:'violet', blurb:'Requests, private sharing and reactions', steps:[
-    ['Choose how friends see you','Create an optional social profile. Turn on Allow friend requests when you want people to find your exact username.'],
-    ['Find a training partner','Enter their exact username in Find friends. Check the profile before sending a request. Use a friend’s menu to remove or block them.'],
+    ['Choose how friends see you','Your profile is ready. Edit your username in Friends and turn on Allow friend requests when you want people to find you.'],
+    ['Find a training partner','Enter their exact username in Find friends. Check the profile before sending a request. Tap Message to chat once they accept. Use their menu to remove or block them.'],
     ['Share on your terms','Choose Share activity to send a summary to selected friends. They can react. Your log stays private. Use Shared by me → Retract to remove a post.']
   ]},
   settings:{label:'Settings', icon:Settings, tone:'slate', blurb:'Preferences, backups and security', steps:[
-    ['Make LiftFolio yours','Open Profile and preferences from your avatar to choose units, appearance and your default rest time.'],
+    ['Make LiftFolio yours','Open Profile and preferences from your avatar to choose units, appearance and rest time. Notification settings controls your alerts.'],
     ['Protect your latest edits','Export a backup before restoring a log. If another device saves changes during review, recheck the counts and current draft before replacing it.'],
     ['Manage account access','If you sign in with a password, use Account security to change it or your email. On shared devices, choose Sign out beside your profile.']
   ]},

@@ -1,5 +1,5 @@
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer,
+  arrayRemove, arrayUnion, collection, doc, getDocFromServer, getDocsFromServer,
   query, runTransaction, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore'
 import {active} from './auth'
@@ -11,6 +11,7 @@ export const player = (db:Firestore, uid:string) => doc(db,'socialPlayers',uid)
 const handle = (db:Firestore, name:string) => doc(db,'socialHandles',name)
 export const contacts = (db:Firestore, uid:string) => collection(player(db,uid),'contacts')
 export const room = (db:Firestore, id:string) => doc(db,'socialChallenges',id)
+export const chatAuthor = (db:Firestore, id:string, uid:string) => doc(room(db,id),'chat',uid)
 const roster = (db:Firestore, id:string) => doc(db,'socialRosters',id)
 export const seat = (db:Firestore, id:string, uid:string) => doc(db,'socialMembers',id+'_'+uid)
 export const inbox = (db:Firestore, uid:string) => query(collection(db,'socialMembers'),where('uid','==',uid))
@@ -19,10 +20,15 @@ export function participants(db:Firestore, id:string, owner:boolean) {
   return owner ? all : query(all,where('status','==','joined'))
 }
 
-async function unseat(db:Firestore, id:string, uid:string, expected?:'joined'|'invited') {
+async function unseat(db:Firestore, actor:string, id:string, uid:string, expected?:'joined'|'invited') {
   await runTransaction(db,async tx=>{
+    active(actor)
     const ref=seat(db,id,uid)
     if (expected && (await tx.get(ref)).get('status')!==expected) throw new Error('Membership changed')
+    active(actor)
+    // Removing the author's messages in the same operation also prevents
+    // messages resurfacing if this person is invited back later.
+    tx.delete(chatAuthor(db,id,uid))
     tx.delete(ref)
     tx.update(roster(db,id),{players:arrayRemove(uid),removed:uid})
   })
@@ -103,7 +109,7 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
     },'Couldn’t create the challenge. Check your friends and dates and try again.'),
     respond: (id,action) => perform(()=>action==='join'
       ? updateDoc(seat(db,id,uid),{status:'joined',name:profile?.name})
-      : unseat(db,id,uid,action==='decline'?'invited':'joined')),
+      : unseat(db,uid,id,uid,action==='decline'?'invited':'joined')),
     edit: (id,changes) => perform(()=>updateDoc(room(db,id),{...changes,end:dayIndex(changes.end)})),
     finish: (id,status) => perform(()=>updateDoc(room(db,id),{status})),
     invite: (id,other,team) => perform(async () => {
@@ -112,7 +118,7 @@ export function socialActions(db:Firestore, uid:string, profile:Profile|null, pe
       batch.set(seat(db,id,other),invitation(id,other,team))
       await batch.commit()
     },'Couldn’t invite this friend. Check available spots and your friends list.'),
-    remove: (id,other) => perform(()=>unseat(db,id,other)),
+    remove: (id,other) => perform(()=>unseat(db,uid,id,other)),
   }
 }
 
@@ -139,12 +145,21 @@ export async function cleanupSocial(db:Firestore, uid:string) {
     active(uid)
     const id = member.get('room')
     const info = await getDocFromServer(room(db,id))
-    if (info.get('closed')) await deleteDoc(member.ref)
-    else if (info.get('owner')!==uid) await unseat(db,id,uid)
+    if (info.get('closed')) {
+      active(uid)
+      const batch = writeBatch(db)
+      batch.delete(chatAuthor(db,id,uid))
+      batch.delete(member.ref)
+      await batch.commit()
+    } else if (info.get('owner')!==uid) await unseat(db,uid,id,uid)
     else {
       const all = await getDocsFromServer(participants(db,id,true))
+      active(uid)
       const batch = writeBatch(db)
-      for (const entry of all.docs) batch.delete(entry.ref)
+      for (const entry of all.docs) {
+        batch.delete(chatAuthor(db,id,entry.get('uid')))
+        batch.delete(entry.ref)
+      }
       batch.delete(roster(db,id))
       batch.set(info.ref,{closed:true})
       await batch.commit()

@@ -225,6 +225,7 @@ export function Welcome({account,state,save}:{account: Account,state: Log,save:(
     <header><h1>Make it yours</h1><p>Choose how you’d like to track your workouts. You can change these preferences anytime.</p></header>
     <form className="access-form" onSubmit={complete}>
       <label>Display name<span className="input-icon"><UserRound size={18}/><input name="name" autoComplete="nickname" required maxLength={48} defaultValue={account.name || ''} placeholder="Your first name"/></span></label>
+      <small>Friends and Challenges use this name. You can edit your social profile in Friends. Friend requests and activity sharing start off.</small>
       <div className="pair"><label>Weight<select name="weight"><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select></label>
         <label>Distance<select name="distance"><option value="mi">Miles (mi)</option><option value="km">Kilometers (km)</option></select></label></div>
       <label>Appearance<select name="appearance"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>

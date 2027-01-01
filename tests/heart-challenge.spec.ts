@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { zoneLabels } from '../src/heartRate.js'
-import { button, createProfile, handle, heading, nav, signIn } from './social-fixtures'
+import { button, editProfile, handle, heading, nav, signIn } from './social-fixtures'
 
 const title = 'Zone challenge'
 const note = 'My private walking notes'
@@ -53,10 +53,10 @@ test('heart rate challenges share custom points across accounts and keep zone ti
       const username = handle()
       await button(page,'Open shortcuts menu').click()
       await button(page.getByRole('navigation',{name:'Shortcuts'}),'Challenges').click()
-      await createProfile(page,'Avery',handle())
       await button(main,'Friends').click()
+      await editProfile(page,'Avery',handle())
       await button(nav(friend),'Friends').click()
-      await createProfile(friend,'Blair',username)
+      await editProfile(friend,'Blair',username)
       await button(friend,'Edit profile').click()
       const profile = friend.getByRole('dialog',{name:'Edit profile'})
       await profile.getByLabel('Allow friend requests').check()

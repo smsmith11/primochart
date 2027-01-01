@@ -1,4 +1,5 @@
-import type {Challenge} from './socialTypes'
+import type {Delivery, Topic} from './notificationData'
+import type {Challenge, Contact} from './socialTypes'
 import type {rankings} from './challengeScores'
 
 export type Notice = {
@@ -64,7 +65,7 @@ export function challengeNotices(challenges:Challenge[], uid:string, day:string,
   return notices
 }
 
-type Preferences = {muted:boolean, read:string[], early?:Record<string,string>}
+export type Preferences = Delivery & {muted:boolean, read:string[], early?:Record<string,string>, sent?:string[]}
 type Local = Pick<Storage,'getItem'|'setItem'|'removeItem'>
 const storageKey=(uid:string)=>'liftfolio:challenge-notices:v1:'+encodeURIComponent(uid)
 
@@ -84,6 +85,13 @@ export function noticeStore(uid:string, storage?:Local) {
         const prefs:Preferences={muted:value.muted,read:value.read}
         if (value.early && typeof value.early==='object' && Object.values(value.early)
           .every(date=>typeof date==='string' && Number.isFinite(Date.parse(date)))) prefs.early=value.early
+        if (typeof value.banners==='boolean') prefs.banners=value.banners
+        if (typeof value.browser==='boolean') prefs.browser=value.browser
+        if (Array.isArray(value.disabled)) {
+          const types:Topic[]=['friends','activity','challenges','direct','groups']
+          prefs.disabled=types.filter(topic=>value.disabled.includes(topic))
+        }
+        if (Array.isArray(value.sent) && value.sent.every((id:unknown)=>typeof id==='string')) prefs.sent=value.sent
         return prefs
       }
     } catch { /* Ignore malformed or unavailable browser data. */ }
@@ -100,6 +108,20 @@ export function noticeStore(uid:string, storage?:Local) {
     const previous=read()
     return write({...previous,muted:muted??previous.muted,read:[...new Set([...previous.read,...seen])].slice(-2000)})
   }
+  function configure(changes:Delivery) { return write({...read(),...changes}) }
+  // Keep only outbound requests observed in this browser, so existing friends
+  // never generate a wave of acceptance alerts on sign-in.
+  function connections(people:Contact[]) {
+    const previous=read()
+    const prior=new Set(previous.sent)
+    const requests=new Set(people.filter(p=>p.status==='received').map(p=>p.uid))
+    const sent=people.filter(p=>p.status==='sent' || (p.status==='friends' && prior.has(p.uid))).map(p=>p.uid).sort()
+    const accepted=new Set(sent)
+    const kept=previous.read.filter(key=>key.startsWith('request:') ? requests.has(key.slice(8)) :
+      key.startsWith('accepted:') ? accepted.has(key.slice(9)) : true)
+    if (kept.length===previous.read.length && JSON.stringify(sent)===JSON.stringify(previous.sent??[])) return
+    return write({...previous,sent,read:kept})
+  }
   // Challenges store their scheduled end date. For early finishes and
   // cancellations, start the seven-day clock when this browser learns of it.
   function rememberResults(challenges:Challenge[],day:string) {
@@ -112,5 +134,5 @@ export function noticeStore(uid:string, storage?:Local) {
     if (JSON.stringify(early)===JSON.stringify(previous.early??{})) return
     return write({...previous,early})
   }
-  return {key,read,update,rememberResults,temporary:()=>!!fallback}
+  return {key,read,update,configure,connections,rememberResults,temporary:()=>!!fallback}
 }

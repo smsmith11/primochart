@@ -22,7 +22,7 @@ Tap the four squares beside your profile on a phone to open Routines, Cardio, Ch
 
 ## Friends and Challenges
 
-Use **Challenges** in the sidebar, or open the four-square menu on your phone and tap **Challenges**. Create an optional social profile. Friend requests start off. Turn on **Allow friend requests** to let someone find your exact username. Anyone with a verified account can request a connection if they know that username. Open **Friends** to search, accept or decline requests, edit your profile, remove a friend or block someone.
+Use **Challenges** in the sidebar, or open the four-square menu on your phone and tap **Challenges**. LiftFolio automatically creates a social profile with an editable username after onboarding. Existing profiles keep their names and settings. Friend requests start off. Turn on **Allow friend requests** to let someone find your exact username. Anyone with a verified account can request a connection if they know that username. Open **Friends** to search, accept or decline requests, edit your profile, remove a friend or block someone.
 
 Choose **New challenge** and invite friends. Competition, individual accountability, a shared goal and two or three opposing teams are supported. Up to six people can participate for up to 90 days. Select training days, total reps, weight lifted, cardio minutes, steps or heart rate. Reps and weight can be filtered by exercise names. The organizer can edit the name and goal, shorten the date range, manage members, end or cancel the event and start a rematch.
 
@@ -197,9 +197,16 @@ Each friend sees your five most recent posts to them. A post is a snapshot. Use 
 
 To send a workout or routine outside the app, open its **…** menu, choose **Share workout** or **Share routine** and review the text. Weights are optional. Use the device share sheet where available, copy the text or download a text file. Once you send text outside LiftFolio, you can’t retract it from the feed controls.
 
-### Challenge updates and repeat rounds
+### Notifications and messages
 
-- The **bell** for social profiles shows in-app invitations, new participants, goal milestones, approaching deadlines and recent results. Open a row to view that challenge. **Mark all read** and **Mute notification dot** are specific to this account and browser. No system push permission is needed.
+The **Notifications** bell collects messages, friend requests and acceptances, shared activities, reactions, invitations, milestones, deadlines and results. Choose **Unread** or **Mark all read**. Under **Settings → Notification settings**, choose categories and enable the unread dot, in-app banners or optional browser alerts. Browser alerts show generic text while LiftFolio is open and require permission on a supported browser. Settings and read status are specific to your account in this browser.
+
+Use **Friends → Message** with a confirmed friend or **Group chat** inside a joined challenge. Open **Notifications → Messages** to switch conversations. Each chat keeps the latest 25 text messages per sender, up to 800 characters each. Direct messages clear when a friendship ends. Blocking hides each other’s group messages. Participants can see earlier group messages when they join. Leaving or removal deletes that participant’s messages. Group chat closes when the round ends. Messages stay separate from workout backups.
+
+Direct messages reuse the existing contacts subscription. Each active or scheduled challenge adds a listener per joined author, up to six. Deploy the tested Firestore rules first. Older sessions may need a reload to remove a participant who posted messages.
+
+### Repeat rounds
+
 - **Challenges → New challenge → Repeat** defaults to a single challenge. Choose two to four weekly or monthly rounds. Review each date range before creating them. Invitations for all rounds go out together. Friends can accept each separately, and each round has independent standings and controls.
 - **Challenges → History** shows lifetime statistics from your available completed rounds, including goals reached, wins and first-place ties. Only scored competitive rounds with opponents count for wins and ties. Cancelled rounds are excluded.
 

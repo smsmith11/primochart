@@ -6,7 +6,8 @@ import {ArrowLeft, ChartNoAxesCombined, CircleCheck, CircleHelp, Clock3, Dumbbel
 import {exportLog} from './download'
 import {useLog} from './useLog'
 import {useSocial} from './useSocial'
-import {ChallengeNotifications} from './ChallengeNotifications'
+import {Notifications, NotificationBell} from './Notifications'
+import {useProfileSetup} from './useProfileSetup'
 import {Shortcuts, shortcuts} from './Shortcuts'
 import {PageTitle, TipContext} from './PageTitle'
 import {useTutorial} from './Tutorial'
@@ -32,7 +33,6 @@ const WorkoutCardio = lazy(() => import('./Training').then(module => ({default:m
 const Reports = lazy(() => import('./Reports').then(module => ({default:module.Reports})))
 const ItemActions = lazy(() => import('./ItemActions'))
 const Friends = lazy(() => import('./Friends').then(module => ({default:module.Friends})))
-const SocialSetup = lazy(() => import('./Friends').then(module => ({default:module.SocialSetup})))
 const Challenges = lazy(() => import('./Challenges').then(module => ({default:module.Challenges})))
 
 const primary = [
@@ -66,6 +66,7 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
   const [session]=useState(()=>crypto.randomUUID())
   const {save,saving,remoteVersion,workoutVersion,resetVersion}=store
   const social=useSocial(account.uid,log,saving || !!store.failure)
+  const setup=useProfileSetup(social,log.settings.name,request.busy || request.interrupted || saving || !!store.failure)
   const guardNavigation = useRef<null | ((leave: () => void) => void)>(null)
   const position = useRef(0)
   const visits = useRef([newVisit()])
@@ -194,7 +195,7 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
     }
     return next
   }
-  return <div className="app-shell">
+  return <Notifications social={social} go={go}><div className="app-shell">
     <a className="skip-link" href="#workspace" onClick={event=>{
       // Native fragment navigation would add an entry outside our route stack.
       event.preventDefault()
@@ -212,7 +213,7 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
         <div className="toolbar-links">
           <button className="mobile-logo" {...logoProps}><Brand/></button>
           {status}
-          <ChallengeNotifications social={social} go={go}/>
+          <NotificationBell/>
           <Shortcuts tab={tab} go={selectTab}/>
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
@@ -250,8 +251,11 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
               <PageTitle>{label}</PageTitle>
               {social.error ? <section className="card stack"><p className="problem" role="alert">{social.error}</p>
                 <button className="button" onClick={social.retry}>Retry</button></section>
-              : social.loading ? <p role="status">Loading profile…</p> : <SocialSetup social={social}/>}
-            </div> : tab==='friends' ? <Friends social={social} state={log} back={back} challenges={()=>go('challenges')}/>
+              : setup.failed || request.interrupted ? <section className="card stack">
+                  <p className="problem" role="alert">Your social profile is unavailable. Your workouts are saved separately.</p>
+                  {!request.interrupted && <button className="button" onClick={setup.retry}>Retry</button>}
+                </section> : <p role="status">Loading profile…</p>}
+            </div> : tab==='friends' ? <Friends focus={id} social={social} state={log} back={back} challenges={()=>go('challenges')}/>
             : <Challenges social={social} state={log} id={id} back={back} friends={()=>go('friends')}
                 open={next=>go('challenges',next,id==='new' && !!next)} workout={()=>go('workout')} cardio={()=>go('cardio')}/> :
           tab==='help'?tutorial.page:
@@ -280,7 +284,7 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
       keepAwake={tab==='workout' && log.settings.keepAwake} notify={notify}/>
     {tutorial.overlay}
     {notice && <div className="toast" role="status"><CircleCheck size={19}/>{notice}</div>}
-  </div>
+  </div></Notifications>
 }
 
 function SyncDialog({children}:{children:ReactNode}) {

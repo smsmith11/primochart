@@ -1,7 +1,7 @@
 import {PageTitle} from './PageTitle'
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowLeft, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, Minus, Plus,
+  Activity, ArrowLeft, ChartNoAxesCombined, ChevronRight, Dumbbell, HeartPulse, MessagesSquare, Minus, Plus,
   Repeat2, RotateCcw, ShieldCheck, SlidersHorizontal, Users,
 } from 'lucide-react'
 import { today } from '../domain.js'
@@ -21,6 +21,7 @@ import { roundSchedule, type Frequency } from './challengeSeriesData'
 import { defaultRates, heartPoints, validRates, zoneLabels } from './heartRate.js'
 import type { Challenge, ChallengeInput, Member, Metric, Social } from './socialTypes'
 import type { Log } from './types'
+import {useCommunication} from './Notifications'
 import './challenges.css'
 
 type Props = Links & { state: Log, id?: string, back: () => void, friends: () => void, workout: () => void, cardio: () => void }
@@ -477,6 +478,7 @@ function LogActivity({ metric, cardio, workout }: Pick<Props, 'cardio' | 'workou
 
 function Detail(props: Props & { c: Challenge }) {
   const { c, social, open, back, workout, cardio } = props
+  const {messages}=useCommunication()
   const visit = useContext(VisitContext)
   const [page,setPage] = useState<'manage'|'rematch'|'main'>(visit?.has(draftKey) ? 'rematch' : 'main')
   const [chart,setChart] = useState(false)
@@ -510,6 +512,8 @@ function Detail(props: Props & { c: Challenge }) {
     </header>
     <section className="card stack">
       <ChallengeRules rules={c}/>
+      {joined && active(c) && <button className="button" aria-haspopup="dialog"
+        onClick={()=>messages('challenge:'+c.id)}><MessagesSquare size={18}/>Group chat</button>}
       {c.mode === 'duel' && <p>Your team · <strong>{c.teams[me.team]}</strong></p>}
       {!joined && active(c) && <>
         <Sharing invitation/>
@@ -546,7 +550,7 @@ function Detail(props: Props & { c: Challenge }) {
     {respond && <Confirm title={respond === 'leave' ? 'Leave this challenge?' : 'Decline this invitation?'}
       action={respond === 'leave' ? 'Leave challenge' : 'Decline invitation'} close={() => setRespond(undefined)}
       accept={async () => { await social.respond(c.id,respond); open() }}>
-      <p>{respond === 'leave' ? 'Your name and scores will be removed from this round for everyone. You’ll lose access to its results. Your workouts and other rounds stay saved.' :
+      <p>{respond === 'leave' ? 'Your name, scores and chat messages will be removed from this round for everyone. You’ll lose access to its results. Your workouts and other rounds stay saved.' :
         'The organizer will need to invite you again if you change your mind.'}</p>
     </Confirm>}
   </div>
