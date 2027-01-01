@@ -118,7 +118,9 @@ pnpm build
 node --test tests/site-build.mjs
 ```
 
-Playwright also runs the suite in WebKit when available. Install it with `pnpm exec playwright install webkit` for additional Safari engine coverage.
+Playwright also runs the suite in WebKit when available locally. Install it with `pnpm exec playwright install webkit` for additional Safari engine coverage. GitHub Actions requires both browsers.
+
+See the [Phase 7.8 performance comparison](PERFORMANCE.md) for matched results from the original audit release and this version. Run `pnpm benchmark` for synthetic logs and `pnpm benchmark:bundle` for compressed JavaScript sizes. Both work locally without Firebase or a preview server.
 
 Run `node --test tests/large-history.test.mjs` to profile a synthetic log with 5,000 workouts and 1,000 runs. It checks totals and how often the app scans records. Timings vary by machine. The browser suite also tests separate desktop and phone-sized sessions against the demo project, including editing the same workout, updating three challenge scores, and handling a newer draft during a backup review.
 

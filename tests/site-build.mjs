@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import { chromium } from '@playwright/test'
 
 // Serve only the compiled site at a project URL. Never contact production
@@ -33,7 +34,7 @@ test('the launch page, Apple icon, install icons and Shortcut guide ship with th
   }
 })
 
-test('the release opens at the Pages subdirectory and installs with the correct icons, scope and launch URL', async () => {
+test('the release opens at the Pages subdirectory and installs with the correct icons, scope and launch URL', async t => {
   const scripts = (await readdir(new URL('assets/', root))).filter(file => file.endsWith('.js'))
   const setup = await readFile(new URL('shortcuts/setup.html', root), 'utf8')
   assert.match(setup, /Liftfolio%20Import%20Steps\.shortcut/)
@@ -41,8 +42,10 @@ test('the release opens at the Pages subdirectory and installs with the correct 
   assert.equal(shortcut.subarray(0, 4).toString('ascii'), 'AEA1')
   const continueUrl = 'https://smsmith11.github.io/primochart/?verified=1'
   let includesContinueUrl = false
+  const sizes = new Map()
   for (const script of scripts) {
     const bundle = await readFile(new URL('assets/' + script, root), 'utf8')
+    sizes.set(new URL('assets/' + script, site).pathname, gzipSync(bundle).length)
     if (bundle.includes(continueUrl)) includesContinueUrl = true
     assert.equal(bundle.includes('demo-primochart'), false, 'Unexpected demo project in ' + script)
   }
@@ -66,6 +69,13 @@ test('the release opens at the Pages subdirectory and installs with the correct 
     })
     await page.goto(site.href)
     await page.getByRole('heading', {name: 'Welcome back'}).waitFor({timeout: 8000})
+    // Count the scripts the browser actually requested, once per URL. These
+    // are compressed file sizes, independent of connection and runner speed.
+    const initial = new Set(loaded.filter(path=>path.endsWith('.js')))
+    assert.ok(initial.size && [...initial].every(path=>sizes.has(path)), 'Account for every launch script')
+    const sum = bytes=>[...bytes].reduce((a,b)=>a+b,0)
+    const startup = sum([...initial].map(path=>sizes.get(path)))
+    t.diagnostic('JavaScript gzip bytes at sign-in '+startup+', all application assets '+sum(sizes.values()))
     assert.match(await page.title(), /LiftFolio/)
     const manifestUrl = new URL(await page.locator('[rel=manifest]').getAttribute('href'), site)
     assert.equal(manifestUrl.href, new URL('manifest.webmanifest', site).href)
