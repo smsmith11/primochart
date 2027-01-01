@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test'
 import {createState,exportBackup,makeCardio,today} from '../domain.js'
-import {button,createProfile,handle,heading,nav,signIn} from './social-fixtures'
+import {button,editProfile,handle,heading,nav,signIn} from './social-fixtures'
 
 const feed=(scope:Page)=>scope.getByRole('region',{name:'Friends activity'})
 test('sharing is deliberate, reactions sync both ways, and a member can retract without deleting cardio',async({
@@ -20,11 +20,11 @@ test('sharing is deliberate, reactions sync both ways, and a member can retract 
     await button(page,'Replace workout log').click()
     await expect(page.getByText('Workout log restored to your account.')).toBeVisible()
     await button(nav(page),'Friends').click()
-    await createProfile(page,'Sam',handle())
+    await editProfile(page,'Sam',handle())
     await button(phone,'Open shortcuts menu').click()
     await button(phone.getByRole('navigation',{name:'Shortcuts'}),'Friends').click()
     const username=handle()
-    await createProfile(phone,'Dana',username)
+    await editProfile(phone,'Dana',username)
     await button(phone,'Edit profile').click()
     await phone.getByLabel('Allow friend requests').check()
     await button(phone,'Save changes').click()
@@ -68,7 +68,12 @@ test('sharing is deliberate, reactions sync both ways, and a member can retract 
     await expect(feed(phone)).toContainText('12 min cardio')
     await expect(feed(phone)).not.toContainText('Personal notes')
     await expect(feed(phone)).not.toContainText('Private session')
+    await button(phone,'Notifications').click()
+    await phone.getByRole('dialog',{name:'Notifications'}).getByRole('button',{name:/Shared a cardio session/}).click()
     await button(feed(phone),'Keep it up!').click()
+    await button(page,'Notifications').click()
+    await page.getByRole('dialog',{name:'Notifications'}).getByRole('button',{name:/Reacted to your activity/}).click()
+    await expect(button(feed(page),'Shared by me')).toHaveAttribute('aria-pressed','true')
     await expect(feed(page)).toContainText('Dana · Keep it up!')
     await button(feed(phone),'Well done!').click()
     await expect(feed(page)).toContainText('Dana · Well done!')

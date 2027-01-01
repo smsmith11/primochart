@@ -1,8 +1,8 @@
 import {expect,test,type Page} from '@playwright/test'
-import {button,createProfile,handle,heading,nav,signIn} from './social-fixtures'
+import {button,editProfile,handle,heading,nav,signIn} from './social-fixtures'
 
-const bell=(page:Page)=>button(page,'Challenge notifications')
-const inbox=(page:Page)=>page.getByRole('dialog',{name:'Challenge notifications'})
+const bell=(page:Page)=>button(page,'Notifications')
+const inbox=(page:Page)=>page.getByRole('dialog',{name:'Notifications'})
 const title='Seven day goals'
 
 test('in-app challenge alerts stay current on desktop and phone and respect local read and mute choices',async({
@@ -13,15 +13,15 @@ test('in-app challenge alerts stay current on desktop and phone and respect loca
   try {
     const phone=await mobile.newPage()
     await Promise.all([signIn(page,request,'Alex'),signIn(phone,request,'Elena')])
-    await expect(bell(page)).toHaveCount(0)
+    await expect(bell(page)).toBeVisible()
     await button(nav(page),'Friends').click()
-    await createProfile(page,'Alex',handle())
+    await editProfile(page,'Alex',handle())
     await expect(bell(page)).toHaveAttribute('data-unread','false')
 
     const username=handle()
     await button(phone,'Open shortcuts menu').click()
     await button(phone.getByRole('navigation',{name:'Shortcuts'}),'Friends').click()
-    await createProfile(phone,'Elena',username)
+    await editProfile(phone,'Elena',username)
     await button(phone,'Edit profile').click()
     await phone.getByLabel('Allow friend requests').check()
     await button(phone,'Save changes').click()
@@ -34,8 +34,14 @@ test('in-app challenge alerts stay current on desktop and phone and respect loca
     await find.getByLabel('Find by username').fill(username)
     await button(find,'Search').click()
     await button(find,'Send request').click()
+    await expect(bell(phone)).toHaveAttribute('data-unread','true')
+    await bell(phone).click()
+    await inbox(phone).getByRole('button',{name:/Sent you a friend request/}).click()
     await button(phone,'Accept').click()
     await expect(heading(page,'Your friends (1)')).toBeVisible()
+    await bell(page).click()
+    await inbox(page).getByRole('button',{name:/Accepted your friend request/}).click()
+    await expect(bell(page)).toHaveAttribute('data-unread','false')
     await button(nav(phone),'Home').click()
     await button(nav(page),'Challenges').click()
     await button(page,'New challenge').click()
@@ -79,4 +85,46 @@ test('in-app challenge alerts stay current on desktop and phone and respect loca
     await inbox(phone).getByRole('button',{name:/Results ready/}).click()
     await expect(bell(phone)).toHaveAttribute('data-unread','false')
   } finally { await mobile.close() }
+})
+
+test('notification settings persist, prompt only on request and keep a private automatic profile',async({page,request})=>{
+  await page.addInitScript(()=>{
+    const calls:string[]=[]
+    Object.defineProperty(window,'Notification',{configurable:true,value:class {
+      static permission='default'
+      static async requestPermission(){ calls.push('permission');return this.permission='granted' }
+      constructor(_title:string,options:{body:string}) { calls.push(options.body) }
+      close(){}
+    }})
+    Object.assign(window,{alertCalls:calls})
+  })
+  const calls=()=>page.evaluate(()=>(window as any).alertCalls)
+  const options=page.getByRole('dialog',{name:'Notification settings'})
+  await signIn(page,request,'Morgan')
+  await button(nav(page),'Friends').click()
+  const profile=page.getByRole('region',{name:'Your social profile'})
+  await expect(profile).toContainText('Morgan')
+  await expect(profile).toContainText('Friend requests are off')
+  const handle=await profile.getByText(/^@lift_/).innerText()
+  await button(page,'Profile and settings').click()
+  await button(page,'Notification settings').click()
+  await options.getByLabel('Direct messages').uncheck()
+  await options.getByLabel('In-app banners').check()
+  expect(await calls()).toEqual([])
+  await options.getByLabel('Browser alerts').check()
+  expect(await calls()).toEqual(['permission','Browser alerts are on while LiftFolio is open.'])
+  await options.getByLabel('Browser alerts').uncheck()
+  await button(options,'Done').click()
+  await page.reload()
+  await bell(page).click()
+  await button(inbox(page),'Notification settings').click()
+  await expect(options.getByLabel('Direct messages')).not.toBeChecked()
+  await expect(options.getByLabel('Challenge group chats')).toBeChecked()
+  await expect(options.getByLabel('In-app banners')).toBeChecked()
+  await expect(options.getByLabel('Browser alerts')).not.toBeChecked()
+  expect(await calls()).toEqual([])
+  await button(options,'Done').click()
+  await button(inbox(page),'Close').click()
+  await button(nav(page),'Friends').click()
+  await expect(profile).toContainText(handle)
 })

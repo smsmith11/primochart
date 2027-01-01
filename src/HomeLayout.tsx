@@ -63,7 +63,7 @@ export default function HomeLayout({state, save, close}: Props) {
           </div>
         })}
       </fieldset>
-      <small>Records and favorites appear when you have them. Active challenges appear with a social profile.</small>
+      <small>Records and favorites appear when you have them. Active challenges include invitations.</small>
       {changedElsewhere && <div role="alert">
         <p>Your Home layout changed on another device. Load that layout before making more changes.</p>
         <button className="text-link" onClick={() => {

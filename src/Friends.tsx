@@ -1,10 +1,11 @@
 import {PageTitle} from './PageTitle'
-import { useId, useState, type FormEvent } from 'react'
-import { ArrowLeft, Ellipsis, LockKeyhole, Search, Trophy, UserRound, UserRoundPlus, Users } from 'lucide-react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { ArrowLeft, Ellipsis, LockKeyhole, Search, Trophy, UserRound, UserRoundPlus, MessageCircle } from 'lucide-react'
 import { Confirm, Sheet } from './TrainingControls'
 import type { Contact, Profile, Social } from './socialTypes'
 import type { Log } from './types'
 import { FriendActivity } from './FriendActivity'
+import {useCommunication} from './Notifications'
 import './friends.css'
 
 const usernameHint = 'Use 3–20 lowercase letters, numbers or underscores.'
@@ -20,7 +21,7 @@ function Identity({person}:{person:Pick<Profile,'name'|'handle'>}) {
   </div>
 }
 
-function ProfileForm({social,close}:{social:Social,close?:()=>void}) {
+function ProfileForm({social,close}:{social:Social,close:()=>void}) {
   const hint = useId()
   const [initial] = useState(social.profile)
   const [name,setName] = useState(initial?.name ?? '')
@@ -39,7 +40,7 @@ function ProfileForm({social,close}:{social:Social,close?:()=>void}) {
     setError('')
     try {
       await social.saveProfile({name:name.trim(), handle:username(handle), discoverable:allow})
-      close?.()
+      close()
     } catch (problem) { setError(message(problem)) }
     finally { setSaving(false) }
   }
@@ -61,19 +62,11 @@ function ProfileForm({social,close}:{social:Social,close?:()=>void}) {
     {changed && !saving && <p className="problem" role="alert">Your profile changed elsewhere. Reopen the editor to see the latest version.</p>}
     {error && <p className="problem" role="alert">{error}</p>}
     <div className="actions">
-      <button className="button primary" disabled={saving || changed}>{saving?'Saving…':initial?'Save changes':'Create profile'}</button>
-      {close && <button type="button" className="button" disabled={saving} onClick={close}>Cancel</button>}
+      <button className="button primary" disabled={saving || changed}>{saving?'Saving…':'Save changes'}</button>
+      <button type="button" className="button" disabled={saving} onClick={close}>Cancel</button>
     </div>
   </form>
-  return close ? <Sheet title="Edit profile" close={()=>{if (!saving) close()}}>{form}</Sheet> : form
-}
-
-export function SocialSetup({social}:{social:Social}) {
-  return <section className="card stack friend-setup">
-    <h2><Users aria-hidden="true"/>Create a social profile</h2>
-    <p className="muted">Choose how friends will recognize you in LiftFolio. You can keep tracking workouts without a social profile.</p>
-    <ProfileForm social={social}/>
-  </section>
+  return <Sheet title="Edit profile" close={()=>{if (!saving) close()}}>{form}</Sheet>
 }
 
 const statusText = {
@@ -139,7 +132,11 @@ const confirmations = {
 type Confirmation = keyof typeof confirmations
 type Panel = 'find'|'edit'|{person:Contact,action:'manage'|Confirmation}
 
-export function Friends({social,state,back,challenges}:{social:Social,state:Log,back:()=>void,challenges:()=>void}) {
+export function Friends({social,state,back,challenges,focus}:{focus?:string,social:Social,state:Log,back:()=>void,challenges:()=>void}) {
+  const {messages}=useCommunication()
+  useEffect(()=>{
+    if (focus) document.getElementById('friends-'+focus)?.scrollIntoView({block:'start'})
+  },[focus])
   const [panel,setPanel] = useState<Panel|null>(null)
   const [pending,setPending] = useState('')
   const [error,setError] = useState('')
@@ -171,6 +168,8 @@ export function Friends({social,state,back,challenges}:{social:Social,state:Log,
           onClick={()=>setPanel({person,action:'cancel'})}>Cancel request</button>}
         {person.status==='blocked' && <button className="button" disabled={!!pending}
           onClick={()=>update(person,'unblock')}>{pending===person.uid?'Unblocking…':'Unblock'}</button>}
+        {person.status==='friends' && <button className="button" aria-label={'Message '+person.name}
+          aria-haspopup="dialog" onClick={()=>messages('direct:'+person.uid)}><MessageCircle size={17}/>Message</button>}
         {(person.status==='friends'||person.status==='received') && <button className="icon-button"
           aria-label={'Manage '+person.name} aria-haspopup="dialog" disabled={!!pending}
           onClick={()=>setPanel({person,action:'manage'})}><Ellipsis aria-hidden="true"/></button>}
@@ -198,9 +197,9 @@ export function Friends({social,state,back,challenges}:{social:Social,state:Log,
         'Friend requests are off. You can still send requests.'}</p>
     </section>}
     {error && <p className="problem" role="alert">{error}</p>}
-    {received.length>0 && <section className="card"><h2>Friend requests ({received.length})</h2>{list(received)}</section>}
-    {friends.length>0 && <FriendActivity key={social.uid} uid={social.uid} friends={friends} state={state}/>}
-    <section className="card">
+    {received.length>0 && <section id="friends-requests" className="card"><h2>Friend requests ({received.length})</h2>{list(received)}</section>}
+    {friends.length>0 && <FriendActivity key={social.uid} focus={focus} uid={social.uid} friends={friends} state={state}/>}
+    <section id="friends-list" className="card">
       <h2>Your friends ({friends.length})</h2>
       {friends.length ? list(friends) : <p className="muted">Find a friend by username to invite them to a challenge once they accept.</p>}
     </section>
@@ -225,7 +224,7 @@ export function Friends({social,state,back,challenges}:{social:Social,state:Log,
       <Identity person={selection.person}/>
       <p>{confirm.detail}</p>
       {(selection.action==='block'||selection.action==='remove') &&
-        <p className="muted">This clears activity posts and reactions between you. You can still see each other’s scores in shared challenges, including in History. Use Leave challenge to withdraw your scores from rounds you joined by invitation. Organizers can’t withdraw their scores separately.</p>}
+        <p className="muted">This clears direct messages, activity posts and reactions between you. Blocking also hides each other’s messages in shared challenges. You can still see each other’s scores in shared challenges, including in History. Use Leave challenge to withdraw your scores from rounds you joined by invitation. Organizers can’t withdraw their scores separately.</p>}
     </Confirm>}
   </div>
 }

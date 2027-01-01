@@ -1,0 +1,36 @@
+.toolbar-links .notification-bell{position:relative;flex:none}
+.toolbar-links .notification-bell svg{width:21px;height:21px}
+.notification-bell:is(:hover,[aria-expanded=true]){background:var(--tint)}
+.notification-bell[data-unread=true]::after{
+  content:'';position:absolute;top:8px;right:8px;border-radius:50%;background:var(--action);
+  width:9px;height:9px;box-shadow:0 0 0 2px var(--panel)
+}
+.toolbar-links:has(.workout-focus-exit)>.notification-bell{display:none}
+.notification-inbox .row{flex-wrap:wrap}
+.notification-inbox .check,.notification-inbox .text-link{min-height:44px}
+.notice-list{margin-top:-10px}
+.notice-list .list-link{font-size:.89rem;padding-block:13px}
+.notice-list .list-link>span{flex:1;display:grid;gap:2px;min-width:0}
+.notice-list .list-link>span>span{font-weight:480}
+.notice-list .list-link>svg,.notice-list .list-link b{color:var(--brand)}
+.notice-list [data-unread=false]>svg{color:var(--muted)}
+@media(max-width:430px){
+  .toolbar-links:has(.notification-bell){gap:4px}
+  .toolbar-links:has(.notification-bell) .save-status{flex-direction:column;gap:1px;font-size:.7rem;line-height:1.1}
+}
+@media(max-width:360px){
+  .toolbar-links:has(.notification-bell){gap:1px}
+  .toolbar-links:has(.notification-bell) .brand{--mark-size:25px}
+  .toolbar-links:has(.notification-bell) .save-status[data-state=Interrupted] {white-space:normal;overflow-wrap:anywhere}
+}
+.notification-options .check{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.notification-options h3{margin-block:4px 8px}
+.notification-options p,.notification-options small{font-size:.87rem}
+.notification-options small{display:block}
+.notification-done{width:100%;margin-top:16px}
+.notification-tools{border-bottom:1px solid var(--border);padding-bottom:14px}
+.notification-inbox .notice-list small{color:var(--muted)}
+.notification-inbox .notice-list strong{overflow-wrap:anywhere}
+.notification-banner{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:8;display:flex;align-items:center;border:1px solid var(--field-border);background:var(--panel);border-radius:14px;box-shadow:0 6px 26px #0002}
+.notification-banner>button:first-child{display:flex;align-items:center;gap:8px;padding-inline:15px;min-height:46px;font-weight:600}
+.notification-banner svg{color:var(--brand)}

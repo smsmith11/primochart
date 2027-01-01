@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import {createState, exportBackup, makeCardio, today} from '../domain.js'
 import {offsetDay, shortDate} from '../src/reportData'
-import {button, createProfile, handle, heading, nav, signIn} from './social-fixtures'
+import {button, editProfile, handle, heading, nav, signIn} from './social-fixtures'
 
 test('repeating challenges preview each invitation and count only completed rounds in History', async({
   page,browser,request,baseURL
@@ -21,9 +21,9 @@ test('repeating challenges preview each invitation and count only completed roun
     await expect(page.getByText('Workout log restored to your account.')).toBeVisible()
     const username=handle()
     await button(nav(page),'Friends').click()
-    await createProfile(page,'Ari',handle())
+    await editProfile(page,'Ari',handle())
     await button(nav(friend),'Friends').click()
-    await createProfile(friend,'Brett',username)
+    await editProfile(friend,'Brett',username)
     await button(friend,'Edit profile').click()
     const profile=friend.getByRole('dialog',{name:'Edit profile'})
     await profile.getByLabel('Allow friend requests').check()

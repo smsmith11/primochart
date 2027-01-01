@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
   doc, collection, setDoc, getDoc, getDocs, deleteDoc, writeBatch, query, where, arrayUnion, arrayRemove,
+  serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import { createState } from '../domain.js'
 import { packLog } from '../src/log-parts.ts'
@@ -259,6 +260,62 @@ test('a single summary can reach four selected friends atomically', async () => 
   await assertSucceeds(batch.commit())
 })
 
+const message = (text, previous = []) => ({ latest: { text, at: serverTimestamp() }, previous })
+
+function sendPair(db, from, to, outgoing, incoming = outgoing, extra = {}) {
+  const batch = writeBatch(db)
+  batch.update(contactRef(db, from, to), { outgoing, ...extra })
+  batch.update(contactRef(db, to, from), { incoming })
+  return batch.commit()
+}
+
+test('only confirmed friends can append their own messages to matching private threads', async () => {
+  const a = playerId(), b = playerId()
+  const sender = await createPlayer(a), recipient = await createPlayer(b)
+  const outsider = await createPlayer(playerId())
+  const first = message('Hello!')
+  await assertSucceeds(setPair(sender, a, b, 'sent', 'received'))
+  await assertFails(sendPair(sender, a, b, first))
+  await assertSucceeds(setPair(recipient, b, a, 'friends', 'friends'))
+  for (const db of [recipient, outsider, signedIn(a, false), env.unauthenticatedContext().firestore()]) {
+    await assertFails(sendPair(db, a, b, first))
+  }
+  await assertFails(setDoc(contactRef(sender, a, b), { outgoing:first }, { merge:true }))
+  await assertFails(sendPair(sender, a, b, first, message('Other text')))
+  await assertFails(sendPair(sender, a, b, first, first, { shared:[] }))
+  for (const invalid of [
+    message(''), message(' \n\t '), message('x'.repeat(801)), message(42),
+    { ...first, author:b }, { ...first, latest:{...first.latest, name:b} },
+    { ...first, latest:{text:'Late', at:Timestamp.fromMillis(123)} },
+    message('Injected history', [{text:'Old',at:Timestamp.fromMillis(123)}]),
+  ]) await assertFails(sendPair(sender, a, b, invalid))
+
+  await assertSucceeds(sendPair(sender, a, b, first))
+  const own = contactRef(sender, a, b), peer = contactRef(recipient, b, a)
+  const sent = (await getDoc(own)).get('outgoing')
+  assert.equal(sent.latest.text, 'Hello!')
+  assert.ok(sent.latest.at instanceof Timestamp)
+  assert.deepEqual((await getDoc(peer)).get('incoming'), sent)
+  await assertFails(getDoc(contactRef(sender, b, a)))
+  await assertFails(getDoc(contactRef(outsider, a, b)))
+  await assertFails(getDoc(contactRef(signedIn(a, false), a, b)))
+  await assertFails(sendPair(sender, a, b, message('Replaced history')))
+  await assertFails(sendPair(sender, a, b, message('Edited history', [{...sent.latest,text:'Edited'}])))
+  await assertSucceeds(sendPair(recipient, b, a, message('See you at the gym')))
+  await assertSucceeds(sendPair(sender, a, b, message('Great!', [sent.latest])))
+  assert.equal((await getDoc(own)).get('incoming.latest.text'), 'See you at the gym')
+  assert.deepEqual((await getDoc(peer)).get('incoming.previous'), [sent.latest])
+
+  await assertSucceeds(setPair(recipient, b, a, 'blocked', null))
+  await assertFails(sendPair(sender, a, b, first))
+  assert.deepEqual((await getDoc(peer)).data(), {status:'blocked'})
+  await assertSucceeds(deleteDoc(peer))
+  await assertSucceeds(setPair(sender, a, b, 'sent', 'received'))
+  await assertSucceeds(setPair(recipient, b, a, 'friends', 'friends'))
+  assert.deepEqual((await getDoc(own)).data(), {status:'friends'})
+  assert.deepEqual((await getDoc(peer)).data(), {status:'friends'})
+})
+
 test('either party can withdraw a request, but only the blocker can remove a block', async () => {
   const a = playerId(), b = playerId()
   const first = await createPlayer(a)
@@ -293,6 +350,7 @@ const roomId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
 const roomRef = (db, id) => doc(db, 'socialChallenges', id)
 const rosterRef = (db, id) => doc(db, 'socialRosters', id)
 const memberRef = (db, id, player) => doc(db, 'socialMembers', id + '_' + player)
+const chatRef = (db, id, author) => doc(db, 'socialChallenges', id, 'chat', author)
 const inbox = (db, player) => getDocs(query(collection(db, 'socialMembers'), where('uid', '==', player)))
 const allSeats = (db, id) => getDocs(query(collection(db, 'socialMembers'), where('room', '==', id)))
 const roster = (db, id) => getDocs(query(collection(db, 'socialMembers'),
@@ -325,10 +383,11 @@ function inviteMember(db, id, player, changes = {}) {
   return batch.commit()
 }
 
-function removeMember(db, id, player) {
+function removeMember(db, id, player, clearChat = false) {
   const batch = writeBatch(db)
   batch.update(rosterRef(db, id), { players: arrayRemove(player), removed: player })
   batch.delete(memberRef(db, id, player))
+  if (clearChat) batch.delete(chatRef(db, id, player))
   return batch.commit()
 }
 
@@ -341,6 +400,99 @@ async function invitedPair() {
   await assertSucceeds(createRoom(host, id, a, b))
   return { a, b, id, host, guest }
 }
+
+test('challenge chat is per author, joined-only, block-aware and frozen on finish', async () => {
+  const {a,b,id,host,guest} = await invitedPair()
+  const outsider = await createPlayer(playerId())
+  const own = chatRef(host, id, a), other = chatRef(guest, id, b)
+  assert.equal((await assertSucceeds(getDoc(own))).exists(), false)
+  await assertFails(setDoc(own, message('   ')))
+  await assertFails(setDoc(own, { ...message('Extra fields'), uid:b }))
+  await assertSucceeds(setDoc(own, message('x'.repeat(800))))
+  for (const db of [guest, outsider, signedIn(a, false), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(chatRef(db, id, a)))
+    await assertFails(setDoc(chatRef(db, id, b), message('Not a participant')))
+  }
+  await assertFails(getDoc(chatRef(host, id, b)))
+  await assertSucceeds(joinRoom(guest, id, b))
+  await assertSucceeds(getDoc(chatRef(guest, id, a)))
+  await assertFails(getDocs(collection(host, 'socialChallenges', id, 'chat')))
+  await assertFails(setDoc(chatRef(host, id, b), message('Impostor')))
+  await assertSucceeds(setDoc(other, message('Good luck!')))
+  await assertFails(deleteDoc(chatRef(host, id, b)))
+  await assertFails(deleteDoc(other))
+  await assertSucceeds(setPair(guest, b, a, 'blocked', null))
+  await assertFails(getDoc(chatRef(host, id, b)))
+  await assertFails(getDoc(chatRef(guest, id, a)))
+  const latest = (await getDoc(other)).get('latest')
+  await assertSucceeds(setDoc(roomRef(host, id), {status:'ended'}, {merge:true}))
+  await assertFails(getDoc(other))
+  await assertFails(setDoc(other, message('After end', [latest])))
+  await assertFails(removeMember(guest, id, b))
+  await assertSucceeds(removeMember(guest, id, b, true))
+  await assertFails(getDoc(other))
+})
+
+test('chat history rolls over only the oldest message and cannot survive removal and rejoin', async () => {
+  const {a,b,id,host,guest} = await invitedPair()
+  await assertSucceeds(joinRoom(guest, id, b))
+  const own = chatRef(guest, id, b)
+  let history = []
+  for (let i = 0; i < 25; i++) {
+    await assertSucceeds(setDoc(own, message('Message ' + i, history)))
+    history.push((await getDoc(own)).get('latest'))
+  }
+  await assertFails(setDoc(own, message('Too many', history)))
+  await assertFails(setDoc(own, message('Dropped newest', history.slice(0, 24))))
+  await assertFails(setDoc(own, message('Reordered', history.slice(1).reverse())))
+  await assertSucceeds(setDoc(own, message('Newest', history.slice(1))))
+  assert.deepEqual((await getDoc(chatRef(host, id, b))).get('previous'), history.slice(1))
+  await assertFails(removeMember(host, id, b))
+  await assertSucceeds(removeMember(host, id, b, true))
+  await assertFails(getDoc(chatRef(guest, id, a)))
+  await assertFails(setDoc(own, message('Removed')))
+  await assertSucceeds(inviteMember(host, id, b))
+  await assertSucceeds(joinRoom(guest, id, b))
+  assert.equal((await getDoc(own)).exists(), false)
+  await assertSucceeds(removeMember(guest, id, b, true))
+})
+
+test('a six-person challenge and every chat can be retired atomically after host profile removal', async () => {
+  const a = playerId(), id = roomId()
+  const host = await createPlayer(a)
+  const guests = new Map()
+  for (let i=0; i<5; i++) {
+    const b = playerId(), guest = await createPlayer(b)
+    await assertSucceeds(setPair(host, a, b, 'sent', 'received'))
+    await assertSucceeds(setPair(guest, b, a, 'friends', 'friends'))
+    guests.set(b, guest)
+  }
+  await assertSucceeds(createRoom(host, id, a, [...guests.keys()]))
+  for (const [b, guest] of guests) {
+    await assertSucceeds(joinRoom(guest, id, b))
+    await assertSucceeds(setDoc(chatRef(guest, id, b), message('Ready to train')))
+  }
+  await assertSucceeds(setDoc(chatRef(host, id, a), message('Welcome')))
+  const retire = writeBatch(host)
+  retire.delete(playerRef(host, a))
+  retire.delete(handleRef(host, a))
+  await assertSucceeds(retire.commit())
+  const prior = (await getDoc(chatRef(host, id, a))).get('latest')
+  await assertFails(setDoc(chatRef(host, id, a), message('No profile', [prior])))
+  await assertFails(sendPair(host, a, [...guests.keys()][0], message('No profile')))
+  const cleanup = writeBatch(host)
+  for (const participant of [a, ...guests.keys()]) {
+    cleanup.delete(memberRef(host, id, participant))
+    cleanup.delete(chatRef(host, id, participant))
+  }
+  cleanup.delete(rosterRef(host, id))
+  cleanup.set(roomRef(host, id), {closed:true})
+  await assertSucceeds(cleanup.commit())
+  for (const [b, guest] of guests) {
+    await assertFails(getDoc(chatRef(guest, id, b)))
+    assert.equal((await inbox(guest, b)).size, 0)
+  }
+})
 
 test('creating a challenge requires a matching host, a valid goal and invitations only to friends', async () => {
   const a = playerId(), b = playerId(), id = roomId()

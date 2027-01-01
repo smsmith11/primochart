@@ -13,13 +13,13 @@ export const topics = [
   { tab:'progress', icon:ChartNoAxesCombined, title:'Goals and records', target:'.weekly-goals',
     copy:'The rings follow your selected week. Check your personal records, set a longer goal or open Training insights to compare months.' },
   { tab:'challenges', icon:Trophy, title:'Challenges', target:'.challenges > .card, .friend-setup',
-    copy:'Create an optional social profile and add friends to invite them to a challenge. Play once or repeat weekly or monthly. Check the bell for updates.' },
+    copy:'Invite friends to a challenge and chat with everyone who joins. Play once or repeat weekly or monthly. Check the bell for updates.' },
   { tab:'routines', icon:FolderClosed, title:'Saved routines', target:'.training > .card',
     copy:'Add targets and group exercises into supersets. Choose Schedule routine to put a training day on your calendar.' },
   { tab:'cardio', icon:Activity, title:'Cardio', target:'.training > .card',
     copy:'Save a preset to start your usual activity faster. Use Heart rate zones to import Apple Health readings for a session.' },
   { tab:'friends', icon:Users, title:'Friends', target:'.friends-page > section:not(.friend-profile), .friend-setup',
-    copy:'Find a friend by exact username. Share activity sends a summary only to the friends you choose. Your workout log stays private.' },
+    copy:'Find a friend by exact username and tap Message once they accept. Share activity sends a summary only to the friends you choose. Your workout log stays private.' },
   { tab:'workout', icon:Plus, title:'Workout shortcuts', target:'.training > .card, .training-hero',
     copy:'Once you open a workout, tap the Rest time at the top to change the countdown. The LiftFolio logo takes you Home while your timers keep running.' }
 ] as const
