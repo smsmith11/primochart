@@ -99,7 +99,7 @@ test('repeating challenges preview each invitation and count only completed roun
       await expect(friend.getByRole('progressbar',{name:'Ari progress'})).toHaveAttribute('value','1')
       await button(friend,'Leave challenge').click()
       const leave=friend.getByRole('dialog',{name:'Leave this challenge?'})
-      await expect(leave).toContainText('Your name and scores will be removed from this round for everyone')
+      await expect(leave).toContainText('Your name, scores and chat messages will be removed from this round for everyone')
       await expect(leave).toContainText('Your workouts and other rounds stay saved')
       await button(leave,'Leave challenge').click()
       await expect(stats.locator('dd')).toHaveText(['1','1','0','0'])
