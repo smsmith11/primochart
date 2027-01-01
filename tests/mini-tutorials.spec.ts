@@ -69,6 +69,12 @@ test('six sample guides stay in Help when skipped, resumed, completed and replay
     await checkStep(page,name,2)
     await page.setViewportSize(index % 2 ? desktop : phone)
     await checkStep(page,name,2)
+    if (index===0) {
+      for (const label of ['Skip tutorial','Next']) {
+        const bounds=await button(guide,label).boundingBox()
+        expect(Math.min(bounds!.width,bounds!.height)).toBeGreaterThanOrEqual(44)
+      }
+    }
     await button(guide,'Skip tutorial').click()
     await expect(directory).toBeVisible()
     await expect(count).toHaveAttribute('aria-valuenow',String(index))
@@ -96,7 +102,7 @@ test('dismiss and skip preserve the library filter, and an unfinished lesson res
   await button(nav(page),'Exercises').click()
   await button(page,'Dismiss tutorial suggestion').click()
   await button(page,'Favorites').click()
-  await button(page,'Guide Exercises tutorial').click()
+  await button(page,'Start Exercises tutorial').click()
   await checkStep(page,'Exercises',1)
   await page.keyboard.press('ArrowRight')
   const second = await checkStep(page,'Exercises',2)
@@ -133,7 +139,7 @@ test('an in-page guide preserves a running workout, paused rest and the selected
   await button(nav(page),'Progress').click()
   await expect(heading(page,'Progress')).toBeVisible()
   await expect(button(page,'Show me')).toHaveCount(0)
-  await button(page,'Guide Progress tutorial').click()
+  await button(page,'Start Progress tutorial').click()
   const guide = await checkStep(page,'Progress',1)
   await button(guide,'Next').click()
   await checkStep(page,'Progress',2)

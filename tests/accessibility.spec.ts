@@ -38,6 +38,7 @@ test('Skip to content keeps the current screen, filters and Back history on desk
   const depth=await page.evaluate(()=>history.length)
   for (const width of [1280,390]) {
     await page.setViewportSize({width,height:740})
+    await button(nav(page),'Exercises').click()
     const skip=page.getByRole('link',{name:'Skip to content'})
     await skip.focus()
     await expect(skip).toBeInViewport()

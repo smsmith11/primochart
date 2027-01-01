@@ -1,12 +1,13 @@
 import {expect,test} from '@playwright/test'
 import {button,heading,nav,signIn} from './social-fixtures'
-import {createState,exportBackup,makeWorkout,newDraft} from '../domain.js'
+import {exportBackup,makeWorkout,newDraft} from '../domain.js'
+import {reportState} from './report-fixture'
 import {offsetDay} from '../src/reportData'
 
 test('search older sessions on a phone and inspect the full chart on desktop',async({page,request})=>{
   await page.setViewportSize({width:390,height:844})
   await signIn(page,request,'Sam')
-  const state = createState()
+  const state = reportState()
   for (let index=0;index<120;index++) {
     const draft = newDraft(['bench-press'])
     draft.date = offsetDay('2025-01-01',index)
@@ -40,6 +41,13 @@ test('search older sessions on a phone and inspect the full chart on desktop',as
   await expect.poll(()=>plot.evaluate(node=>node.getBoundingClientRect().width)).toBeLessThanOrEqual(390)
   await expect.poll(()=>plot.locator('circle').count()).toBeLessThan(20)
   await expect(chart.locator('.report-point-grid')).toContainText('120 reps')
+  await expect(canvas).toHaveAccessibleDescription(/left and right arrows.*Plotted workouts/)
+  await canvas.press('Home')
+  await expect(chart.getByRole('status')).toContainText('Workout 1 of 120, Jan 1, 2025')
+  await canvas.press('ArrowRight')
+  await expect(chart.getByRole('status')).toContainText('Workout 2 of 120, Jan 2, 2025')
+  await canvas.press('End')
+  await expect(button(chart,'Next data point')).toBeDisabled()
   await button(chart,'Previous data point').click()
   await expect(button(chart,'Next data point')).toBeEnabled()
   await expect(chart.locator('.report-point-grid')).toContainText('119 reps')

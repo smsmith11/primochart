@@ -153,12 +153,14 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
     if(history.state?.session===session && history.state.depth)history.back()
     else go('home')
   }
-  function home() {
-    if (tab!=='home') return go('home')
+  function scrollToTop() {
     const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({top:0,behavior:reduce?'instant':'smooth'})
     content.current?.focus({preventScroll:true})
   }
+  const home=()=>tab==='home' ? scrollToTop() : go('home')
+  // Re-selecting a top-level screen should keep its filters, form and history.
+  const selectTab=(key:Tab)=>key===tab && !id ? scrollToTop() : go(key)
   const logoProps={onClick:home,'aria-label':tab==='home'?'LiftFolio, scroll Home to the top':'LiftFolio, go to Home'}
   const tutorial=useTutorial({uid:account.uid,tab,go,back,home,firstSetup,hasDraft:!!log.draft,
     homeCalendar:log.settings.homeLayout?.includes('calendar') ?? true})
@@ -173,8 +175,11 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
   }
   const props={tab,id,state:log,save,saveDeletion,manage,notify,go,back,guardNavigation,onLogRestored:()=>setDeletion(undefined)}
   const nav=([key,label,Icon]:typeof primary[number] | typeof other[number])=>
-    <button className={'nav-item nav-'+key} key={key} aria-current={tab===key?'page':undefined} onClick={()=>go(key)}>
-      <span><Icon size={21}/></span>{label}
+    <button className={'nav-item nav-'+key} key={key} aria-current={tab===key?'page':undefined}
+      aria-description={key===tab && !id ? 'Scroll to the top' : key==='workout' ?
+        (log.draft ? 'Resume your workout' : 'Start a workout') : undefined}
+      onClick={()=>selectTab(key)}>
+      <span><Icon size={21} aria-hidden="true"/></span>{label}
     </button>
   const draft=log.draft
   useEffect(()=>setEditingRest(false),[tab,id,draft?.id,log.datasetId])
@@ -208,7 +213,7 @@ function Workspace({account,log,store,firstSetup,request}:{account:Account,log:S
           <button className="mobile-logo" {...logoProps}><Brand/></button>
           {status}
           <ChallengeNotifications social={social} go={go}/>
-          <Shortcuts tab={tab} go={go}/>
+          <Shortcuts tab={tab} go={selectTab}/>
           <button className="profile-menu" aria-label="Profile and settings" onClick={()=>go('settings')}><Avatar settings={log.settings}/></button>
         </div>
         {draft && <WorkoutBar draft={draft} restSeconds={restSeconds}

@@ -1,4 +1,4 @@
-import {useEffect, useReducer, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useReducer, useRef, useState} from 'react'
 import {ArrowRight, CloudCheck, CloudOff, LoaderCircle, Pause, Pencil, Play} from 'lucide-react'
 import type {Log} from './types'
 import {displayedRestMs, formatTimer, workoutSeconds, type TimerAction} from './workoutTimers'
@@ -42,6 +42,7 @@ function playback(action:string) {
 export function WorkoutBar({draft,restSeconds,controlTimer,showRestActions,resume,editingRest,setEditingRest}:Props) {
   const [, tick] = useReducer(value => value + 1, 0)
   const editButton = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
   const now = Date.now()
   const running = !!draft.startedAt
   const seconds = Math.ceil(displayedRestMs(draft, restSeconds, now) / 1000)
@@ -52,9 +53,16 @@ export function WorkoutBar({draft,restSeconds,controlTimer,showRestActions,resum
   const restAction = resting ? 'Pause' : !seconds ? 'Restart' : draft.restRemainingMs != null ? 'Resume' : 'Start'
   const rest = formatTimer(seconds)
   function close() {
+    restoreFocus.current=true
     setEditingRest(false)
-    editButton.current?.focus({preventScroll:true})
   }
+  // The launcher remains inert until the modal has closed.
+  useLayoutEffect(()=>{
+    if (!editingRest && restoreFocus.current) {
+      restoreFocus.current=false
+      editButton.current?.focus({preventScroll:true})
+    }
+  },[editingRest])
 
   // A stopped clock needs no interval. Refresh just the bar on wake or tick.
   useEffect(() => {

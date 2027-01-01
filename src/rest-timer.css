@@ -105,7 +105,7 @@
 .rest-presets [aria-pressed=true],.rest-presets .button:hover {color:var(--brand);background:var(--tint)}
 .rest-editor .check {gap:9px;min-height:44px;margin:7px 0;font-size:13px}
 .rest-editor input[type=checkbox] {width:17px;height:17px}
-.rest-editor .problem {font-size:12px}
+.rest-editor .problem {font-size:13px;margin-bottom:10px}
 .rest-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:10px}
 .rest-footer button {padding:6px 9px}
 .rest-footer .text-link:not(.danger) {color:var(--muted)}

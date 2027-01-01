@@ -1,10 +1,10 @@
-import {lazy, Suspense, useRef, useState, type ReactNode, useEffect} from 'react'
+import {lazy, Suspense, useRef, useState, type ReactNode, useLayoutEffect} from 'react'
 import {CircleHelp, Copy, ExternalLink, Share, X} from 'lucide-react'
 import {diagnostics} from './diagnostics'
 
 export function Modal({title,close,children,busy=false}:{title:string,close:()=>void,children:ReactNode,busy?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const node=ref.current!
     node.showModal()
     return ()=>node.close()

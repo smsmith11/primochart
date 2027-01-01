@@ -3,6 +3,13 @@ import type {Log} from './types'
 
 export type PreviousEntry = {workout: Log, entry: Log}
 
+export function setTypeDescription(warmup: boolean, count: number) {
+  const type = warmup ? 'warm-up' : 'working'
+  const current = count > 1 ? 'All ' + count + ' matching sets are ' + type + ' sets.' : 'This is a ' + type + ' set.'
+  return current + (warmup ? ' Warm-ups count toward totals and are excluded from records.' :
+    ' Only working sets qualify for records and comparisons.')
+}
+
 // Lookup once for the selected date. Editing an older workout should never
 // suggest weights or reps from a later session.
 export function previousEntries(workouts: Log[], through: string) {

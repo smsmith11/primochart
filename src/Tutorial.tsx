@@ -35,6 +35,7 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft, ho
   const [minis, setMinis] = useState(() => readMiniProgress(prefix))
   const [completed, setCompleted] = useState<MiniTab>()
   const [quickTips, setQuickTips] = useState(false)
+  const directory = useRef<{reset:()=>void}>(null)
   const [popup, setPopup] = useState<Popup | null>(firstSetup && preferences.suggestions ? {mode:'welcome', tab:'home'} : null)
   const tip = topics.findIndex(topic => topic.tab === tab)
   const active = popup?.tab === tab
@@ -67,7 +68,10 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft, ho
   function showDirectory(quick:boolean) {
     setQuickTips(quick)
     setPopup(null)
-    go('help')
+    // A sample-only lesson stays on Help. Explicitly requesting the full
+    // directory should clear its search, while Skip and Got it preserve it.
+    if (tab==='help') directory.current?.reset()
+    else go('help')
   }
   function openHelp() { showDirectory(false) }
   function reset() {
@@ -130,10 +134,8 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft, ho
   }
   function previous() {
     if (mini) {
-      if (mini.step === 0) {
-        if (mini.tab==='help') dismiss()
-        else openHelp()
-      } else openMini(mini.guide, mini.step - 1)
+      if (mini.step === 0) openHelp()
+      else openMini(mini.guide, mini.step - 1)
       return
     }
     if (popup?.mode !== 'tour') return
@@ -161,7 +163,7 @@ export function useTutorial({ uid, tab, go, back, home, firstSetup, hasDraft, ho
       </Suspense>
     </div>,
     showTip: tip < 0 ? undefined : () => open(tip, 'tip'),
-    page: <TutorialPage progress={progress} back={back} start={step => open(step, 'tour')}
+    page: <TutorialPage ref={directory} progress={progress} back={back} start={step => open(step, 'tour')}
       quick={quickTips} toggle={() => setQuickTips(!quickTips)}
       minis={minis} openMini={openMini}
       showTopic={step => open(step, 'tip')} settings={() => go('settings')} home={home}/>,
@@ -237,7 +239,7 @@ function TutorialDialog({popup, homeCalendar, close, openTopics, start, next, pr
         {mini ? <span><Icon size={16}/>{mini.label} · {step+1} of {steps.length}</span> :
           tip ? <span><Icon size={15}/>{topic.tab[0].toUpperCase() + topic.tab.slice(1)}</span> :
           <span>Stop {step + 1} of {tour.length}</span>}
-        {mini ? <button onClick={close} aria-label="Skip tutorial">Skip</button> :
+        {mini ? <button onClick={close} aria-label="Skip tutorial" aria-description="Resume from this step later">Skip</button> :
           tip ? <button className="tutorial-close" aria-label="Close tip" onClick={close}><X size={17}/></button> :
           <button onClick={close}>Skip tour</button>}
       </div>

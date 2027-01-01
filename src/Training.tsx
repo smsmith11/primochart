@@ -1,5 +1,5 @@
 import {PageTitle} from './PageTitle'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ArrowLeftRight, Bookmark, Check, ChevronDown, ChevronUp, ClipboardCopy, Copy, Dumbbell, Plus, Trash2, Trophy, Undo2, X } from 'lucide-react'
 import {
   MEASUREMENTS, formatDuration, formatMeasurement, datedDraft, effortStarted, makeWorkout,
@@ -9,7 +9,7 @@ import type { Log, ScreenProps } from './types'
 import { activities, CardioForm, Confirm, Reorder, Sheet, moved, startDraft } from './TrainingControls'
 import { ExerciseLibrary, Picker, RoutineEditor, Routines } from './TrainingLibrary'
 import { shortDate } from './reportData'
-import { adjustedLoad, effortLabel, focusAddedRow, previousEntries, type PreviousEntry } from './setEntry'
+import { adjustedLoad, effortLabel, focusAddedRow, previousEntries, setTypeDescription, type PreviousEntry } from './setEntry'
 import {WorkoutFocus} from './WorkoutFocus'
 import { separateSets, setCount, setRows, splitLimit } from './groupedSets'
 import './groupedSets.css'
@@ -38,7 +38,11 @@ function recorded(entry: Log, exercise: Log) {
   return makeWorkout({ name: '', entries: [{ ...entry, review: false }] }, [exercise]).entries[0]
 }
 
-function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => void}) {
+function fieldError(invalid: boolean) {
+  return invalid ? {'aria-invalid': true, 'aria-describedby': 'train-problem'} : {}
+}
+
+function TimeFields({ effort, update, hasError }: {effort: Log, update: (fields: Log) => void, hasError: boolean}) {
   const value = effort.values.time?.quantity ?? effort.values.time
   const seconds = Math.max(0, Number(value || 0))
   const parts = effort.timeParts ?? (value ? [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60] : ['', '', ''])
@@ -52,25 +56,26 @@ function TimeFields({ effort, update }: {effort: Log, update: (fields: Log) => v
   }
   const invalid = parts.findIndex((part, i) => !/^\d*$/.test(part) || (i > 0 && Number(part) >= 60))
   return <div className="train-time">{['Hours', 'Minutes', 'Seconds'].map((label, i) =>
-    <label key={label}>{label}<input data-field={i === (invalid < 0 ? 2 : invalid) ? 'time' : undefined}
+    <label key={label}>{label}<input {...fieldError(hasError && i === (invalid < 0 ? 2 : invalid))}
       type="text" inputMode="numeric" maxLength={i ? 2 : 5} value={String(parts[i])} placeholder="0"
       onChange={event => edit(i, event.target.value)} /></label>)}</div>
 }
 
-type ReviewProblem = Error & { entryId?: string, effortId?: string, field?: string }
+type ReviewProblem = { message: string, entryId?: string, effortId?: string, field?: string }
 type EntryChange = { restSeconds?: number, exerciseRest?:number|null, removed?: boolean, restoredDate?: string, nextInBlock?:RoutineBlock }
 type RemovedEffort = { draftId: string, date: string, exercise: Log, effort: Log, index: number, selected: boolean }
 type EffortFocus = { action: 'remove' } | { action: 'add' | 'restore', id: string }
 
-function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress, problem,
+function ExerciseCard({ state, entry, previous, index, patch, rest, replace, remove, move, progress, problem, reportProblem,
   block,focusRequest,focusRound,extend }: {
   state: Log, entry: Log, previous?: PreviousEntry, index: number, problem?: ReviewProblem,
+  reportProblem: (problem: ReviewProblem) => void,
   block?:RoutineBlock,focusRequest?:{id:string},focusRound:(id:string)=>void,extend:()=>void,
   patch: (entry: Log, change?: EntryChange) => void,
   rest: number, replace: () => void, remove: () => void, move: (index: number) => void, progress: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
-  const [error, setError] = useState('')
+  const typeId = useId()
   const [removed, setRemoved] = useState<RemovedEffort>()
   const lastFocus=useRef<{id:string}|undefined>(undefined)
   useLayoutEffect(()=>{
@@ -89,7 +94,7 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     }
     focusedProblem.current = problem
     const row = document.getElementById('effort-' + problem.effortId)
-    row?.querySelector<HTMLInputElement>('[data-field="' + problem.field + '"]')?.focus()
+    row?.querySelector<HTMLInputElement>('input[aria-invalid=true]')?.focus()
   }, [problem, collapsed])
   const undoButton = useRef<HTMLButtonElement>(null)
   const exercise = state.exercises.find(item => item.id === entry.exerciseId)
@@ -110,7 +115,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     try { top = recorded(entry, exercise)?.selectedEffortId } catch { /* A partial row is valid while typing. */ }
   }
   function change(effort: Log, fields: Log, startRest = false) {
-    setError('')
     const efforts = entry.efforts.map(current => current.id === effort.id ?
       { ...current, done:false, ...(effort.planned && !('done' in fields) ? {planned:false}:{}), ...fields } : current)
     const roundFinished=!startRest || !block || endsRound(block,state.draft.entries,entry.exerciseId,entry.efforts.indexOf(effort))
@@ -127,9 +131,19 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
   }
   function toggle(effort: Log) {
     try {
-      if (!effort.done) recorded({ ...entry, efforts: [{...effort,done:true}], selectedEffortId: null }, exercise)
+      if (!effort.done) {
+        const checked = {...effort, done:true}
+        // An empty row is skipped at workout review. A direct check needs a field to correct.
+        if (!effortStarted(checked)) {
+          const field = exercise.measures.find(key => exercise.tracking || !loads.includes(key)) ?? exercise.measures[0]
+          reportProblem({entryId:entry.id, effortId:effort.id, field,
+            message:'Enter ' + MEASUREMENTS[field].label.toLowerCase() + ' before completing this ' + noun + '.'})
+          return
+        }
+        recorded({ ...entry, efforts: [checked], selectedEffortId: null }, exercise)
+      }
       change(effort, { done: !effort.done }, !effort.done)
-    } catch (problem) { setError((problem as Error).message) }
+    } catch (problem) { reportProblem(problem as ReviewProblem) }
   }
   // Move focus once as the rows change. Waiting until the next frame can
   // take focus from a field the user has already started editing.
@@ -165,7 +179,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     efforts.splice(index, 1, ...split)
     if (removed && removed.index > index) setRemoved({...removed, index: removed.index + split.length - 1})
     pendingFocus.current = {action: 'add', id: effort.id}
-    setError('')
     patch({...entry, efforts})
   }
   function removeEffort(effort: Log, index: number) {
@@ -174,7 +187,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     setRemoved({ draftId: state.draft.id, date: state.draft.date, exercise, effort, index, selected })
     patch({ ...entry, efforts: entry.efforts.filter(row => row.id !== effort.id),
       selectedEffortId: selected ? null : entry.selectedEffortId }, { removed: true })
-    setError('')
   }
   function restore(row: RemovedEffort) {
     // Splice only this row into the current list so later edits and selections survive.
@@ -184,7 +196,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
     patch({ ...entry, efforts, selectedEffortId: entry.selectedEffortId ?? (row.selected ? row.effort.id : null) },
       { restoredDate: row.date })
     setRemoved(undefined)
-    setError('')
   }
   // Local draft edits retain exercise identity. A new cloud copy or changed
   // measurement settings invalidate the old row, including its original units.
@@ -223,6 +234,9 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
       {entry.efforts.map((effort, i) => {
         const {start, count, label, prior, priorEnd} = rows[i]
         const group = count > 1 ? label : ''
+        const error = problem?.effortId === effort.id ? problem : undefined
+        const typeLabel = effort.warmup ? 'Warm-up' : 'Working set'
+        const typeAction = effort.warmup ? 'Mark as working set' : 'Mark as warm-up'
         const priorLabel = prior && effortLabel(prior, exercise)
         const source = start <= priorEnd ? 'Previous' : 'Last ' + noun + ' (' + priorEnd + ')'
         const row = <div className="train-effort" id={'effort-' + effort.id} role="group"
@@ -244,18 +258,18 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
           <div className="train-setline">
             <div className={'train-columns' + (threeColumns ? ' train-three-fields' : '')}>
               {exercise.measures.map(key => {
-                if (key === 'time') return <TimeFields key={key} effort={effort} update={fields => change(effort, fields)} />
+                if (key === 'time') return <TimeFields key={key} effort={effort} hasError={error?.field === key} update={fields => change(effort, fields)} />
                 const unit = unitFor(key, exercise)
                 const label = MEASUREMENTS[key].label + (unit ? ' (' + unit + ')' : '')
                 return <label key={key}>{label}
-                  <input type="text" data-field={key} inputMode={key === 'reps' ? 'numeric' : 'decimal'} maxLength={32}
+                  <input type="text" {...fieldError(error?.field === key)} inputMode={key === 'reps' ? 'numeric' : 'decimal'} maxLength={32}
                     placeholder="—"
                     value={asInput(key, effort.values[key], exercise)}
                     onChange={event => change(effort, { values: { ...effort.values, [key]: event.target.value.replace(',', '.') } })} />
                 </label>
               })}
               {hasReps &&
-                <label>Sets<input aria-label="Matching sets" data-field="count" inputMode="numeric" type="text" maxLength={5}
+                <label>Sets<input aria-label="Matching sets" {...fieldError(error?.field === 'count')} inputMode="numeric" type="text" maxLength={5}
                 onFocus={event => { if (event.currentTarget.value === '1') event.currentTarget.select() }}
                 value={effort.count ?? 1} onChange={event => change(effort, { count: event.target.value })} /></label>}
             </div>
@@ -263,13 +277,14 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
               aria-description={group ? 'Applies to all ' + count + ' matching sets' : undefined}
               onClick={() => toggle(effort)}><Check size={19} /></button>
           </div>
+          {error && <p className="train-error" id="train-problem" role="alert">{error.message}</p>}
           {(hasReps || loads.length>0) && <div className="set-actions">
             {hasReps && <button type="button" className="set-kind" data-warmup={!!effort.warmup}
-              aria-label={effort.warmup ? 'Mark as working set' : 'Mark as warm-up'}
-              aria-description={effort.warmup ? 'Warm-up sets count in totals but not records.' : 'Working set'}
+              aria-label={typeLabel+'. '+typeAction} title={typeAction} aria-describedby={typeId+'-'+i}
               onClick={()=>switchType(effort)}>
-              {effort.warmup?'Warm-up':'Working set'}<ArrowLeftRight size={14} aria-hidden="true"/>
+              {typeLabel}<ArrowLeftRight size={14} aria-hidden="true"/>
             </button>}
+            {hasReps && <span hidden id={typeId+'-'+i}>{setTypeDescription(!!effort.warmup,count)}</span>}
             {loads.map(key=><div className="load-steps" key={key}>
               {loads.length>1 && <small>{MEASUREMENTS[key].label}</small>}
               {[-step,step].map(delta=>{
@@ -296,7 +311,6 @@ function ExerciseCard({ state, entry, previous, index, patch, rest, replace, rem
         return <Fragment key={effort.id}>{removed?.index === i && undo}{row}</Fragment>
       })}
       {removed?.index === entry.efforts.length && undo}
-      {error && <p className="train-error" role="alert">{error}</p>}
       <button className="button train-add-set" onClick={addSet}><Plus size={18} />Add {noun}</button>
       <div className="train-tools">
         <details><summary>Exercise notes</summary><textarea aria-label={'Notes for ' + exercise.name} rows={2} maxLength={3000} value={entry.notes} onChange={event => patch({ ...entry, notes: event.target.value })} /></details>
@@ -430,7 +444,7 @@ export function WorkoutCardio({state, save, request, close, notify, guardNavigat
     }
     close()
   }
-  return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={requestClose}>
+  return <div className="training"><Sheet title={activity?.name || 'Add cardio'} close={requestClose} busy={saving}>
     {separate && <p role="alert" className="notice-inline">The original workout or activity changed on another device. You can save these totals as a separate cardio entry.</p>}
     {activity ? <CardioForm linked={!separate} separate={separate} item={original} activityId={activity.id} guardNavigation={guard} onBusyChange={setSaving}
       initialEnvironment={selected.environment} presets={presets} suggestedMax={state.settings.maxBpm} workoutDate={separate ? undefined : draft.date || today()}
@@ -576,7 +590,7 @@ function Workout(props: TrainingProps) {
         block={block} focusRequest={focusRequest} focusRound={id=>focusRound({id})}
         extend={()=>setEntries(addRound(block,draft.entries,state.exercises))}
         previous={previousByExercise.get(entry.exerciseId)}
-        problem={problem?.entryId === entry.id ? problem : undefined}
+        problem={problem?.entryId === entry.id ? problem : undefined} reportProblem={setProblem}
         patch={(next, change) => {
           const entries=draft.entries.map(item=>item.id===entry.id?next:item)
           if (change?.exerciseRest!==undefined) {
@@ -606,7 +620,7 @@ function Workout(props: TrainingProps) {
         <Plus size={16} />{activities.find(activity => activity.id === key)?.name}</button>)}
       {!!exerciseIds.length && <button className="button" onClick={() => select('saveRoutine')}><Copy size={17} />Save routine</button>}
     </div>
-    {problem && <p ref={reviewAlert} className="train-error" id="train-problem" role="alert" tabIndex={-1}>{problem.message}</p>}
+    {problem && !problem.field && <p ref={reviewAlert} className="train-error" role="alert" tabIndex={-1}>{problem.message}</p>}
     <div className="train-title train-finish">
       <button type="button" className="button discard-workout" disabled={busy} onClick={() => select('discard')}>
         <Trash2 aria-hidden="true" />Discard Workout

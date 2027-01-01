@@ -42,12 +42,14 @@ export function Shortcuts({tab,go}:Pick<ScreenProps,'tab'|'go'>) {
   function move(event:KeyboardEvent<HTMLDivElement>) {
     const delta:Record<string,number>={ArrowDown:2,ArrowUp:-2,ArrowLeft:-1,ArrowRight:1}
     const step=delta[event.key]
-    if (!step || event.altKey || event.metaKey || event.ctrlKey) return
+    const edge=open && (event.key==='Home' || event.key==='End')
+    if ((!step && !edge) || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
     setOpen(true)
     requestAnimationFrame(()=>{
       const tiles=panel.current?.querySelectorAll('button')
-      if (!tiles) return
+      if (!tiles?.length) return
+      if (edge) return tiles[event.key==='Home'?0:tiles.length-1].focus()
       const index=Array.from(tiles).findIndex(tile=>tile===document.activeElement)
       tiles[index<0 ? (step>0 ? 0 : tiles.length-1) : (index+step+tiles.length)%tiles.length].focus()
     })
@@ -55,6 +57,7 @@ export function Shortcuts({tab,go}:Pick<ScreenProps,'tab'|'go'>) {
   return <div className="shortcuts" ref={root} onKeyDown={move}>
     <button type="button" className="shortcuts-toggle" ref={toggle}
       aria-label={(open?'Close':'Open')+' shortcuts menu'} aria-expanded={open}
+      aria-description={open ? undefined : shortcuts.map(([,label])=>label).join(', ')}
       data-current={current} aria-controls={open?'shortcuts-panel':undefined} onClick={()=>setOpen(!open)}>
       <span><LayoutGrid size={22} aria-hidden="true"/></span>
     </button>

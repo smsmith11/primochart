@@ -1,4 +1,4 @@
-import {memo, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {ChevronLeft, ChevronRight, ChevronRight as Open} from 'lucide-react';
 import {shortDate, type Point, type Series} from './reportData';
 import {chartAxis, chartLayout} from './chartLayout';
@@ -17,14 +17,14 @@ function describe(series:Series[], i:number) {
 
 type WorkoutsProps = {series:Series[],open:(id:string)=>void};
 const pageSize = 25;
-const PlottedWorkouts = memo(function PlottedWorkouts({series,open}:WorkoutsProps) {
+const PlottedWorkouts = memo(function PlottedWorkouts({id,series,open}:WorkoutsProps & {id:string}) {
   const [expanded,setExpanded] = useState(false);
   const [page,setPage] = useState(0);
   const points = series[0].points;
   const pages = Math.ceil(points.length / pageSize);
   const current = Math.min(page,pages-1);
   const end = points.length - current * pageSize;
-  return <details onToggle={event=>setExpanded(event.currentTarget.open)}>
+  return <details id={id} onToggle={event=>setExpanded(event.currentTarget.open)}>
     <summary>Plotted workouts ({points.length})</summary>
     {expanded && <>
       {pages>1 && <label className="report-page-picker">Plotted workout range
@@ -48,6 +48,8 @@ export function ReportChart({series, bars, open}: WorkoutsProps & {bars:boolean}
   const scroll = useRef<HTMLDivElement>(null);
   const stripeId = useId();
   const clipId = useId();
+  const detailsId = useId();
+  const hintId = useId();
   const [width, setWidth] = useState(320);
   const [offset,setOffset] = useState(0);
   const [picked, pick] = useState<{id:string,index:number}>();
@@ -77,8 +79,8 @@ export function ReportChart({series, bars, open}: WorkoutsProps & {bars:boolean}
     if (!node || !total) return;
     node.scrollLeft = layout.reveal(current,node.scrollLeft);
     setOffset(node.scrollLeft);
-  },[total,current,layout]);
-  if (!total) return <p className="report-empty">No entries in this date range.</p>;
+  },[total,current,layout,picked]);
+  if (!total) return <p className="report-empty" role="status">No entries in this date range.</p>;
   const upper = 22;
   const baseline = 199;
   const height = baseline + 34;
@@ -89,19 +91,31 @@ export function ReportChart({series, bars, open}: WorkoutsProps & {bars:boolean}
   const every = Math.max(1, Math.ceil(84 / step));
   const spansYears = first[0].date.slice(0,4) !== first[total-1].date.slice(0,4);
   const changeIndex = (index:number) => pick({index,id:first[index].workoutId});
-  const summary = total <= 3 ? first.map((_,i)=>describe(series,i)).join('. ') :
-    total+' workouts from '+shortDate(first[0].date)+' to '+shortDate(first[total-1].date)+
-    '. Selected workout '+(current+1)+'. '+describe(series,current)+'. Open Plotted workouts for individual entries.';
+  function browse(event:KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const indices:Record<string,number> = {ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:total-1};
+    const index = indices[event.key];
+    if (index === undefined) return;
+    event.preventDefault();
+    changeIndex(Math.max(0,Math.min(index,total-1)));
+  }
+  const measures = series.map(item=>item.name).join(' and ');
+  const reading = (index:number) => [shortDate(first[index].date),...series.map(item=>item.points[index].formatted)].join(', ');
+  const summary = total <= 2 ? first.map((_,index)=>reading(index)).join('. ') :
+    total+' workouts. Selected workout '+(current+1)+', '+reading(current);
   return <section className="report-chart">
     <div className="report-chart-legend">
       {series.map((item,index) => <span key={item.key}><i className={index ? 'r-diamond' : 'r-circle'} />
         {item.name} {axes[index].unit && axes[index].unit !== 'reps' && '(' + axes[index].unit + ')'}
       </span>)}
     </div>
-    <div className="report-chart-canvas" ref={scroll} onScroll={event=>setOffset(event.currentTarget.scrollLeft)}>
+    {total>1 && <span hidden id={hintId}>Use left and right arrows to select a workout, or Home and End to jump to the first and last. Expand Plotted workouts for details.</span>}
+    <div className="report-chart-canvas" ref={scroll} onScroll={event=>setOffset(event.currentTarget.scrollLeft)}
+      role="group" aria-label={measures+' chart'} aria-describedby={total>1 ? hintId : undefined}
+      tabIndex={total>1 ? 0 : undefined} onKeyDown={browse}>
       <div style={{width:layout.track}}>
       <svg role="img" width={width} height={height}
-        aria-label={series.map(s => s.name).join(' and ') + ' by workout. ' + summary}>
+        aria-label={measures+' by workout. '+summary} aria-details={detailsId}>
         <defs>
           <clipPath id={clipId}><rect x={left-12} width={right-left+24} height={height}/></clipPath>
           <pattern id={stripeId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
@@ -162,20 +176,24 @@ export function ReportChart({series, bars, open}: WorkoutsProps & {bars:boolean}
     </div>
     <div className="report-inspector">
       <button className="icon-button" aria-label="Previous data point" disabled={current === 0} onClick={() => changeIndex(current-1)}><ChevronLeft /></button>
-      <button className="report-link" onClick={() => open(first[current].workoutId)}>{shortDate(first[current].date)}<Open size={15} /></button>
+      <button className="report-link" aria-label={'Open workout from '+shortDate(first[current].date)}
+        onClick={() => open(first[current].workoutId)}>{shortDate(first[current].date)}<Open size={15} /></button>
       <button className="icon-button" aria-label="Next data point" disabled={current === total-1} onClick={() => changeIndex(current+1)}><ChevronRight /></button>
     </div>
-    <div className="report-point-grid" aria-live="polite">{series.map(item => {
-      const point = item.points[current];
-      return <div className={'rp-' + point.status} key={item.key}>
-        <small>{item.name}</small><strong>{point.formatted}</strong><span>{pointNote(point)}</span>
-      </div>;
-    })}</div>
+    <div className="report-point-grid" role="status" aria-atomic="true">
+      <span className="sr-only">Workout {current+1} of {total}, {shortDate(first[current].date)}.</span>
+      {series.map(item => {
+        const point = item.points[current];
+        return <div className={'rp-' + point.status} key={item.key}>
+          <small>{item.name}</small><strong>{point.formatted}</strong><span>{pointNote(point)}</span>
+        </div>;
+      })}
+    </div>
     <div className="report-chart-legend report-trends">
       {series.every(item => item.neutral) ? <span className="rp-changed">Up or down</span> :
         <><span className="rp-improved">Improved</span><span className="rp-declined">Declined</span></>}
       <span className="rp-equal">No change</span><span className="rp-first">First or changed conditions</span>
     </div>
-    <PlottedWorkouts series={series} open={open}/>
+    <PlottedWorkouts id={detailsId} series={series} open={open}/>
   </section>;
 }

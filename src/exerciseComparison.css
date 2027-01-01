@@ -40,7 +40,12 @@
 .progress-change svg{stroke-width:2.35}
 .progress-change[data-improved=true]{color:var(--progress-good)}
 .progress-change[data-improved=false]{color:var(--progress-bad)}
-.comparison-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.comparison-data{margin-top:6px}
+.comparison-data summary{color:var(--brand);font-size:.84rem;min-height:44px}
+.comparison-data table{table-layout:fixed;width:100%;font-size:.82rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.comparison-data th{text-align:left;font-weight:600}
+.comparison-data td,.comparison-data thead th:not(:first-child){text-align:right}
+.comparison-data [aria-current]{background:var(--tint);color:var(--brand);font-weight:600}
 .exercise-comparison>.row{flex-wrap:wrap}
 .comparison-series {
   display:grid;
@@ -86,7 +91,7 @@
   cursor:crosshair;
   touch-action:pan-y;
 }
-.comparison-controls{margin-top:10px;gap:6px}
+.comparison-controls{margin-top:10px;gap:6px;flex-wrap:wrap}
 .comparison-time,.comparison-spans{display:flex;align-items:center;gap:2px}
 .comparison-time{font-size:.8125rem;font-weight:600}
 .comparison-time button{width:33px;min-height:36px;border-radius:10px;flex:none}
@@ -120,7 +125,7 @@
   .comparison-time{font-size:.75rem}
   .comparison-spans button{min-width:35px;padding-inline:5px}
 }
-@media(pointer:coarse) {
+@media(any-pointer:coarse),(max-width:880px) {
   .progress-select,.comparison-series .progress-select{min-height:44px}
   .comparison-spans button,.comparison-time button{min-height:44px;min-width:44px}
 }

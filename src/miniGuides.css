@@ -50,10 +50,10 @@
 .mini-nudge>:is(strong,span){flex:1;color:var(--ink);min-width:0}
 .mini-nudge strong{font-weight:650}
 .mini-nudge small{display:block;font-size:11.5px}
-.mini-nudge button{min-height:40px;min-width:36px;padding:3px;font-size:13px;flex:none}
+.mini-nudge button{min-height:44px;min-width:44px;padding:3px;font-size:13px;flex:none}
 .mini-nudge.mini-success{background:color-mix(in srgb,var(--success) 9%,var(--panel));color:var(--success)}
 :is(.train-title,.report-line,.challenge-wrap)>.mini-nudge{flex-basis:100%;order:1}
-:is(.train-title,.report-line,.challenge-wrap)>.page-title:has(.mini-guide){min-width:max-content}
+:is(.train-title,.report-line,.challenge-wrap)>.page-title:has(.mini-guide){flex-basis:max-content;max-width:100%}
 .progress-overview>.mini-nudge{margin-bottom:14px}
 .preferences .page-title .page-tip{margin-left:auto}
 
@@ -97,7 +97,7 @@
   .mini-nudge button{font-size:12px}
   .mini-coach p{font-size:13px}
 }
-@media(pointer:coarse){
+@media(any-pointer:coarse),(max-width:880px){
   .mini-coach .tutorial-controls button,.mini-coach .tutorial-caption button,.mini-nudge button{min-height:44px;min-width:44px}
 }
 @media(max-height:420px){.mini-coach{overflow:auto}}

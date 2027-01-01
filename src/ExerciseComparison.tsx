@@ -39,7 +39,7 @@ export function ProgressChange({value,previous,metric,unit}:{
   const good = metric==='assistance' ? !up : up
   return <span className="progress-change" data-improved={good}>
     <Arrow size={14} aria-hidden="true"/>
-    <span className="comparison-sr">{up?'Up ':'Down '}</span>
+    <span className="sr-only">{up?'Up ':'Down '}</span>
     {difference}{unit && ' '+progressUnit(metric,unit)}
   </span>
 }
@@ -142,7 +142,8 @@ function ComparisonPlot({columns,dates,metric,selected,select,summary}:{
           })}
         </g>)}
       </svg>
-      <input type="range" aria-label="Inspect week" aria-valuetext={summary} min={0} max={dates.length-1}
+      <input type="range" aria-label="Inspect week" aria-valuetext={summary}
+        aria-description="Use the arrow keys to move by week, or open Weekly values below." min={0} max={dates.length-1}
         value={selected} onChange={event=>select(event.target.valueAsNumber)}
         style={{left:100*(left-8)/width+'%',width:100*(right-left+16)/width+'%'}}/>
     </>}
@@ -228,7 +229,7 @@ export function ExerciseComparison({lifts,today,unit,request}:Props) {
           <button aria-label="Earlier chart week" disabled={selected===0} onClick={()=>setWeek(week-1)}><ChevronLeft size={17}/></button>
           <span>{weeklyLabel(dates[selected])}</span>
           <button aria-label="Later chart week" disabled={week===11} onClick={()=>setWeek(week+1)}><ChevronRight size={17}/></button>
-          <span className="comparison-sr" role="status">{summary}</span>
+          <span className="sr-only" role="status">{summary}</span>
         </div>
         <div className="comparison-spans" role="group" aria-label="Chart time range">
           {[4,8,12].map(n=><button key={n} aria-pressed={n===span} aria-label={n+' weeks'}
@@ -239,6 +240,22 @@ export function ExerciseComparison({lifts,today,unit,request}:Props) {
         {columns.some(({values})=>values[0]!=null && values[selected]!=null) && selected>0 && ' · Change since '+short(dates[0])}
         {metric==='assistance' && '. Less assistance is better.'}
       </small>
+      <details className="comparison-data">
+        <summary>Weekly values ({span} weeks)</summary>
+        <table>
+          <caption className="sr-only">{descriptions[metric]} by week</caption>
+          <thead><tr>
+            <th scope="col">Week of</th>
+            {columns.map(({lift})=><th key={lift.id} scope="col">{lift.name}</th>)}
+          </tr></thead>
+          <tbody>{dates.map((date,i)=><tr key={date} aria-current={i===selected ? 'true' : undefined}>
+            <th scope="row">{shortDate(date)}</th>
+            {columns.map(({lift,values})=><td key={lift.id}>
+              {values[i]==null ? 'No entry' : progressNumber(values[i],metric)+' '+displayUnit}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </details>
       {columns.some(({values})=>values.some(value=>value!=null)) && <FeatureTip topic="comparison"/>}
     </>}
   </section>

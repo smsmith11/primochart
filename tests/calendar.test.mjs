@@ -1,8 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {activityDays, calendarYears, historyDays, monthlyCounts, monthDates, moveMonths} from '../src/calendarData.ts'
+import {activityDays, calendarYears, historyDays, monthlyCounts, monthDates, moveMonths, trainingDay} from '../src/calendarData.ts'
 import {createHistorySearch, historyRows, offsetDay, periodSummary, weekdayIndex, weekStart} from '../src/reportData.ts'
 import {createState, makeCardio, makeWorkout, newDraft} from '../domain.js'
+
+test('the shared calendar rolls over at Chicago midnight even when traveling or changing clocks',()=>{
+  for (const [instant,date,boundary] of [
+    ['2025-01-01T00:00:00+09:00','2024-12-31','2025-01-01T06:00:00Z'],
+    ['2025-03-09T06:00:00Z','2025-03-09','2025-03-10T05:00:00Z'],
+    ['2025-11-02T05:00:00Z','2025-11-02','2025-11-03T06:00:00Z'],
+    ['2025-11-03T05:59:59.999Z','2025-11-02','2025-11-03T06:00:00Z'],
+  ]) {
+    assert.deepEqual(trainingDay(new Date(instant)),{date,nextMidnight:Date.parse(boundary)})
+  }
+})
 
 test('calendar navigation clamps short months, leap days and year changes',()=>{
   assert.equal(moveMonths('2024-01-31',1),'2024-02-29')

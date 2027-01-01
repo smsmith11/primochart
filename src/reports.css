@@ -123,6 +123,7 @@
 .report-set { min-width: 0; border-radius: 14px; border: 1px solid var(--border); padding: .65rem .85rem; margin: 0; }
 .report-set legend { padding-inline: .28rem; font-size: .9rem; font-weight: 660; }
 .report-numbers, .report-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; align-items: end; }
+.report-dates { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
 .report-set .report-radio { display: flex; align-items: center; gap: .4rem; }
 .report-set input[type="radio"] { width: 18px; height: 18px; min-height: 0; }
 .history-correction .report-set .report-line { flex-wrap: wrap; gap: .25rem .75rem; margin-top: .45rem; }
@@ -173,9 +174,13 @@
 @media (hover:hover) {
   .report-scope :is(.report-link,.report-line-item,.report-session-title,.report-data-row):hover { color: var(--brand); }
 }
+@media (pointer:coarse), (max-width:680px) {
+  .report-segments button, .report-more, .report-set .report-radio, .report-chart summary { min-height:44px; }
+}
 @media (max-width: 560px) {
   .report-segments { flex: 1 1 100%; }
-  .report-filterbar > label, .report-filterbar > input { flex-basis: 120px; }
+  .report-segments button { padding-inline: .45rem; }
+  .report-filterbar > label, .report-filterbar > input { flex-basis: 150px; }
   .report-line-item { gap: .58rem; }
   .report-catalog .report-data-row { gap: .55rem; }
   .report-table { font-size: .84rem; }

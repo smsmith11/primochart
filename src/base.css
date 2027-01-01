@@ -8,21 +8,23 @@
   --bg:light-dark(#f5f7fb,#0c111b);
   --panel:light-dark(#fff,#151d2b);
   --border:light-dark(#dce3ed,#303b50);
+  --field-border:light-dark(#8290a5,#697c95);
   --action:#1558e9;
   --brand:light-dark(#134fd2,#8bb5ff);
   --tint:light-dark(#edf3ff,#1b3259);
   --danger:light-dark(#be1641,#ff7794);
   --success:light-dark(#05764b,#69dea8);
-  --progress-gold:light-dark(#b77600,#f7c34e);
+  --progress-gold:light-dark(#995f00,#f7c34e);
   --shadow:0 2px 5px #10224305;
   --edge: max(18px,env(safe-area-inset-left));
   color:var(--ink);background:var(--bg);
-  font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  font-size:100%;line-height:1.5;-webkit-font-smoothing:antialiased;
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *,*::after,*::before{box-sizing:border-box}
 [hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 body{margin:0}
 h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
 h1,h2,h3{line-height:1.2;text-wrap:balance}
@@ -40,8 +42,9 @@ button:active:not(:disabled),.button:active{transform:translateY(1px)}
 label,.pass-field{display:grid;gap:6px;min-width:0;font-size:.875rem;font-weight:570}
 input:not([type=checkbox],[type=radio],[type=file]),select,textarea {
   display:block;width:100%;min-width:0;min-height:46px;padding:10px 12px;border-radius:10px;
-  border:1px solid var(--border);background:var(--panel);font-size:1rem;font-weight:420;line-height:1.4;
+  border:1px solid var(--field-border);background:var(--panel);font-size:max(16px,1rem);font-weight:420;line-height:1.4;
 }
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--danger)}
 input[type=date],input[type=time]{appearance:none;text-align:left}
 input::placeholder,textarea::placeholder{color:light-dark(#5d6c82,#99a8bf);opacity:1}
 input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--action);flex-shrink:0}
@@ -124,7 +127,7 @@ body:has(dialog[open]){overflow:hidden}
 .input-icon>svg{position:absolute;left:15px;pointer-events:none}
 .input-icon .icon-button{position:absolute;right:4px;color:var(--muted)}
 .input-icon input:not([type=checkbox],[type=radio],[type=file]){
-  border-color:light-dark(#cdd6e3,#435069);min-height:51px;border-radius:11px;padding:12px 42px 12px 44px;color:var(--ink);box-shadow:0 1px 3px #0b264406;
+  border-color:var(--field-border);min-height:51px;border-radius:11px;padding:12px 42px 12px 44px;color:var(--ink);box-shadow:0 1px 3px #0b264406;
 }
 .input-icon input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .access-form .forgot{justify-self:end;margin-top:-16px;margin-bottom:-6px}

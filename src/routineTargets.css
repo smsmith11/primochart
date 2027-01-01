@@ -13,7 +13,7 @@
 }
 .session-target,.round-control{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;justify-content:space-between}
 .session-target{font-size:.83rem;color:var(--muted);padding-top:5px}
-.session-target .text-link,.round-control .text-link{font-size:.815rem;min-height:36px}
+.session-target .text-link,.round-control .text-link{font-size:.815rem;min-height:44px}
 .round-control{padding:10px 14px;background:var(--tint);color:var(--brand);border-radius:11px;margin-bottom:12px}
 .round-control strong{font-size:.86rem}
 .round-control small{display:block;font-size:.78rem;margin-top:3px}

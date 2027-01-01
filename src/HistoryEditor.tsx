@@ -1,7 +1,7 @@
 import {useId, useLayoutEffect, useRef, useState} from 'react';
 import {Plus, Trash2, Undo2, X} from 'lucide-react';
 import {formatDuration, MEASUREMENTS, newEffort, needsRepresentative} from '../domain.js';
-import {focusAddedRow} from './setEntry';
+import {focusAddedRow, setTypeDescription} from './setEntry';
 import {separateSets, setCount, setRows, splitLimit} from './groupedSets';
 import {useEditGuard} from './EditGuard';
 import {FeatureTip} from './FeatureTip';
@@ -200,12 +200,13 @@ export function HistoryEditor(props: EditorProps) {
                   {count>splitLimit ? 'Edit first '+splitLimit+' sets' : 'Edit by set'}
                 </button>}
                 {sets && !cardio && <label className="report-radio">
-                  <input type="checkbox" checked={!!effort.warmup} onChange={event=>{
+                  <input type="checkbox" checked={!!effort.warmup} aria-describedby={errorId+'-type-'+index} onChange={event=>{
                     const warmup=event.target.checked;
                     const efforts=input.efforts.map(item=>item===effort?{...item,warmup}:item);
                     const selectedEffortId=input.selectedEffortId===effort.id ? null : input.selectedEffortId;
                     setInput({...input,efforts,selectedEffortId});
                   }}/> Warm-up</label>}
+                {sets && !cardio && <span hidden id={errorId+'-type-'+index}>{setTypeDescription(!!effort.warmup,count)}</span>}
                 {manual && !effort.warmup && <label className="report-radio">
                   <input type="radio" {...inputMeta('representative')} checked={input.selectedEffortId === effort.id}
                     onChange={() => setInput({...input,selectedEffortId:effort.id})} /> Use for progress</label>}

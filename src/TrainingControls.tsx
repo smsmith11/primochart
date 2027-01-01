@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { isValidElement, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Bookmark, GripVertical, HeartPulse, X } from 'lucide-react'
 import { HeartZones, type Zones } from './HeartZones'
 import { CARDIO_ACTIVITIES, CARDIO_FIELDS, MEASUREMENTS, averageHeartRateError, cardioFields, formatDuration, makeCardio, newDraft, today } from '../domain.js'
@@ -23,19 +23,23 @@ export function exerciseMeasures(item: any) {
   return item.measures.map((key: string) => MEASUREMENTS[key].label).join(' + ')
 }
 
-export function Sheet({ title, children, close }: {title: string, children: ReactNode, close: () => void}) {
+export function Sheet({ title, children, close, busy, describedBy }: {
+  title: string, children: ReactNode, close: () => void, busy?: boolean, describedBy?: string
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
+    // Close while still connected so the browser can return focus to the opener,
+    // including a field in an editor underneath a confirmation.
     return () => dialog.close()
   }, [])
-  return <dialog className="train-sheet" ref={ref} aria-labelledby={heading}
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); close() }}>
+  return <dialog className="train-sheet" ref={ref} aria-labelledby={heading} aria-describedby={describedBy}
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) close() }}>
     <div className="train-title">
       <h2 id={heading}>{title}</h2>
-      <button type="button" className="icon-button" aria-label="Close" onClick={close}><X /></button>
+      <button type="button" className="icon-button" aria-label="Close" disabled={busy} onClick={close}><X /></button>
     </div>
     {children}
   </dialog>
@@ -52,11 +56,24 @@ type ConfirmProps = {
   danger?: boolean
 }
 
+// React's autoFocus runs while the dialog is hidden. Let showModal focus
+// the safe choice when it opens.
+function focusOnOpen(button: HTMLButtonElement | null) {
+  if (button) button.autofocus = true
+}
+
 export function Confirm({ title, action, cancelLabel = 'Cancel', className = '', close, accept, danger = true, children }: ConfirmProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const description = useId()
+  // Announce a short warning with the dialog. Longer reviews need to start
+  // at the top, with their lists and disclosure controls intact.
+  const brief = isValidElement(children) && children.type === 'p'
+  const alert = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => { if (error) alert.current?.focus() }, [error])
   async function proceed() {
     if (busy) return
+    setError('')
     setBusy(true)
     try {
       await accept()
@@ -66,13 +83,14 @@ export function Confirm({ title, action, cancelLabel = 'Cancel', className = '',
       setBusy(false)
     }
   }
-  return <Sheet title={title} close={() => { if (!busy) close() }}>
+  return <Sheet title={title} close={close} busy={busy} describedBy={brief ? description : undefined}>
     <div className={('stack ' + className).trim()}>
-      {children}
-      {error && <p className="train-error" role="alert">{error}</p>}
-      <div className="actions">
-        <button className="button" disabled={busy} onClick={close}>{cancelLabel}</button>
-        <button className={'button ' + (danger ? 'danger' : 'primary')} disabled={busy} onClick={proceed}>{busy ? 'Saving…' : action}</button>
+      {brief ? <div id={description}>{children}</div> : children}
+      {error && <p ref={alert} tabIndex={-1} className="train-error" role="alert">{error}</p>}
+      <div className="actions" aria-busy={busy}>
+        <button type="button" className="button" disabled={busy} onClick={close}
+          ref={brief ? focusOnOpen : undefined}>{cancelLabel}</button>
+        <button type="button" className={'button ' + (danger ? 'danger' : 'primary')} disabled={busy} onClick={proceed}>{busy ? 'Saving…' : action}</button>
       </div>
     </div>
   </Sheet>
@@ -222,13 +240,15 @@ export function Reorder({ name, index, count, move }: {
 
 function elapsedSeconds(raw: string) {
   const input = raw.trim().replace(',', '.')
-  if (/^\d+(\.\d+)?$/.test(input)) return Math.round(Number(input) * 60)
-  const parts = input.split(':')
-  if (parts.length < 2 || parts.length > 3 || parts.some(p => !/^\d+$/.test(p)) ||
-    parts.slice(1).some(value => Number(value) > 59)) {
-    throw new Error('Enter minutes, minutes:seconds or hours:minutes:seconds.')
+  let seconds: number
+  if (/^\d+(\.\d+)?$/.test(input)) seconds = Math.round(Number(input) * 60)
+  else {
+    const parts = input.split(':')
+    if (parts.length < 2 || parts.length > 3 || parts.some(p => !/^\d+$/.test(p)) ||
+      parts.slice(1).some(value => Number(value) > 59)) return null
+    seconds = parts.reduce((total, part) => total * 60 + Number(part), 0)
   }
-  return parts.reduce((total, part) => total * 60 + Number(part), 0)
+  return Number.isSafeInteger(seconds) ? seconds : null
 }
 
 type CardioProps = {
@@ -264,9 +284,17 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   const [captured, setCaptured] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [pendingLeave, setPendingLeave] = useState<() => void>()
+  const leaveMessage = useId()
   const [discarded, setDiscarded] = useState(false)
   const splitInput = useRef<HTMLTextAreaElement>(null)
   const [duration, setDuration] = useState(() => item ? formatDuration(item.duration) : '')
+  const durationInput = useRef<HTMLInputElement>(null)
+  const durationHint = useId()
+  const [checkDuration, setCheckDuration] = useState(false)
+  const seconds = elapsedSeconds(duration)
+  const durationError = checkDuration && !seconds
+    ? seconds === 0 ? 'Enter at least 1 second.' : 'Use minutes (30), mm:ss (12:30) or hh:mm:ss (1:15:00).'
+    : ''
   const attach = !separate && (linked || !!item?.workoutId)
   const [date, setDate] = useState(() => (attach && workoutDate) || item?.date || today())
   const activityDate = attach && workoutDate ? workoutDate : date
@@ -376,6 +404,12 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || tracking || importingSteps || editingZones) return
+    if (!seconds) {
+      setError('')
+      setCheckDuration(true)
+      requestAnimationFrame(() => durationInput.current?.focus())
+      return
+    }
     if (averageError) {
       setError('')
       setDetails(true)
@@ -392,7 +426,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
       }
       const cardio = makeCardio({
         ...item, name: form.get('name'), activityId, environment, heartZones,
-        duration: elapsedSeconds(String(form.get('duration'))), date: activityDate,
+        duration: seconds, date: activityDate,
         fields, notes: form.get('notes'), splits: form.get('splits')
       })
       setBusy(true)
@@ -406,10 +440,6 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
     }
   }
   const primary = fields.filter(key => ['distance', 'distanceMeters', 'floors', 'poolLength', 'poolLengths', 'jumps', 'intervals'].includes(key))
-  function durationForImport() {
-    try { return elapsedSeconds(duration) }
-    catch { return 0 }
-  }
   return <><form onSubmit={submit} className="stack train-form" onChange={event=>{
     if (!(event.target instanceof HTMLElement && event.target.matches('input[name="name"],textarea'))) return
     setTextChanged(Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[name="name"],textarea'))
@@ -427,7 +457,14 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
         {activity.environments.map(option => <option key={option}>{option}</option>)}
       </select></label>}
       {!attach && <label>Date<input disabled={busy} type="date" name="date" value={date} onChange={event => setDate(event.target.value)} required /></label>}
-      <label>Duration<input disabled={busy} required name="duration" value={duration} onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /><small>Minutes or hh:mm:ss</small></label>
+      <div>
+        <label>Duration<input disabled={busy} required name="duration" ref={durationInput} value={duration}
+          aria-invalid={durationError ? true : undefined} aria-describedby={durationHint}
+          onChange={event => setDuration(event.target.value)} maxLength={16} placeholder="30 or 30:00" /></label>
+        {durationError
+          ? <p className="train-error" role="alert" id={durationHint}>{durationError}</p>
+          : <small id={durationHint}>Minutes, mm:ss or hh:mm:ss</small>}
+      </div>
       {primary.map(input)}
     </div>
     <CardioTracker gps={gps} motion={motion} distanceUnit={km ? 'km' : 'mi'} tracking={tracker} apply={reviewRecording} disabled={busy} />
@@ -452,12 +489,12 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
       <button className="button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
     </div>
   </form>
-    {editingZones && <Sheet title="Heart rate zones" close={()=>{if (!monitorBusy) setEditingZones(false)}}>
+    {editingZones && <Sheet title="Heart rate zones" busy={monitorBusy} close={()=>setEditingZones(false)}>
       {tracker.status==='tracking' && <p className="notice-inline">{tracker.mode==='gps'?'GPS':'Step'} tracking is still running. Review its totals after adding zones.</p>}
-      <HeartZones date={activityDate} duration={durationForImport()} suggestedMax={suggestedMax}
+      <HeartZones date={activityDate} duration={seconds ?? 0} suggestedMax={suggestedMax}
         initial={heartZones} busy={monitorBusy} onBusyChange={b=>{setMonitorBusy(b);onBusyChange?.(b)}}
         cancel={()=>setEditingZones(false)} apply={(zones,average,length)=>{
-          if (length && (!duration.trim() || length>durationForImport())) setDuration(formatDuration(length))
+          if (length && length>(seconds ?? 0)) setDuration(formatDuration(length))
           if (average) setValues(v=>({...v,heartRate:String(average)}))
           setHeartZones(zones)
           setZonesChanged(true)
@@ -465,9 +502,9 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
           setError('')
         }}/>
     </Sheet>}
-    {pendingLeave && <Sheet title="Leave this activity?" close={() => setPendingLeave(undefined)}>
+    {pendingLeave && <Sheet title="Leave this activity?" describedBy={leaveMessage} close={() => setPendingLeave(undefined)}>
       <div className="stack">
-        <p>{tracker.status === 'paused' ? 'Tracking is paused. You can continue or review the totals before saving.' :
+        <p id={leaveMessage}>{tracker.status === 'paused' ? 'Tracking is paused. You can continue or review the totals before saving.' :
           recordingToKeep || captured || zonesChanged ? 'Your totals have not been saved yet.' : 'Your changes to this activity haven’t been saved.'}</p>
         {tracker.elapsedSeconds > 0 && <strong>{formatDuration(tracker.elapsedSeconds)} · {tracker.mode === 'gps'
           ? (tracker.distanceMeters / (km ? 1000 : 1609.344)).toFixed(2) + (km ? ' km' : ' mi')
@@ -476,7 +513,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
           {tracker.status === 'paused' ? <button className="button" onClick={() => {
             setPendingLeave(undefined)
             void tracker.resume()
-          }}>Resume tracking</button> : <button className="button" onClick={() => setPendingLeave(undefined)}>Keep editing</button>}
+          }}>Resume tracking</button> : <button className="button" ref={focusOnOpen} onClick={() => setPendingLeave(undefined)}>Keep editing</button>}
           {tracker.elapsedSeconds > 0 && <button className="button primary" onClick={reviewRecording}>Use tracked totals</button>}
           <button className="button danger" onClick={() => {
             // Browser history moves asynchronously. Don't guard that move again.
@@ -494,7 +531,7 @@ export function CardioForm({ activityId, initialEnvironment, suggestedMax, prese
       <p>This replaces the previous duration, distance, steps and mile splits with this recording. Your notes stay on the form.</p>
     </Confirm>}
     {importingSteps && <Sheet title="Import Steps" close={() => setImportingSteps(false)}>
-      <HealthStepsImport workoutDate={activityDate} dateMode={dateMode} suggestedDuration={durationForImport()} apply={(steps, { start, end }, changeDate) => {
+      <HealthStepsImport workoutDate={activityDate} dateMode={dateMode} suggestedDuration={seconds ?? 0} apply={(steps, { start, end }, changeDate) => {
         setValues(values => ({ ...values, steps: String(steps) }))
         if (!duration.trim()) setDuration(formatDuration((Date.parse(end) - Date.parse(start)) / 1000))
         if (dateMode === 'new' || changeDate) setDate(localWorkoutTime(new Date(start)).slice(0, 10))

@@ -42,12 +42,12 @@ export function MiniDirectory({progress, open, results}:{progress:MiniProgress, 
 // entire row, including any existing New exercise or calendar buttons.
 export function miniEntry(tab:MiniTab, status:MiniStatus, completed:boolean, open:()=>void, hide:()=>void, all:()=>void, suggestions:boolean) {
   const {label, steps} = miniTutorials[tab]
-  const action = status.step !== undefined ? 'Resume' : status.done ? 'Replay' : 'Guide'
+  const action = status.step !== undefined ? 'Resume' : status.done ? 'Replay' : 'Start'
   const known = !suggestions || status.step !== undefined || status.done || status.muted
   return {
     guide:known && <button type="button" className="page-tip mini-guide" data-tutorial-tip=""
-      aria-label={action+' '+label+' tutorial'} onClick={open}>
-      <BookOpen size={16}/>{action}
+      aria-label={action+' '+label+' tutorial'} aria-haspopup="dialog" onClick={open}>
+      <BookOpen size={16}/>{action==='Start' ? 'Tutorial' : action}
     </button>,
     prompt:(!known || completed) && <div className={'mini-nudge'+(completed ? ' mini-success' : '')}>
       {completed ? <>
@@ -55,7 +55,7 @@ export function miniEntry(tab:MiniTab, status:MiniStatus, completed:boolean, ope
         <button className="text-link" type="button" onClick={all}>All tutorials</button>
       </> : <>
         <BookOpen size={18}/><span><strong>Explore {label}</strong><small>{steps.length} steps</small></span>
-        <button className="text-link" type="button" onClick={open}>Show me</button>
+        <button className="text-link" type="button" aria-description={'Start the '+label+' tutorial'} aria-haspopup="dialog" onClick={open}>Show me</button>
       </>}
       <button type="button" aria-label={completed ? 'Dismiss tutorial completion' : 'Dismiss tutorial suggestion'} onClick={hide}><X size={16}/></button>
     </div>

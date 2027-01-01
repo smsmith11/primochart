@@ -74,7 +74,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
   </section>
   const cards={
     routines:<section className="card home-routines">
-      <div className="row"><h2>Saved routines</h2><button className="text-link" onClick={()=>go('routines')}>Manage <ChevronRight size={16}/></button></div>
+      <div className="row"><h2>Saved routines</h2><button className="text-link" aria-description="Open saved routines" onClick={()=>go('routines')}>Manage <ChevronRight size={16}/></button></div>
       {state.routines.slice(0,4).map(item=>{
         const active=state.exercises.some(exercise=>!exercise.archived && item.exerciseIds.includes(exercise.id))
         return <div className="list-link managed-row" key={item.id}>
@@ -93,7 +93,7 @@ export function Home(props:ScreenProps & {account:Account,social:Social}) {
       <button onClick={()=>go('challenges')}><Trophy size={18}/>Active challenges<small>{challenges.length}</small><ChevronRight size={16}/></button>
     </section>,
     recent:<section className="card home-recent">
-      <div className="row"><h2>Recent activity</h2><button className="text-link" onClick={()=>{setFilterHistory(false);go('history')}}>View all <ChevronRight size={16}/></button></div>
+      <div className="row"><h2>Recent activity</h2><button className="text-link" aria-label="View all activity in History" onClick={()=>{setFilterHistory(false);go('history')}}>View all <ChevronRight size={16}/></button></div>
       {sessions.slice(0,4).map(item=><div className="list-link shortcut-row managed-row" key={item.id}>
         <button className="link-info" onClick={()=>{select(item.date);go('history',item.id)}}>{item.entries?<Dumbbell/>:<Activity/>}<span><strong>{item.name}</strong>
           <small>{shortDate(item.date,{month:'short',day:'numeric'})} · {item.entries?item.entries.length+(item.entries.length===1?' exercise':' exercises'):formatDuration(item.duration)}</small></span></button>

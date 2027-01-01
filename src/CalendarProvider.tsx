@@ -1,6 +1,6 @@
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react'
 import {today} from '../domain.js'
-import type {CalendarView} from './calendarData'
+import {trainingDay, type CalendarView} from './calendarData'
 
 type Selection = {
   date:string, today:string, select:(date:string)=>void
@@ -20,15 +20,17 @@ export function CalendarProvider({children}:{children:ReactNode}) {
   useEffect(()=>{
     let timer:number
     function refresh() {
-      const now=new Date()
-      setCurrent(today(now))
+      const {date,nextMidnight}=trainingDay(new Date())
+      setCurrent(date)
       window.clearTimeout(timer)
-      timer=window.setTimeout(refresh,new Date(now).setHours(24,0,0,0)-now.getTime())
+      timer=window.setTimeout(refresh,nextMidnight-Date.now())
     }
     refresh()
+    window.addEventListener('pageshow',refresh)
     document.addEventListener('visibilitychange',refresh)
     return ()=>{
       window.clearTimeout(timer)
+      window.removeEventListener('pageshow',refresh)
       document.removeEventListener('visibilitychange',refresh)
     }
   },[])
