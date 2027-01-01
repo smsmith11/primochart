@@ -243,8 +243,11 @@ function typedValue(key, raw, exercise) {
 }
 
 function canonical({ quantity, unit }) {
-  const [whole, decimals = ''] = quantity.split('.');
   const [factor, divisor] = factors[unit ?? 'none'];
+  // Whole reps and loads already have a scale of one. Keep the exact unit
+  // fraction without splitting each value and calculating a decimal scale.
+  if (!quantity.includes('.')) return [BigInt(quantity || '0') * factor, divisor];
+  const [whole, decimals] = quantity.split('.');
   return [BigInt((whole + decimals) || '0') * factor, (10n ** BigInt(decimals.length)) * divisor];
 }
 

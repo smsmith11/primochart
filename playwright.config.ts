@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { defineConfig, webkit } from '@playwright/test'
 
 const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -15,10 +16,14 @@ export default defineConfig({
   // job timeout. A successful run still exercises every browser and test.
   reporter: process.env.CI ? 'list' : undefined,
   maxFailures: process.env.CI ? 3 : 0,
+  // Leave room for the emulators on the hosted runner. Local previews
+  // continue to use Playwright's own default worker count.
+  workers: process.env.GITHUB_ACTIONS ? Math.min(3,availableParallelism()) : undefined,
   use: { baseURL: url, serviceWorkers: 'block' },
   projects: [
     { name: 'Chromium', use: { browserName: 'chromium', launchOptions: { executablePath } } },
-    ...(existsSync(webkit.executablePath())
+    // A missing browser installation must fail CI instead of dropping half the suite.
+    ...(process.env.CI || existsSync(webkit.executablePath())
       ? [{ name: 'WebKit', use: { browserName: 'webkit' as const } }]
       : [])
   ],
