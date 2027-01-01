@@ -47,14 +47,14 @@ Both Vite builds used the same lockfile and defaults. Each emitted JavaScript as
 
 | Group | Phase 7.1 bytes | Phase 7.8 bytes |
 |---|---:|---:|
-| Sign-in and initial dependencies | 120,067 | 113,281 |
-| Private app and additional dependencies | 210,308 | 206,157 |
-| Reports | 52,851 | 60,713 |
-| Mini tutorial examples | 6,934 | 7,630 |
-| Other JavaScript | 53,270 | 75,327 |
-| **All JavaScript** | **443,430** | **463,108** |
+| Sign-in and initial dependencies | 120,067 | 113,282 |
+| Private app and additional dependencies | 210,308 | 206,163 |
+| Reports | 52,851 | 60,762 |
+| Mini tutorial examples | 6,934 | 7,623 |
+| Other JavaScript | 53,270 | 75,325 |
+| **All JavaScript** | **443,430** | **463,155** |
 
-Startup JavaScript fell **5.6%**. The combined first two groups fell **3.3%**. Total JavaScript grew **4.4%**. The release test separately logs the sizes of scripts requested by Chromium at sign-in and checks that authenticated screens stay deferred.
+Startup JavaScript fell **5.65%**. The combined first two groups fell **3.3%**. Total JavaScript grew **4.4%**. The release test separately logs the sizes of scripts requested by Chromium at sign-in and checks that authenticated screens stay deferred.
 
 ## Charts and cardio
 

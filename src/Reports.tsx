@@ -1,5 +1,6 @@
 import {PageTitle} from './PageTitle'
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useEffect, useId, useMemo, useState} from 'react';
+import {useReportPage} from './useReportPage';
 import {zoneLabels} from './heartRate.js';
 import {Activity, ArrowLeft, CalendarDays, ChevronRight, Dumbbell, Pencil, Repeat2, Search} from 'lucide-react';
 import {CARDIO_FIELDS, formatDuration, hasWorkingEffort} from '../domain.js';
@@ -84,14 +85,13 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
   const {date:current,select,filterHistory,setFilterHistory} = useCalendar();
   const [calendar,setCalendar] = useState(true);
   const date = filterHistory ? current : '';
-  const [limit,setLimit] = useVisitState<number>('historyLimit',25);
-  const panel = useRef<HTMLDivElement>(null);
+  const {limit,panel,more,reset} = useReportPage<HTMLDivElement>('historyLimit');
   const search = useMemo(() => createHistorySearch(rows),[rows]);
   const matching = useMemo(() => search(query,kind),[search,query,kind]);
   const days = useMemo(()=>historyDays(matching),[matching]);
   function chooseDay(day:string) {
     select(day);
-    setLimit(25);
+    reset();
   }
   const selected = date ? matching.filter(row => row.date === date) : matching;
   const groups = new Map<string,HistoryRow[]>();
@@ -99,10 +99,6 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
     const id = row.workout?.id ?? row.id;
     if (!groups.has(id)) groups.set(id,[]);
     groups.get(id)!.push(row);
-  }
-  function more() {
-    setLimit(limit+25);
-    requestAnimationFrame(() => panel.current?.querySelectorAll<HTMLButtonElement>('.report-line-item')[limit]?.focus());
   }
   return <div className="stack">
     <div className="report-line"><PageTitle>History</PageTitle>
@@ -113,14 +109,14 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
     {calendar && <HistoryCalendar state={state} go={go} days={days} select={chooseDay}/>}
     {date && <div className="row cal-filter">
       <strong>{shortDate(date)}</strong>
-      <button className="text-link" onClick={()=>{setFilterHistory(false);setLimit(25);}}>Show all dates</button>
+      <button className="text-link" onClick={()=>{setFilterHistory(false);reset();}}>Show all dates</button>
     </div>}
     <div className="report-filterbar">
       <label className="report-search"><Search size={18}/><input type="search" aria-label="Search history" placeholder="Search workouts and exercises"
-        value={query} onChange={event => {setQuery(event.target.value);setLimit(25);}} /></label>
+        value={query} onChange={event => {setQuery(event.target.value);reset();}} /></label>
       <div className="report-segments" role="group" aria-label="Workout type">
         {['All','Lifting','Cardio'].map(name => <button key={name} aria-pressed={kind === name.toLowerCase()}
-          onClick={() => {setKind(name.toLowerCase());setLimit(25);}}>{name}</button>)}
+          onClick={() => {setKind(name.toLowerCase());reset();}}>{name}</button>)}
       </div>
     </div>
     {selected.length > 0 ? <div ref={panel}>
@@ -141,7 +137,7 @@ function HistoryList({rows,go,state,edit,manage}:ReportProps) {
       {limit < selected.length && <button className="button report-more-button" onClick={more}>Load older entries</button>}
     </div> : <div className="card report-empty">
       <CalendarDays size={29} /><h2>{rows.length ? 'No matching entries' : 'Your first workout starts here'}</h2>
-      {rows.length ? <button className="button" onClick={() => {setQuery('');setFilterHistory(false);setKind('all');setLimit(25);}}>Clear filters</button> :
+      {rows.length ? <button className="button" onClick={() => {setQuery('');setFilterHistory(false);setKind('all');reset();}}>Clear filters</button> :
         <button className="button primary" onClick={() => go('workout')}>Start workout</button>}
     </div>}
   </div>;

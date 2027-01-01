@@ -1,5 +1,6 @@
 import {PageTitle} from './PageTitle'
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useEffect, useId, useMemo, useState} from 'react';
+import {useReportPage} from './useReportPage';
 import {useVisitState} from './visit';
 import {Activity, ArrowLeft, ChartColumn, ChartLine, ChevronRight, Dumbbell, Settings2, Star} from 'lucide-react';
 import {CARDIO_ACTIVITIES, cardioDistance, formatDuration} from '../domain.js';
@@ -187,21 +188,15 @@ function ExerciseRecords({state, exercise, go,progress}:Pick<ScreenProps,'state'
 type DetailProps = ScreenProps & {options?:ChartOptions, onOptions:(options:ChartOptions) => void,
   edit:(row:HistoryRow) => void};
 
-const sessionPageSize = 25;
 function RecordedSessions({entries,activityId,datasetId,go,edit}:Pick<DetailProps,'go'|'edit'> &
   {entries:HistoryRow[],activityId?:string,datasetId:string}) {
   const prefix = useId();
-  const panel = useRef<HTMLElement>(null);
-  const [limit,setLimit] = useVisitState<number>('sessionLimit:'+datasetId,sessionPageSize);
-  function more() {
-    setLimit(limit+sessionPageSize);
-    requestAnimationFrame(() => panel.current?.querySelectorAll<HTMLButtonElement>('.report-line-item')[limit]?.focus());
-  }
+  const {limit,panel,more,pageSize} = useReportPage<HTMLElement>('sessionLimit:'+datasetId);
   return <section className="card" ref={panel} aria-labelledby={prefix}>
     <h2 id={prefix}>Recorded sessions</h2>
     {!entries.length && <div className="report-empty"><p>Log your first session to see it here.</p>
       <button className="button primary" onClick={()=>activityId ? go('cardio',activityId) : go('workout')}>{activityId ? 'Log cardio' : 'Start workout'}</button></div>}
-    {entries.length > sessionPageSize && <div className="report-count" role="status">
+    {entries.length > pageSize && <div className="report-count" role="status">
       Showing {Math.min(entries.length,limit)} of {entries.length} sessions
     </div>}
     {entries.slice(0,limit).map((row,i) => <div key={row.cardio?.id ?? row.workout.id} className="report-row-actions">
