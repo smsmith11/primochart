@@ -23,7 +23,7 @@ function session(state, ids = ['bench-press']) {
 test('undo restores a routine and relinks only the same unchanged draft', () => {
   const state = createState()
   const routine = {...makeRoutine('Push', ['bench-press'], state), folder: 'Strength'}
-  state.routines = [makeRoutine('Legs', ['leg-press'], state), routine, makeRoutine('Pull', ['lat-pulldown'], state)]
+  state.routines = [makeRoutine('Legs', ['squats'], state), routine, makeRoutine('Pull', ['chin-ups'], state)]
   state.draft = newDraft(routine.exerciseIds, routine.id)
   const after = {...state, draft: {...state.draft, routineId: null}, routines: state.routines.filter(r => r.id !== routine.id)}
   const undo = createUndo(state, after)
@@ -31,12 +31,12 @@ test('undo restores a routine and relinks only the same unchanged draft', () => 
   assert.equal(undo.label, 'Push')
   assert.deepEqual(roundTrip(restoreDeletion(roundTrip(after), undo)), state)
   const revised = {...after.draft, notes: 'Another device edited this workout'}
-  for (const draft of [revised, null, newDraft(['leg-press'])]) {
+  for (const draft of [revised, null, newDraft(['squats'])]) {
     const restored = restoreDeletion({...after, draft}, undo)
     assert.deepEqual(restored.routines, state.routines)
     assert.equal(restored.draft, draft)
   }
-  const duplicate = makeRoutine('PUSH', ['leg-press'], after)
+  const duplicate = makeRoutine('PUSH', ['squats'], after)
   assert.throws(() => restoreDeletion({...after, routines: [...after.routines, duplicate]}, undo), /name/)
   assert.throws(() => restoreDeletion({...after, exercises: []}, undo), /exercise/)
   assert.throws(() => restoreDeletion(createState(), undo), /different workout log/)
@@ -83,7 +83,7 @@ test('deleting the final exercise or final linked activity can restore its entir
 
 test('undoing a single exercise or activity leaves siblings and later corrections intact', () => {
   const state = createState()
-  const workout = session(state, ['bench-press', 'leg-press'])
+  const workout = session(state, ['bench-press', 'squats'])
   state.workouts.push(workout)
   state.cardio = [run(), run(workout.id)]
   for (const row of historyRows(state)) {

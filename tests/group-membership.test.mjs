@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, makeWorkout, newDraft } from '../domain.js'
 import { deleteGroup, saveGroup, upgradeStarterGroups } from '../src/groupMembership.ts'
 import { logChanges, prepareLogSave } from '../src/log-parts.ts'
+import {legacyState} from './legacy-state.mjs'
 
 test('editing a group updates memberships in one save without rewriting workouts or other groups', async () => {
-  const log = createState()
+  const log = legacyState()
   const session = newDraft(['bench-press'])
   session.entries[0].efforts[0].values = {weight:'60', reps:'25'}
   log.workouts.push(makeWorkout(session, log.exercises))
@@ -37,7 +38,7 @@ test('editing a group updates memberships in one save without rewriting workouts
 })
 
 test('group editor accepts empty groups and rejects blank, duplicate or stale group names and IDs', () => {
-  const log = createState()
+  const log = legacyState()
   const none = new Set()
   assert.throws(() => saveGroup(log, undefined, ' ', none), /unique group name/)
   assert.throws(() => saveGroup(log, 'legs', ' CHEST ', none), /unique group name/)
@@ -50,7 +51,7 @@ test('group editor accepts empty groups and rejects blank, duplicate or stale gr
 })
 
 function olderLog() {
-  const log = createState()
+  const log = legacyState()
   delete log.groupDefaultsVersion
   log.groups = ['Abs','Arms','Back','Cardio','Chest','Legs','Shoulders'].map(name => ({id:name.toLowerCase(),name}))
   log.exercises[0].groupIds.push('arms')

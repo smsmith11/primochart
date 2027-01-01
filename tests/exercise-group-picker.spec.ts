@@ -32,29 +32,39 @@ test('workout groups filter exercises without selecting them', async ({ page }) 
   const addSelected = (count: number) => picker.getByRole('button', { name: `Add selected (${count})`, exact: true })
   const checkbox = (name: string) => picker.getByRole('checkbox', { name: new RegExp(`^${name}\\b`) })
 
+  // Give this account more than one leg exercise to test filtering without bulk selection.
+  for (const name of ['Calf raise', 'Goblet squat']) {
+    await button(picker, 'New exercise').click()
+    const editor = page.getByRole('dialog', { name: 'New exercise', exact: true })
+    await editor.getByLabel('Exercise name').fill(name)
+    await editor.getByRole('checkbox', { name: 'Legs', exact: true }).check()
+    await button(editor, 'Save exercise').click()
+    await expect(checkbox(name)).toBeChecked()
+    await checkbox(name).uncheck()
+  }
   await legs.click()
   await expect(legs).toHaveAttribute('aria-pressed', 'true')
   await expect(checkbox('Bench press')).toHaveCount(0)
   await expect(picker.getByRole('checkbox')).toHaveCount(3)
-  for (const name of ['Calf raise', 'Goblet squat', 'Leg press']) {
+  for (const name of ['Calf raise', 'Goblet squat', 'Squats']) {
     await expect(checkbox(name)).toBeVisible()
     await expect(checkbox(name)).not.toBeChecked()
   }
   await expect(addSelected(0)).toBeDisabled()
 
-  await checkbox('Leg press').check()
+  await checkbox('Squats').check()
   await groups.getByRole('button', { name: 'Chest', exact: true }).click()
-  await expect(checkbox('Leg press')).toHaveCount(0)
+  await expect(checkbox('Squats')).toHaveCount(0)
   await expect(checkbox('Bench press')).toBeVisible()
   await expect(checkbox('Bench press')).not.toBeChecked()
   await expect(addSelected(1)).toBeEnabled()
 
   await groups.getByRole('button', { name: 'All groups', exact: true }).click()
-  await expect(checkbox('Leg press')).toBeChecked()
+  await expect(checkbox('Squats')).toBeChecked()
   await expect(checkbox('Goblet squat')).not.toBeChecked()
   await addSelected(1).click()
   await expect(picker).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Complete Leg press set 1', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Complete Squats set 1', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Complete (Bench press|Calf raise|Goblet squat) set/ })).toHaveCount(0)
 })
 
@@ -78,7 +88,7 @@ async function checkPendingSave(page: Page, submit: Locator, fields: Locator[]) 
 
 test('a new replacement saves with the workout and keeps other sets after reload', async ({ page }) => {
   await page.getByRole('checkbox', { name: /Bench press/ }).check()
-  await page.getByRole('checkbox', { name: /Leg press/ }).check()
+  await page.getByRole('checkbox', { name: /Squats/ }).check()
   await button(page, 'Add selected (2)').click()
   const first = page.locator('.train-exercise[data-order="0"]')
   const second = page.locator('.train-exercise[data-order="1"]')
@@ -112,7 +122,7 @@ test('a new replacement saves with the workout and keeps other sets after reload
   await button(page, 'Resume workout').click()
   await expect(first).toContainText('Triceps press')
   await expect(first.getByLabel('Reps')).toHaveValue('')
-  await expect(second).toContainText('Leg press')
+  await expect(second).toContainText('Squats')
   await expect(second.getByLabel('Weight (lb)')).toHaveValue('125')
   await expect(second.getByLabel('Reps')).toHaveValue('12')
   await button(page, 'Exercises').click()

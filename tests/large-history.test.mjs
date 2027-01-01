@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeWorkout, newDraft} from '../domain.js'
+import {legacyState} from './legacy-state.mjs'
 import {cardioSeries, createExerciseProgress, createHistorySearch, exerciseSeries, historyRows, offsetDay,
   periodSummary, shortDate} from '../src/reportData.ts'
 import {progressLifts} from '../src/progressData.ts'
@@ -9,7 +10,7 @@ import {historyDays} from '../src/calendarData.ts'
 const end = '2026-12-26'
 
 function largeLog() {
-  const log = createState()
+  const log = legacyState()
   const draft = newDraft(['bench-press','dumbbell-row','leg-press','calf-raise','goblet-squat','lat-pulldown'])
   draft.name = 'Strength'
   for (const entry of draft.entries) {

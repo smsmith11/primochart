@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createState, makeWorkout, makeCardio, newDraft} from '../domain.js'
+import {makeWorkout, makeCardio, newDraft} from '../domain.js'
+import {legacyState} from './legacy-state.mjs'
 import {digest, logChanges, packLog, prepareLogSave, previewHistory, unpackLog} from '../src/log-parts.ts'
 
 function sample(size = 1) {
-  const state = createState()
+  const state = legacyState()
   const ids = state.exercises.filter(e=>e.measures.includes('weight')).map(e=>e.id)
   assert.equal(ids.length, 6)
   const draft = newDraft(ids)

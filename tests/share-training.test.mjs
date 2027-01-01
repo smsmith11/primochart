@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeCardio, makeRoutine, makeWorkout, newDraft, newEffort} from '../domain.js'
 import {shareTrainingText} from '../src/shareTrainingText.ts'
+import {legacyState} from './legacy-state.mjs'
 
 test('workout text includes every saved effort and only the selected workout’s linked cardio',()=>{
-  const state=createState()
+  const state=legacyState()
   state.settings.name='Private account name'
   state.bodyLog={'2026-10-19':{values:{weight:176},photo:'private-photo'}}
   const draft=newDraft(['bench-press','calf-stretch'])
@@ -37,7 +38,7 @@ test('workout text includes every saved effort and only the selected workout’s
 })
 
 test('routine text preserves group order, targets and rest but omits schedules, private metadata and weights by default',()=>{
-  const state=createState()
+  const state=legacyState()
   const routine=makeRoutine('Pull day',['lat-pulldown','dumbbell-row','bench-press'],state)
   routine.folder='Private folder'
   routine.schedules=[{id:'private',start:'2027-01-01',weekdays:[2]}]

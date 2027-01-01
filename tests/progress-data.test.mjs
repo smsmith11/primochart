@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createState, makeWorkout, newDraft, newExercise, newEffort, updateExercise} from '../domain.js'
 import {progressLifts, progressNumber, progressUnit} from '../src/progressData.ts'
+import {legacyState} from './legacy-state.mjs'
 
 function workout(state,date,id,efforts) {
   const draft = newDraft([id])
@@ -109,20 +110,20 @@ test('same-day record order follows the workout sequence, even for backfilled an
   const state = createState()
   const second = workout(state,today,bench,[{weight:120,reps:10}])
   const first = workout(state,today,bench,[{weight:110,reps:12}])
-  const third = workout(state,today,'leg-press',[{weight:200,reps:5}])
+  const third = workout(state,today,'squats',[{weight:200,reps:5}])
   first.order=1
   second.order=2
   third.order=3
   state.exercises.find(e=>e.id===bench).archived=true
   state.breaks.push({date:today,afterWorkoutId:first.id})
   const items=progressLifts(state,today)
-  assert.deepEqual(items.map(l=>l.id),['leg-press',bench])
+  assert.deepEqual(items.map(l=>l.id),['squats',bench])
   assert.deepEqual(items[1].records.weight.map(r=>r.workoutId),[second.id,first.id])
   assert.equal(state.workouts[0].id,second.id)
 })
 
 test('only compatible tracked strength entries contribute, with reps-only and empty states',()=>{
-  const state = createState()
+  const state = legacyState()
   assert.deepEqual(progressLifts(state,today),[])
   workout(state,today,bench,[{weight:150,reps:10}])
   const index=state.exercises.findIndex(e=>e.id===bench)

@@ -32,7 +32,7 @@ test('a week in a backup does not become elapsed training time', () => {
 
 test('recovery counts completed matching sets separately from blank and unfinished rows',()=>{
   const log=createState()
-  const draft=newDraft(['bench-press','calf-raise'])
+  const draft=newDraft(['bench-press','squats'])
   const [entry] = draft.entries
   Object.assign(entry.efforts[0],{count:'4',values:{weight:'60',reps:'25'}})
   entry.efforts.push({...newEffort(),values:{weight:'60'}})

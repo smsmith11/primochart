@@ -8,6 +8,7 @@ import {
   cardioSeries, correctEntry, createExerciseProgress, exerciseSeries, filterSeries, getAchievements, historyRows,
   periodSummary, removePerformance,
 } from '../src/reportData.ts'
+import {legacyState} from './legacy-state.mjs'
 
 const bench = 'bench-press'
 const set = (weight, reps) => ({ weight: String(weight), reps: String(reps) })
@@ -58,10 +59,10 @@ test('new sets carry editable reps and load without inheriting completion or mat
 
 test('repeating a saved routine creates fresh entries and never copies the previous results', () => {
   const log = createState()
-  const routine = makeRoutine('  Monday  ', [bench, 'leg-press', bench], log)
+  const routine = makeRoutine('  Monday  ', [bench, 'squats', bench], log)
   log.routines.push(routine)
   assert.equal(routine.name, 'Monday')
-  assert.deepEqual(routine.exerciseIds, [bench, 'leg-press'])
+  assert.deepEqual(routine.exerciseIds, [bench, 'squats'])
   assert.throws(() => makeRoutine('MONDAY', [bench], log), /already has this name/)
   const draft = newDraft(routine.exerciseIds, routine.id)
   draft.date = '2026-10-05'
@@ -188,7 +189,7 @@ test('combined measurements require one representative effort for the entire per
 test('mixed sessions count once and deleting a strength entry retains linked cardio and unfinished drafts', () => {
   const log = createState()
   const workout = record(log, '2026-04-11', [set(150, 3)])
-  log.draft = newDraft(['leg-press'])
+  log.draft = newDraft(['squats'])
   log.cardio.push(makeCardio({ activityId: 'running', date: workout.date, workoutId: workout.id,
     duration: 1200, fields: { distance: 2 }, splits: '9:50\n10:10' }))
   assert.equal(periodSummary(log, workout.date, workout.date).sessions, 1)
@@ -275,7 +276,7 @@ test('review points to the exact missing field, including a second row or an inv
 })
 
 test('notes from skipped exercises survive completion and backup without generating extra performances', () => {
-  const log = createState()
+  const log = legacyState()
   const draft = newDraft([bench, 'leg-press', 'calf-raise'])
   draft.notes = 'Morning session'
   draft.entries[0].notes = 'Close grip'

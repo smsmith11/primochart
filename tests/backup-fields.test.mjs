@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createState, exportBackup, importBackup, makeCardio, makeRoutine, makeWorkout, newDraft } from '../domain.js'
 import { prepareLogSave, unpackLog } from '../src/log-parts.ts'
+import {legacyState} from './legacy-state.mjs'
 
 const stamp = '2026-12-13T15:00:00.000Z'
 const restore = log => importBackup(exportBackup(log))
@@ -34,7 +35,7 @@ test('legacy integer averages stay readable in backups and synced history withou
 })
 
 function fixture() {
-  const log = createState()
+  const log = legacyState()
   const routine = makeRoutine('Leg day', ['leg-press', 'calf-stretch'], log)
   log.routines.push(routine)
   const completed = newDraft(routine.exerciseIds, routine.id)

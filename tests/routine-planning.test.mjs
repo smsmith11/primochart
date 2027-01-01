@@ -12,7 +12,7 @@ import {separateSets} from '../src/groupedSets.ts'
 
 const monday='2027-01-04', tuesday='2027-01-05', friday='2027-01-08'
 const days=(state,from=monday,to='2027-01-15')=>occurrences(state,from,to).map(o=>o.date)
-const members=['bench-press','dumbbell-row','leg-press']
+const members=['bench-press','curls','squats']
 const weight={key:'weight',quantity:'30',unit:'lb'}
 const weekly={id:'weekly',start:monday,weekdays:[0,4],until:'2027-01-15'}
 function create() {
@@ -174,7 +174,7 @@ test('reordering and archiving keep exercise identity and release split blocks',
   log.exercises[0].archived=true
   const draft=routineDraft(r,log.exercises)
   assert.equal(draft.entries.length,2)
-  assert.equal(draft.entries[0].target.exerciseId,'dumbbell-row')
+  assert.equal(draft.entries[0].target.exerciseId,'curls')
   assert.equal(draft.blocks,undefined)
   log.exercises.forEach(e=>e.archived=true)
   assert.throws(()=>routineDraft(r,log.exercises),/active exercise/)

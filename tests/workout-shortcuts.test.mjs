@@ -8,7 +8,7 @@ import {copyableEntries, copyWorkoutSets, repeatDraft, repeatPlan, startFavorite
 
 function history() {
   const state = createState()
-  const draft = newDraft(['bench-press', 'leg-press'])
+  const draft = newDraft(['bench-press', 'squats'])
   draft.name = 'Full body'
   draft.notes = 'Old workout notes'
   draft.date = '2025-01-02'
@@ -35,7 +35,7 @@ test('a blank repeat retains the chosen session and plans only its linked cardio
   const blank = repeatDraft(state, older, false)
   assert.equal(blank.name, older.name)
   assert.equal(blank.repeatSourceId, older.id)
-  assert.deepEqual(blank.entries.map(item => item.exerciseId), ['bench-press','leg-press'])
+  assert.deepEqual(blank.entries.map(item => item.exerciseId), ['bench-press','squats'])
   assert.deepEqual(blank.plannedCardioIds, ['walking'])
   assert.deepEqual(blank.cardioEntries, [])
   assert.equal(blank.date, '')
@@ -104,13 +104,13 @@ test('late autofill skips edited rows, preserves active timers and respects the 
   assert.equal(copied.restRemainingMs, draft.restRemainingMs)
   for (const changes of [{count:'4'}, {done:true}, {timeParts:['','1','']}]) {
     draft.entries[0].efforts[0] = {...newEffort(), ...changes}
-    assert.deepEqual([...copyableEntries(draft, older, state.exercises).keys()], ['leg-press'])
+    assert.deepEqual([...copyableEntries(draft, older, state.exercises).keys()], ['squats'])
   }
 })
 
 test('archived exercises are omitted and changed configurations start blank', () => {
   const {state, older} = history()
-  const legs = state.exercises.find(item => item.id === 'leg-press')
+  const legs = state.exercises.find(item => item.id === 'squats')
   legs.archived = true
   const index = state.exercises.findIndex(item => item.id === 'bench-press')
   state.exercises[index] = updateExercise(state.exercises[index], {tracking:false})
@@ -126,17 +126,17 @@ test('archived exercises are omitted and changed configurations start blank', ()
 
 test('starting a favorite creates a blank workout or appends once without replacing active work', () => {
   const {exercises} = createState()
-  const [bench, calf] = exercises
+  const [bench, squats] = exercises
   const draft = startFavorite(null, bench)
   assert.deepEqual(draft.entries[0].efforts[0].values, {})
   draft.entries[0].efforts[0].values = {weight:'60', reps:'25'}
   draft.notes = 'Keep this draft'
   draft.workoutElapsedMs = 5000
   const original = structuredClone(draft)
-  const added = startFavorite(draft, calf)
+  const added = startFavorite(draft, squats)
   assert.deepEqual(draft, original)
-  assert.deepEqual(added.entries.map(item => item.exerciseId), [bench.id, calf.id])
+  assert.deepEqual(added.entries.map(item => item.exerciseId), [bench.id, squats.id])
   assert.deepEqual({...added, entries:added.entries.slice(0, 1)}, original)
-  assert.equal(startFavorite(added, calf), added)
+  assert.equal(startFavorite(added, squats), added)
   assert.throws(() => startFavorite(added, {...bench, archived:true}), /Restore/)
 })
