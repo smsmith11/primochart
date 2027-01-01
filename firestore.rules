@@ -54,16 +54,20 @@ service cloud.firestore {
     }
     // A thread belongs to one author. Only the newest message can change,
     // and only the oldest message can fall out of the 25-message window.
-    function appended(old, next) {
+    function validMessage(next) {
       return next is map && next.keys().hasOnly(['latest','previous'])
         && next.latest is map && next.latest.keys().hasOnly(['text','at'])
         && label(next.latest.text,800) && next.latest.text.trim().size() > 0
         && next.latest.at == request.time
-        && next.previous is list && next.previous.size() <= 24
-        && (old == null ? next.previous == [] :
-          (old.latest.at < next.latest.at && next.previous ==
-            (old.previous.size() < 24 ? old.previous : old.previous.removeAll([old.previous[0]]))
-            .concat([old.latest])));
+        && next.previous is list && next.previous.size() <= 24;
+    }
+    function firstMessage(next) {
+      return validMessage(next) && next.previous == [];
+    }
+    function appended(old, next) {
+      return validMessage(next) && old.latest.at < next.latest.at && next.previous ==
+        (old.previous.size() < 24 ? old.previous : old.previous.removeAll([old.previous[0]]))
+        .concat([old.latest]);
     }
     match /socialHandles/{name} {
       allow get: if verified() && (resource.data.uid == me() ||
@@ -136,7 +140,8 @@ service cloud.firestore {
           let field = me() == uid ? 'outgoing' : 'incoming';
           let mirror = me() == uid ? 'incoming' : 'outgoing';
           return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
-            && appended(resource.data.get(field, null),request.resource.data[field])
+            && (field in resource.data ? appended(resource.data[field],request.resource.data[field])
+              : firstMessage(request.resource.data[field]))
             && existsAfter(player(uid)) && existsAfter(player(peer))
             && getAfter(link(peer,uid)).data.status == 'friends'
             && getAfter(link(peer,uid)).data[mirror] == request.resource.data[field];
@@ -227,7 +232,7 @@ service cloud.firestore {
           && get(seat(id,me())).data.status == 'joined'
           && get(seat(id,author)).data.status == 'joined'
           && (author == me() || (!hidden(me(),author) && !hidden(author,me())));
-        allow create: if canSend() && appended(null, request.resource.data);
+        allow create: if canSend() && firstMessage(request.resource.data);
         allow update: if canSend() && appended(resource.data, request.resource.data);
         allow delete: if verified() && (author == me() || get(room(id)).data.owner == me())
           && !existsAfter(seat(id,author));
